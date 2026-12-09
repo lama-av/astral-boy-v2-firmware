@@ -49,8 +49,24 @@ struct Afim {
         r.d *= s;
         return r;
     }
+    Afim escalar(float sx, float sy) const {
+        Afim r = *this;
+        r.a *= sx;
+        r.b *= sx;
+        r.c *= sy;
+        r.d *= sy;
+        return r;
+    }
     float escala() const { return std::sqrt(std::fabs(a * d - b * c)); }
 };
+
+const Corpo PARADO;
+// squish() do editor: leva a parte para o lugar da física e amassa na direção da batida.
+Afim espremer(const Afim& T, float x, float y, const Corpo& el) {
+    Afim r = T.mover(x + el.x, y + el.y);
+    if (el.sq != 0.f) r = r.girar(el.na).escalar(1 - el.sq * .35f, 1 + el.sq * .25f).girar(-el.na);
+    return r;
+}
 
 // Os eixos com nome, para o código ficar parecido com o do editor.
 struct V {
@@ -256,7 +272,8 @@ public:
 
     // eye(): mode 0 = 'both', 1 = 'eye', 2 = 'pupil'.
     void olho(const Afim& base, float x, float y, int side, const V& v, Cor pc, float sc, float op,
-              float round, float t, const Morph* m, float bm, const Morph* pm, int mode) {
+              float round, float t, const Morph* m, float bm, const Morph* pm, int mode,
+              const float* po = nullptr) {
         const Afim T = base.mover(x, y).girar(-side * v.eyeTilt);
         const float s = T.escala();
         const bool cw = m && m->w > .002f && m->forma;
@@ -306,8 +323,18 @@ public:
         const float a = v.eyeW * sc, b = v.eyeH * sc * maior(op, .2f),
                     pr = limitar(v.pupil, .08f, .95f) * menor(v.eyeW, v.eyeH) * sc,
                     rx = pr * limitar(v.slit, .2f, 1), ry = pr;
-        const float px = limitar(v.gazeX, -1, 1) * maior(0.f, a - rx) * .8f,
-                    py = limitar(v.gazeY, -1, 1) * maior(0.f, b - ry) * .8f;
+        float px = limitar(v.gazeX, -1, 1) * maior(0.f, a - rx) * .8f,
+              py = limitar(v.gazeY, -1, 1) * maior(0.f, b - ry) * .8f;
+        if (po) {  // física: a pupila rola, sem sair do olho
+            px += po[0];
+            py += po[1];
+            const float ax = maior(1, a - rx), by = maior(1, b - ry), nn = (px / ax) * (px / ax) + (py / by) * (py / by);
+            if (nn > 1) {
+                const float f = 1 / std::sqrt(nn);
+                px *= f;
+                py *= f;
+            }
+        }
         if (pm && pm->w > .002f && pm->forma) {
             const Forma& F = *pm->forma;
             Ponto tmp[PONTOS_FORMA], pts[PONTOS_FORMA];
@@ -394,8 +421,10 @@ public:
         const Bochecha& ck = b_.bochecha;
         const float bl = limitar(v.blush, 0, 1), r = ck.tamanho * (.82f + .36f * bl),
                     a = ck.angulo * PI / 180, d = 206 + ck.fora;
+        const EstadoFisica* FS = e_.fisica;
         for (int sd = -1; sd <= 1; sd += 2) {
-            const float x = 206 + sd * std::cos(a) * d, y = 206 + std::sin(a) * d;
+            const float* o = FS ? (sd < 0 ? FS->CL : FS->CR) : nullptr;
+            const float x = 206 + sd * std::cos(a) * d + (o ? o[0] : 0), y = 206 + std::sin(a) * d + (o ? o[1] : 0);
             const Cor cor = sd < 0 ? ck.cor : ck.cor2;
             if (cm) {
                 const Forma& F = *cm->forma;
@@ -448,18 +477,24 @@ public:
             const float gm = 1 + (mo->forma->gap - 1) * mo->w;
             if (gm != 1.f) v.eyeGap *= gm;
         }
-        boca(T, cx, cy + v.mouthY, v, b_.forma_boca, e.morph[SLOT_BOCA], t);
+        const EstadoFisica* F = e.fisica;
+        const Corpo &PL = F ? F->L : PARADO, &PR = F ? F->R : PARADO, &PM = F ? F->M : PARADO;
+        const float* pL = F ? F->pL : nullptr;
+        const float* pR = F ? F->pR : nullptr;
+        boca(espremer(T, cx, cy + v.mouthY, PM), 0, 0, v, b_.forma_boca, e.morph[SLOT_BOCA], t);
         const Morph* mp = e.morph[SLOT_PUPILA];
         const float round_d = b_.olho_d_redondo > 0 ? b_.olho_d_redondo : v.eyeRound;
         auto olhos = [&](int mode) {
             if (b_.ciclope) {
                 V vc = v;
                 vc.eyeTilt = 0;
-                olho(T, cx, cy + v.eyeY + 6, 1, vc, b_.pupila, 1.6f, op, v.eyeRound, t, mo, bm, mp, mode);
+                olho(espremer(T, cx, cy + v.eyeY + 6, PL), 0, 0, 1, vc, b_.pupila, 1.6f, op, v.eyeRound, t, mo, bm, mp,
+                     mode, pL);
             } else {
-                olho(T, cx - v.eyeGap / 2, cy + v.eyeY, -1, v, b_.pupila, 1, op, v.eyeRound, t, mo, bm, mp, mode);
-                olho(T, cx + v.eyeGap / 2, cy + v.eyeY, 1, v, b_.tem_pupila2 ? b_.pupila2 : b_.pupila,
-                     b_.olho_d_escala, op, round_d, t, mo, bm, mp, mode);
+                olho(espremer(T, cx - v.eyeGap / 2, cy + v.eyeY, PL), 0, 0, -1, v, b_.pupila, 1, op, v.eyeRound, t, mo,
+                     bm, mp, mode, pL);
+                olho(espremer(T, cx + v.eyeGap / 2, cy + v.eyeY, PR), 0, 0, 1, v,
+                     b_.tem_pupila2 ? b_.pupila2 : b_.pupila, b_.olho_d_escala, op, round_d, t, mo, bm, mp, mode, pR);
             }
         };
         olhos(1);
@@ -470,7 +505,8 @@ public:
             tv.amp = v.amp * .5f;
             tv.gazeX = v.gazeX * .5f;
             const float top = b_.ciclope ? v.eyeH * 1.6f : v.eyeH;
-            olho(T, cx, cy + v.eyeY - top * .95f - 26, 1, tv, b_.fav, .42f,
+            const float mx = b_.ciclope ? PL.x : (PL.x + PR.x) / 2, my = b_.ciclope ? PL.y : (PL.y + PR.y) / 2;
+            olho(T, cx + mx, cy + my + v.eyeY - top * .95f - 26, 1, tv, b_.fav, .42f,
                  maior(.03f, limitar(v.third, 0, 1) * op), 2, t, nullptr, 1, nullptr, 0);
         }
         olhos(2);

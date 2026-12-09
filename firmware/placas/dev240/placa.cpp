@@ -12,6 +12,7 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_st7789.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -96,6 +97,9 @@ constexpr gpio_num_t PINO_SCL = GPIO_NUM_21;
 constexpr float ACEL_POR_G = 4096.f;    // escala de ±8 g (sacudir passa de 2 g fácil)
 constexpr float GIRO_POR_GRAU = 65.5f;  // escala de ±500 graus por segundo
 i2c_master_dev_handle_t mpu = nullptr;
+i2c_master_bus_handle_t barramento_mpu = nullptr;
+int falhas_mpu = 0;
+int64_t ultimo_religar_us = 0;
 
 bool escrever_mpu(uint8_t reg, uint8_t valor) {
     const uint8_t b[2] = {reg, valor};
@@ -268,6 +272,17 @@ void parar_som() {
 }
 
 // Tenta achar o MPU6050 com estes pinos. Devolve o endereço (0 se não respondeu).
+// Acorda e configura o sensor (também usado para religar depois de um mau contato).
+static bool configurar_mpu() {
+    bool ok = escrever_mpu(0x6B, 0x01);  // acorda, relógio do giroscópio
+    vTaskDelay(pdMS_TO_TICKS(10));
+    ok &= escrever_mpu(0x1A, 0x03);  // filtro de 44 Hz (tira o tremido sem atrasar o gesto)
+    ok &= escrever_mpu(0x19, 0x09);  // 100 leituras por segundo
+    ok &= escrever_mpu(0x1B, 0x08);  // giro ±500 graus/s
+    ok &= escrever_mpu(0x1C, 0x10);  // aceleração ±8 g
+    return ok;
+}
+
 static uint16_t procurar_mpu(gpio_num_t sda, gpio_num_t scl, i2c_master_bus_handle_t& barramento) {
     i2c_master_bus_config_t bus = {};
     bus.i2c_port = -1;
@@ -335,18 +350,14 @@ bool iniciar_movimento() {
     i2c_device_config_t dev = {};
     dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
     dev.device_address = endereco;
-    dev.scl_speed_hz = 400000;
+    dev.scl_speed_hz = 100000;  // devagar: fios de protoboard e resistores fracos aguentam melhor
     if (i2c_master_bus_add_device(barramento, &dev, &mpu) != ESP_OK) return false;
+    barramento_mpu = barramento;
     uint8_t reg = 0x75, quem = 0;  // WHO_AM_I: 0x68 no original; cópias dão 0x70, 0x72, 0x98...
     i2c_master_transmit_receive(mpu, &reg, 1, &quem, 1, 20);
     const bool ok = escrever_mpu(0x6B, 0x80);  // reinicia
     vTaskDelay(pdMS_TO_TICKS(100));
-    escrever_mpu(0x6B, 0x01);  // acorda, relógio do giroscópio
-    vTaskDelay(pdMS_TO_TICKS(10));
-    escrever_mpu(0x1A, 0x03);  // filtro de 44 Hz (tira o tremido sem atrasar o gesto)
-    escrever_mpu(0x19, 0x09);  // 100 leituras por segundo
-    escrever_mpu(0x1B, 0x08);  // giro ±500 graus/s
-    escrever_mpu(0x1C, 0x10);  // aceleração ±8 g
+    configurar_mpu();
     ESP_LOGI(TAG, "Movimento: MPU6050 no endereco 0x%02X (quem sou eu = 0x%02X)%s", endereco, quem,
              ok ? "" : " - mas nao aceitou o comando");
     return ok;
@@ -355,7 +366,29 @@ bool iniciar_movimento() {
 bool ler_movimento(float acel[3], float giro[3]) {
     if (!mpu) return false;
     uint8_t reg = 0x3B, b[14];
-    if (i2c_master_transmit_receive(mpu, &reg, 1, b, 14, 20) != ESP_OK) return false;
+    bool ok = i2c_master_transmit_receive(mpu, &reg, 1, b, 14, 20) == ESP_OK;
+    // Tudo 0 ou tudo 0xFF = ninguém respondeu de verdade (mau contato ou o sensor reiniciou).
+    if (ok) {
+        bool zero = true, cheio = true;
+        for (int i = 0; i < 14; i++) {
+            if (i == 6 || i == 7) continue;  // temperatura
+            zero &= b[i] == 0;
+            cheio &= b[i] == 0xFF;
+        }
+        if (zero || cheio) ok = false;
+    }
+    if (!ok) {
+        // Mau contato: tenta religar no máximo duas vezes por segundo.
+        falhas_mpu++;
+        const int64_t agora = esp_timer_get_time();
+        if (agora - ultimo_religar_us > 500000) {
+            ultimo_religar_us = agora;
+            i2c_master_bus_reset(barramento_mpu);
+            if (configurar_mpu())
+                ESP_LOGW(TAG, "Movimento: o sensor falhou %d vezes; religuei", falhas_mpu);
+        }
+        return false;
+    }
     auto palavra = [&](int i) { return int16_t((b[i] << 8) | b[i + 1]); };
     for (int k = 0; k < 3; k++) {
         acel[k] = palavra(2 * k) / ACEL_POR_G;

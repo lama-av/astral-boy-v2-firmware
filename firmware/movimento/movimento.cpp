@@ -77,7 +77,18 @@ void Movimento::avisar(const char* fmt, ...) const {
 }
 
 Gesto Movimento::amostra(const Amostra& s, double agora) {
-    const float a[3] = {s.ax, s.ay, s.az};
+    // Mediana das 3 últimas leituras: uma leitura sozinha fora do normal (fio mexendo, ruído) some;
+    // um tranco de verdade dura várias leituras e passa.
+    const float novo[3] = {s.ax, s.ay, s.az};
+    float a[3];
+    for (int i = 0; i < 3; i++) {
+        if (!iniciado_) ultimas_[0][i] = ultimas_[1][i] = novo[i];
+        const float x = ultimas_[0][i], y = ultimas_[1][i], z = novo[i];
+        a[i] = std::fmax(std::fmin(x, y), std::fmin(std::fmax(x, y), z));
+        ultimas_[0][i] = y;
+        ultimas_[1][i] = z;
+    }
+    for (int i = 0; i < 3; i++) leitura_[i] = a[i];
     if (!iniciado_) {
         iniciado_ = true;
         for (int i = 0; i < 3; i++) rapido_[i] = assenta_[i] = peso_[i] = a[i];

@@ -6,6 +6,7 @@
 
 #include "desenho.h"
 #include "especie.h"
+#include "fisica.h"
 
 namespace nebulosa {
 
@@ -62,6 +63,9 @@ struct EstadoRosto {
     // Dança (só no toy, o editor não tem): desce e inclina o rosto todo, por fora do movimento
     // da pose. Não mexe no recorte das bochechas, então não custa a passada extra do recorte.
     float balanco_y = 0.f, balanco_giro = 0.f;
+    // Física (olhos, boca, pupilas e bochechas soltos). nullptr = tudo no lugar, igual ao editor
+    // sem física.
+    const EstadoFisica* fisica = nullptr;
 };
 
 // Monta o rosto na cena (limpa a cena antes). O fundo vai em cena.fundo.

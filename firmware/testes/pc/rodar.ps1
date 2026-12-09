@@ -15,7 +15,7 @@ if (-not $vs) { throw 'Não achei o Visual Studio com C++ (componente "Desenvolv
 $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 New-Item -ItemType Directory -Force (Join-Path $aqui 'saida') | Out-Null
 $fw = Resolve-Path (Join-Path $aqui '..\..')
-$neb = "`"$fw\nebulosa\desenho.cpp`" `"$fw\nebulosa\rosto.cpp`" `"$fw\nebulosa\animador.cpp`" `"$fw\nebulosa\sorteio.cpp`" `"$fw\comportamento\comportamento.cpp`" `"$fw\ouvidos\ouvidos.cpp`" `"$fw\sons\sons.cpp`" `"$fw\movimento\movimento.cpp`""
+$neb = "`"$fw\nebulosa\desenho.cpp`" `"$fw\nebulosa\fisica.cpp`" `"$fw\nebulosa\rosto.cpp`" `"$fw\nebulosa\animador.cpp`" `"$fw\nebulosa\sorteio.cpp`" `"$fw\comportamento\comportamento.cpp`" `"$fw\ouvidos\ouvidos.cpp`" `"$fw\sons\sons.cpp`" `"$fw\movimento\movimento.cpp`""
 $falhou = $false
 foreach ($t in 'teste_desenho', 'teste_bichinho', 'teste_comportamento', 'teste_ouvidos', 'teste_sorteio', 'teste_movimento') {
     $obj = Join-Path $aqui "saida\obj_$t"

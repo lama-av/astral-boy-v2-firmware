@@ -30,7 +30,7 @@ constexpr Repouso3 MAPA[N_SLOTS][3] = {
 
 }  // namespace
 
-Animador::Animador(const Bichinho& b, uint32_t semente) : b_(b), sorteio_(semente ? semente : 1) {
+Animador::Animador(const Bichinho& b, uint32_t semente) : b_(b), fisica_(b), sorteio_(semente ? semente : 1) {
     piscar_.prox = 1 + sortear() * 3;
     for (float& f : fase_) f = sortear() * TAU;
     int neutro = achar_pose("neutro");
@@ -177,6 +177,11 @@ void Animador::passo(float dt) {
         piscar_.prox = t + piscar_.dur +
                        (de_novo ? .12f : -std::log(1 - sortear()) * (7 - 5.6f * P.blink) * .7f + .6f);
     }
+    if (com_fisica_) {  // editor: 3 passinhos de física por quadro
+        float v[N_EIXOS];
+        for (int k = 0; k < N_EIXOS; k++) v[k] = mola_[k].x;
+        for (int i = 0; i < 3; i++) fisica_.passo(dt / 3, v, t);
+    }
 }
 
 void Animador::dancar(float bpm, float batida, float segundos) {
@@ -202,6 +207,7 @@ void Animador::montar(Cena& cena) const {
         e.balanco_y = 14.f * c * c * a;               // desce na batida (quadrado de 412)
         e.balanco_giro = .07f * std::sin(PI * f) * a;  // inclina: um lado, o outro
     }
+    if (com_fisica_ && !fisica_.em_repouso()) e.fisica = &fisica_.estado();
     montar_rosto(cena, b_, e);
 }
 

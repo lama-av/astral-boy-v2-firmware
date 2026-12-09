@@ -16,6 +16,10 @@ bool proximo(movimento::Gesto& g);
 // Para onde os olhos escorregam agora (-1 a 1; y positivo = para baixo).
 void olhar(float& x, float& y);
 
+// Para a física do rosto (eixos da tela, em g): o peso e o tranco (aceleração além do peso), e
+// quanto está sacudindo (tranco suavizado).
+void fisica(float peso[2], float tranco[2], float& agitacao);
+
 // A cada 0,5 s, manda os números do sensor.
 void falar_numeros(bool sim);
 bool falando_numeros();

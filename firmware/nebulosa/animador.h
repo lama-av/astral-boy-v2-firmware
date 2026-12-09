@@ -32,6 +32,13 @@ public:
     }
     bool dancando() const { return tempo_ < danca_.ate; }
 
+    // Física do rosto (olhos, boca, pupilas e bochechas soltos, presos pela moldura). As forças
+    // vêm do acelerômetro; ver fisica.h. Sem chamar isto, o rosto fica igual ao editor sem física.
+    void sentir(float gx, float gy, float ax, float ay, bool livre) {
+        com_fisica_ = true;
+        fisica_.sentir(gx, gy, ax, ay, livre);
+    }
+
     // Anda `dt` segundos (o editor limita a 0,05 s por passo).
     void passo(float dt);
 
@@ -48,6 +55,8 @@ private:
         float x, v;
     };
     const Bichinho& b_;
+    Fisica fisica_;
+    bool com_fisica_ = false;
     int pose_ = 0;
     float tempo_ = 0.f;
     Mola mola_[N_EIXOS];

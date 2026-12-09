@@ -6,6 +6,8 @@ Mais recente primeiro.
 
 - Movimento (`firmware/movimento/`): olhos que escorregam ao inclinar; sacudir = tonto; queda = susto; batidinha = cutucada; de cabeça para baixo por 2 s = emburrado e silencioso rápido (liga/desliga o som). Caminhar e correr não contam.
 - MPU6050 por I2C na dev240 (SDA 14, SCL 21), lido 100 vezes por segundo no núcleo 1 (`main/sensores.cpp`). Sem o sensor, o resto funciona igual; ao ligar, a placa diz o que achou nas linhas I2C.
+- Física do editor no toy (`firmware/nebulosa/fisica.*`, tradução do `stepPhysics`): olhos, boca, pupilas e bochechas soltos, presos pela moldura, batendo um no outro e amassando na batida. Sacudir solta tudo com gravidade; parado, as molas trazem de volta. Comandos `chacoalhar` (o botão do editor, funciona sem o sensor) e `gravidade` (soltos o tempo todo).
+- Leituras quebradas do sensor (mau contato) são ignoradas: mediana de 3 leituras e leituras vazias contam como falha; o sensor é religado sozinho.
 - Comportamento ganhou os eventos `Queda` e `Virado`, o olhar do movimento e o silencioso.
 - Comandos: `movimento`, `calibrar`, `cair`, `virar`, `sacudir`.
 - Teste no PC `teste_movimento.cpp`: passou.

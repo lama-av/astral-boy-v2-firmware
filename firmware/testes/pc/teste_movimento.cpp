@@ -4,6 +4,8 @@
 //     Caminhar e correr não podem virar gesto nenhum.
 //  2. Eixos: o `calibrar` acha o jeito que o sensor está montado.
 //  3. Comportamento: queda = susto; virado = emburra e silencia (e de novo = som de volta).
+//  4. Física do rosto (a do editor): soltos com gravidade, caem e ficam dentro da moldura; presos
+//     de novo, voltam ao lugar. Um tranco para a direita deixa os olhos para trás (esquerda).
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -13,6 +15,7 @@
 #include "animador.h"
 #include "bichinho_teste.h"
 #include "comportamento.h"
+#include "fisica.h"
 #include "movimento.h"
 
 namespace {
@@ -155,6 +158,18 @@ void testar_gestos() {
     {
         Rodada r;
         r.rodar(2, em_pe);
+        // leituras quebradas isoladas (mau contato): uma de 7 g, uma de 0 g, a cada 0,5 s
+        r.rodar(10, [](double t, float* v) {
+            em_pe(t, v);
+            const int k = int(std::lround(t * 100)) % 50;
+            if (k == 10) v[2] = 7;
+            if (k == 30) v[0] = v[1] = v[2] = 0;
+        });
+        confere(r.gestos.empty(), "leituras quebradas isoladas: nenhum gesto", r.lista());
+    }
+    {
+        Rodada r;
+        r.rodar(2, em_pe);
         // queda de 40 cm (~0,3 s sem peso), bate na mesa (4 g) e fica deitado
         r.rodar(2, [](double t, float* v) {
             if (t < .3)
@@ -226,12 +241,46 @@ void testar_comportamento() {
     confere(!c.silencioso() && sons_tocados == 1, "virado de novo: som de volta (toca um somzinho)");
 }
 
+void testar_fisica() {
+    std::printf("4. Fisica do rosto\n");
+    using nebulosa::Fisica;
+    Fisica f(B);
+    const float* v = B.base;
+    auto rodar = [&](double segundos, float gx, float gy, float ax, float ay, bool livre, float& t) {
+        for (double s = 0; s < segundos; s += 1 / 90.0) {
+            f.sentir(gx, gy, ax, ay, livre);
+            f.passo(1 / 90.f, v, t);
+            t += 1 / 90.f;
+        }
+    };
+    float t = 0;
+    rodar(1, 0, Fisica::GRAV, 0, 0, false, t);
+    confere(f.em_repouso(), "presos e parados: tudo no lugar");
+    rodar(3, 0, Fisica::GRAV, 0, 0, true, t);
+    const auto& e = f.estado();
+    const float yl = v[nebulosa::EYE_Y] + e.L.y, xl = -v[nebulosa::EYE_GAP] / 2 + e.L.x;
+    const float ym = v[nebulosa::MOUTH_Y] + e.M.y;
+    confere(e.L.y > 20 && e.R.y > 20 && e.M.y > 20, "gravidade ligada: olhos e boca caem",
+            fmt("olho %.0f, boca %.0f (unidades)", e.L.y, e.M.y));
+    const float rl = std::fmax(v[nebulosa::EYE_W], v[nebulosa::EYE_H]) * .9f;
+    confere(std::hypot(xl, yl) <= Fisica::BORDA - rl + 1, "o olho fica dentro da moldura",
+            fmt("distancia %.0f de no maximo %.0f", std::hypot(xl, yl), Fisica::BORDA - rl));
+    confere(ym < Fisica::BORDA, "a boca fica dentro da moldura", fmt("%.0f", ym));
+    rodar(4, 0, Fisica::GRAV, 0, 0, false, t);
+    confere(f.em_repouso(), "presos de novo: voltam ao lugar em 4 s",
+            fmt("olho %.1f %.1f", e.L.x, e.L.y));
+    rodar(.15, 0, 0, 3000, 0, false, t);
+    confere(e.L.x < -1 && e.pL[0] < -1, "tranco para a direita: olhos e pupilas ficam para tras",
+            fmt("olho %.1f, pupila %.1f", e.L.x, e.pL[0]));
+}
+
 }  // namespace
 
 int main() {
     testar_gestos();
     testar_eixos();
     testar_comportamento();
+    testar_fisica();
     std::printf("%s (%d falhas)\n", falhas ? "FALHOU" : "PASSOU", falhas);
     return falhas ? 1 : 0;
 }

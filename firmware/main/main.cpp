@@ -3,8 +3,11 @@
 //   inclinar ou dar um tranco = os olhos escorregam para o lado de baixo e voltam ao meio;
 //   sacudir demais = tonto; cair = susto; de cabeça para baixo por 2 s = emburra e liga/desliga o
 //   som (silencioso rápido); batidinha no aparelho = cutucada. Caminhar com ele não conta.
+//   Física do editor: olhos, boca, pupilas e bochechas soltos, presos pela moldura. Sacudir solta
+//   tudo (com gravidade) e eles quicam na borda; parado, voltam ao lugar.
 //   Comandos: movimento (números do sensor), calibrar (acha como o sensor está montado),
-//             cair, virar, sacudir (fingem o gesto).
+//             cair, virar, sacudir (fingem o gesto), chacoalhar (sacode de mentira, como o botão
+//             do editor), gravidade (soltos o tempo todo, caindo para o lado de baixo).
 // Da etapa 6:
 // O bichinho nasce do código (AB-XXXX-XXXX-C) pelo sorteio G1 e pelo pacote da espécie, igual ao
 // editor Nebulosa (teste dourado no PC: 1.000 DNAs iguais). Comando `nascer` troca de bichinho.
@@ -20,6 +23,7 @@
 //                   sozinho, estado, pose <nome>, pose auto; e da etapa 5: dancar,
 //                   som <nome>, ouvidos, testar ouvidos; e da etapa 6: nascer).
 // O rosto, o animador e o desenho em faixas são os da etapa 3.
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -33,6 +37,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
+#include "fisica.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -147,8 +152,64 @@ void ajuda() {
     ESP_LOGI(TAG, "Som: dancar | som jingle|susto|carinho|danca | ouvidos (numeros a cada 10 s) | "
                   "testar ouvidos (ele escuta a propria musica)");
     ESP_LOGI(TAG, "Bichinho: nascer (mostra) | nascer <codigo> [arquetipo] [edicao] | nascer novo");
-    ESP_LOGI(TAG, "Movimento: movimento (numeros do sensor) | calibrar | cair | virar | sacudir");
+    ESP_LOGI(TAG, "Movimento: movimento (numeros do sensor) | calibrar | cair | virar | sacudir | chacoalhar | "
+                  "gravidade");
     listar_poses();
+}
+
+// ---- Física do rosto ----
+// O tranco de verdade (em g) vezes este ganho vira força no rosto. 1 seria a mesma escala da
+// gravidade do editor (1 g = 1800); o "Chacoalhar" do editor é bem mais forte que uma mão.
+constexpr float GANHO_TRANCO = 6.f;
+constexpr float SOLTA_COM = .5f;  // g de agitação: os corpos se soltam (como sacudindo no editor)
+bool tem_movimento = false;
+bool gravidade_sempre = false;
+double solto_ate = -1;
+
+// shake() do editor: o aparelho de mentira pula para pontos sorteados, preso por uma mola.
+struct {
+    double ate = -1, prox = 0;
+    float x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0;
+} chacoalho;
+
+float sortear_mais_menos() { return float(esp_random() >> 8) / 16777216.f - .5f; }
+
+void chacoalhar(double agora) {
+    chacoalho.ate = agora + 1.6;
+    chacoalho.prox = 0;
+}
+
+// Calcula as forças deste quadro e passa para o animador.
+void forcas_da_fisica(double agora, float dt) {
+    using nebulosa::Fisica;
+    float gx = 0, gy = Fisica::GRAV, ax = 0, ay = 0, agit = 0;  // sem sensor: "baixo" é a base da tela
+    if (tem_movimento) {
+        float peso[2], tranco[2];
+        sensores::fisica(peso, tranco, agit);
+        // o sensor lê a reação ao peso (para cima); a tela do rosto tem y para baixo
+        gx = -peso[0] * Fisica::GRAV;
+        gy = peso[1] * Fisica::GRAV;
+        ax = tranco[0] * Fisica::GRAV * GANHO_TRANCO;
+        ay = -tranco[1] * Fisica::GRAV * GANHO_TRANCO;
+    }
+    // chacoalhar de mentira (o mesmo do editor)
+    auto& d = chacoalho;
+    if (agora < d.ate && agora > d.prox) {
+        const float f = std::fmin(1.f, float(d.ate - agora) / .5f + .25f);
+        d.tx = sortear_mais_menos() * 200 * f;
+        d.ty = sortear_mais_menos() * 160 * f;
+        d.prox = agora + .05 + (esp_random() % 70) / 1000.0;
+    } else if (agora >= d.ate) {
+        d.tx = d.ty = 0;
+    }
+    const float kd = 700, cd = 2 * std::sqrt(kd) * .45f;
+    const float dax = kd * (d.tx - d.x) - cd * d.vx, day = kd * (d.ty - d.y) - cd * d.vy;
+    d.vx += dax * dt, d.vy += day * dt;
+    d.x += d.vx * dt, d.y += d.vy * dt;
+    ax += dax, ay += day;
+
+    if (agit > SOLTA_COM || agora < d.ate) solto_ate = agora + .4;  // editor: até 0,4 s depois
+    anim->sentir(gx, gy, ax, ay, gravidade_sempre || agora < solto_ate);
 }
 
 void ouviu(const char* texto) { ESP_LOGI("ouvidos", "%s", texto); }
@@ -233,7 +294,15 @@ void ler_comandos(double agora) {
         } else if (std::strcmp(cmd, "virar") == 0) {
             gesto(movimento::Gesto::Virou, agora);
         } else if (std::strcmp(cmd, "sacudir") == 0) {
+            chacoalhar(agora);
             gesto(movimento::Gesto::Sacudiu, agora);
+        } else if (std::strcmp(cmd, "chacoalhar") == 0) {
+            chacoalhar(agora);
+            c.evento(Evento::Barulho, agora);  // editor: chacoalhou = assustado
+        } else if (std::strcmp(cmd, "gravidade") == 0) {
+            gravidade_sempre = !gravidade_sempre;
+            ESP_LOGI(TAG, "Gravidade: %s", gravidade_sempre ? "ligada (tudo solto, cai para o lado de baixo)"
+                                                            : "desligada (so solta sacudindo)");
         } else if (std::strcmp(cmd, "dancar") == 0) {
             c.dancar(agora);
         } else if (std::strncmp(cmd, "som ", 4) == 0) {
@@ -292,7 +361,7 @@ extern "C" void app_main(void) {
     auto* cena = new (cena_mem) nebulosa::Cena();
     const desenho::Cantos cantos(w, h);  // cantos pretos calculados uma vez
     audio::iniciar(ouviu);
-    const bool tem_movimento = sensores::iniciar(sentiu);
+    tem_movimento = sensores::iniciar(sentiu);
     if (!tem_movimento) ESP_LOGW(TAG, "Sem o sensor de movimento: o resto funciona igual");
     const int64_t t_nascer = esp_timer_get_time();
     if (!nascer(CODIGO_PADRAO, nebulosa::achar_arquetipo(PACOTE, ARQUETIPO_PADRAO), EDICAO_PADRAO)) return;
@@ -324,6 +393,7 @@ extern "C" void app_main(void) {
         }
         comp->entradas(placa::toque(), placa::botao_boot(), agora);
         comp->passo(agora);
+        forcas_da_fisica(agora, std::fmin(.05f, float(t0 - ultimo) / 1e6f));
         anim->passo(float(t0 - ultimo) / 1e6f);
         ultimo = t0;
         anim->montar(*cena);

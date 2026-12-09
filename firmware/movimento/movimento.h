@@ -51,6 +51,10 @@ public:
     float olhar_y() const { return olhar_y_; }
     float agitacao() const { return agitacao_; }  // tranco além do peso, suavizado (g)
     bool de_cabeca_para_baixo() const { return virado_; }
+    // Para a física do rosto (eixos da tela, em g): o peso (gravidade, suavizado) e a leitura
+    // do momento (já sem leituras quebradas). Tranco = leitura - peso.
+    const float* peso() const { return peso_; }
+    const float* leitura() const { return leitura_; }
 
     // A cada 0,5 s, manda os números (para conferir os eixos e calibrar).
     bool falar_numeros = false;
@@ -81,8 +85,9 @@ private:
 
     Aviso aviso_;
     bool iniciado_ = false;
+    float ultimas_[2][3] = {};  // duas leituras anteriores, para a mediana de 3
     double antes_ = 0;
-    float rapido_[3] = {}, assenta_[3] = {}, peso_[3] = {};
+    float rapido_[3] = {}, assenta_[3] = {}, peso_[3] = {}, leitura_[3] = {};
     float olhar_x_ = 0, olhar_y_ = 0, agitacao_ = 0;
 
     // sacudir

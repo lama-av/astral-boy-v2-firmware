@@ -21,6 +21,7 @@ movimento::Movimento* mov = nullptr;
 movimento::Eixos eixos;
 QueueHandle_t fila = nullptr;
 std::atomic<float> olhar_x{0}, olhar_y{0};
+std::atomic<float> peso_x{0}, peso_y{1}, tranco_x{0}, tranco_y{0}, agitacao_{0};
 std::atomic<bool> numeros{false};
 std::atomic<bool> pedido_calibrar{false};
 
@@ -111,6 +112,12 @@ void tarefa(void*) {
         const movimento::Gesto gesto = mov->amostra(s, agora);
         olhar_x = mov->olhar_x();
         olhar_y = mov->olhar_y();
+        const float *p = mov->peso(), *l = mov->leitura();
+        peso_x = p[0];
+        peso_y = p[1];
+        tranco_x = l[0] - p[0];
+        tranco_y = l[1] - p[1];
+        agitacao_ = mov->agitacao();
         if (gesto != movimento::Gesto::Nada) xQueueSend(fila, &gesto, 0);
     }
 }
@@ -133,6 +140,14 @@ bool proximo(movimento::Gesto& g) { return fila && xQueueReceive(fila, &g, 0) ==
 void olhar(float& x, float& y) {
     x = olhar_x;
     y = olhar_y;
+}
+
+void fisica(float peso[2], float tranco[2], float& agitacao) {
+    peso[0] = peso_x;
+    peso[1] = peso_y;
+    tranco[0] = tranco_x;
+    tranco[1] = tranco_y;
+    agitacao = agitacao_;
 }
 
 void falar_numeros(bool sim) { numeros = sim; }
