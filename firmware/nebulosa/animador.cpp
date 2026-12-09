@@ -179,6 +179,13 @@ void Animador::passo(float dt) {
     }
 }
 
+void Animador::dancar(float bpm, float batida, float segundos) {
+    if (!dancando()) danca_.inicio = tempo_;
+    danca_.bpm = bpm > 30.f ? bpm : 120.f;
+    danca_.batida = batida;
+    danca_.ate = tempo_ + segundos;
+}
+
 void Animador::montar(Cena& cena) const {
     EstadoRosto e;
     for (int k = 0; k < N_EIXOS; k++) e.v[k] = mola_[k].x;
@@ -188,6 +195,13 @@ void Animador::montar(Cena& cena) const {
     e.respiro = std::sin(tempo_ * TAU * .22f * b_.pers.tempo) * 2;
     for (int k = 0; k < N_EXTRAS; k++) e.extras[k] = extras_[k];
     for (int sl = 0; sl < N_SLOTS; sl++) e.morph[sl] = morph_[sl].ativo ? &morph_[sl] : nullptr;
+    if (dancando()) {  // entra e sai em 0,3 s
+        const float a = std::fmin(1.f, (tempo_ - danca_.inicio) / .3f) * std::fmin(1.f, (danca_.ate - tempo_) / .3f);
+        const float f = (tempo_ - danca_.batida) * danca_.bpm / 60.f;  // batidas
+        const float c = std::cos(PI * f);
+        e.balanco_y = 14.f * c * c * a;               // desce na batida (quadrado de 412)
+        e.balanco_giro = .07f * std::sin(PI * f) * a;  // inclina: um lado, o outro
+    }
     montar_rosto(cena, b_, e);
 }
 

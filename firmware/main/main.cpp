@@ -1,10 +1,15 @@
-// Astral Boy v2 — Etapa 4: comportamento
-// Portão: cada gesto ou comando dispara a reação certa no rosto.
+// Astral Boy v2 — Etapa 5: ouvidos e sons
+// Portão: uma palma assusta e uma música faz dançar.
+//   Microfone: barulho alto de repente = susto; música com batida = dança no ritmo.
+//              Só mede volume e batida, na hora; nada é gravado nem enviado.
+//   Alto-falante: musiquinha ao ligar, "Iiih!" no susto, "uuuh~" no carinho, música da dança.
+// Da etapa 4:
 //   Sensor de toque: toque rápido = cutucada (surpresa, depois fecha o olho, depois bravo);
 //                    segurar = carinho (e ronrona se continuar segurando).
 //   Botão BOOT: apertar = chamado (olha para você); 7 apertos em 3 s = tonto; segurar = carinho.
 //   Monitor serial: `ajuda` lista os comandos (cutucar, carinho, chamar, tonto, barulho,
-//                   sozinho, estado, pose <nome>, pose auto).
+//                   sozinho, estado, pose <nome>, pose auto; e da etapa 5: dancar,
+//                   som <nome>, ouvidos, testar ouvidos).
 // O rosto, o animador e o desenho em faixas são os da etapa 3.
 #include <cstdint>
 #include <cstdio>
@@ -12,6 +17,7 @@
 #include <new>
 
 #include "animador.h"
+#include "audio.h"
 #include "bichinho_teste.h"
 #include "comportamento.h"
 #include "desenho.h"
@@ -48,8 +54,12 @@ void listar_poses() {
 void ajuda() {
     ESP_LOGI(TAG, "Comandos: cutucar | carinho | chamar | tonto | barulho | sozinho | estado | "
                   "pose <nome> (fixa) | pose auto | ajuda");
+    ESP_LOGI(TAG, "Som: dancar | som jingle|susto|carinho|danca | ouvidos (numeros a cada 10 s) | "
+                  "testar ouvidos (ele escuta a propria musica)");
     listar_poses();
 }
+
+void ouviu(const char* texto) { ESP_LOGI("ouvidos", "%s", texto); }
 
 void estado(const Comportamento& c, const nebulosa::Animador& anim) {
     ESP_LOGI(TAG, "Estado: rosto %s | humor %.0f de 100 | saudade %s | irritacao %.1f | %s", B.poses[anim.pose()].id,
@@ -102,6 +112,23 @@ void ler_comandos(Comportamento& c, nebulosa::Animador& anim, double agora) {
         } else if (std::strcmp(cmd, "sozinho") == 0) {
             c.fingir_sozinho(Comportamento::SOZINHO_ATE_SAUDADE, agora);
             ESP_LOGI(TAG, "Fingindo 3 h sem ninguem");
+        } else if (std::strcmp(cmd, "dancar") == 0) {
+            c.dancar(agora);
+        } else if (std::strncmp(cmd, "som ", 4) == 0) {
+            const char* nome = cmd + 4;
+            bool achou = false;
+            for (sons::Som s : {sons::Som::Jingle, sons::Som::Susto, sons::Som::Carinho, sons::Som::Danca})
+                if (std::strcmp(nome, sons::nome(s)) == 0) {
+                    audio::tocar(s);
+                    achou = true;
+                }
+            if (!achou) ESP_LOGW(TAG, "Sons: jingle, susto, carinho, danca");
+        } else if (std::strcmp(cmd, "ouvidos") == 0) {
+            audio::falar_numeros(!audio::falando_numeros());
+            ESP_LOGI(TAG, "Numeros dos ouvidos a cada 10 s: %s", audio::falando_numeros() ? "ligado" : "desligado");
+        } else if (std::strcmp(cmd, "testar ouvidos") == 0) {
+            ESP_LOGI(TAG, "Tocando a musica da danca com os ouvidos ligados: ele deve ouvir e dancar");
+            audio::testar_ouvidos();
         } else if (std::strcmp(cmd, "estado") == 0) {
             estado(c, anim);
         } else if (std::strcmp(cmd, "ajuda") == 0) {
@@ -137,8 +164,11 @@ extern "C" void app_main(void) {
     const desenho::Cantos cantos(w, h);  // cantos pretos calculados uma vez
     auto* anim = new (anim_mem) nebulosa::Animador(B, esp_random());
     static Comportamento comp(*anim, B, avisar, esp_random());
+    comp.ao_tocar(audio::tocar);
     ESP_LOGI(TAG, "Bichinho %s: %d formas, %d poses", B.codigo, B.n_formas, B.n_poses);
     ajuda();
+    audio::iniciar(ouviu);
+    audio::tocar(sons::Som::Jingle);  // v1: "tô pronto!"
 
     int quadros = 0, faixa_envio = 0;
     int64_t t_animar = 0, t_desenho = 0, t_espera = 0, t_cantos = 0, t_conversao = 0;
@@ -147,8 +177,14 @@ extern "C" void app_main(void) {
     bool avisou_estouro = false;
     while (true) {
         const int64_t t0 = esp_timer_get_time();
-        const double agora = double(t0 - inicio) / 1e6;
+        const double agora = audio::agora();  // o mesmo relógio dos ouvidos
         ler_comandos(comp, *anim, agora);
+        for (audio::Ouvido o; audio::proximo(o);) {
+            if (o.tipo == ouvidos::Ouviu::Susto)
+                comp.evento(Evento::Barulho, agora);
+            else if (o.tipo == ouvidos::Ouviu::Musica)
+                comp.musica(o.bpm, o.batida, agora);
+        }
         comp.entradas(placa::toque(), placa::botao_boot(), agora);
         comp.passo(agora);
         anim->passo(float(t0 - ultimo) / 1e6f);

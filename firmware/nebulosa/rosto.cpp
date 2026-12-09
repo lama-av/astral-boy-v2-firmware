@@ -425,16 +425,21 @@ public:
         const EstadoRosto& e = e_;
         V v = para_v(e.v, b_.fase);
         const float* X = e.extras;
-        Afim T;  // unidades do rosto; a escala para pixels fica no Quadro
+        Afim D;  // dança por fora (balanço); unidades do rosto, a escala para pixels fica no Quadro
+        if (e.balanco_y != 0.f || e.balanco_giro != 0.f)
+            D = D.mover(206, 206 + e.balanco_y).girar(e.balanco_giro).mover(-206, -206);
         const bool move = std::fabs(X[FACE_X]) + std::fabs(X[FACE_Y]) + std::fabs(X[FACE_S] - 1) +
                               std::fabs(X[FACE_R]) >= 1e-3f;
-        if (move) T = T.mover(206 + X[FACE_X], 206 + X[FACE_Y]).girar(X[FACE_R]).escalar(X[FACE_S]).mover(-206, -206);
+        Afim P;  // movimento da pose (o recorte das bochechas acompanha este, como no editor)
+        if (move) P = P.mover(206 + X[FACE_X], 206 + X[FACE_Y]).girar(X[FACE_R]).escalar(X[FACE_S]).mover(-206, -206);
+        const Afim T = move ? D.mover(206 + X[FACE_X], 206 + X[FACE_Y]).girar(X[FACE_R]).escalar(X[FACE_S]).mover(-206, -206)
+                            : D;
         const float t = e.t, bm = e.piscada;
         const float cx = 206, cy = 206 + e.respiro, op = limitar(v.open, 0, 1.2f) * bm;
         // bochechas recortadas pelo círculo da tela; sem mover o rosto, os cantos pretos já fazem isso
         int recorte = -1;
         if (move || exato_) {
-            elipse(T, 206, 206, 206, 206);
+            elipse(P, 206, 206, 206, 206);
             recorte = c_.fechar_caminho();
         }
         bochechas(T, v, e.morph[SLOT_BOCHECHA], t, recorte);

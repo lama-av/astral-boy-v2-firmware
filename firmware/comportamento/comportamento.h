@@ -11,6 +11,7 @@
 
 #include "animador.h"
 #include "especie.h"
+#include "sons.h"
 
 namespace comportamento {
 
@@ -39,6 +40,17 @@ public:
 
     // Um evento direto (comandos seriais, ouvidos, acelerômetro).
     void evento(Evento e, double agora);
+
+    // Os ouvidos ouviram música (chamar a cada 0,5 s enquanto ela toca): dança no ritmo até 3 s
+    // depois do último aviso (v1 MusicTick). `batida` = instante de uma batida, no relógio `agora`.
+    void musica(float bpm, double batida, double agora);
+    // Toca a música da dança e dança junto (v1 StartDance).
+    void dancar(double agora);
+    bool dancando(double agora) const { return agora < danca_ate_; }
+
+    // Quem toca os sons (na placa, a tarefa do alto-falante). Sem isto, ele reage calado.
+    using Tocar = void (*)(sons::Som som);
+    void ao_tocar(Tocar t) { tocar_ = t; }
 
     // Relógios: fim da reação, irritação passando, saudade, vida própria. Chamar todo quadro,
     // antes do animador andar.
@@ -72,14 +84,18 @@ private:
     bool boas_vindas(double agora);  // dono voltou depois da saudade
     void avisar(const char* fmt, ...) const;
     float sortear();
+    void tocar(sons::Som s) const {
+        if (tocar_) tocar_(s);
+    }
 
     nebulosa::Animador& anim_;
     const nebulosa::Bichinho& b_;
     Aviso aviso_;
+    Tocar tocar_ = nullptr;
     uint32_t sorteio_;
 
     // poses usadas (procuradas pelo id uma vez)
-    int p_neutro_, p_feliz_, p_assustado_, p_sono_, p_curioso_, p_bravo_, p_carinho_, p_saudade_, p_tonto_;
+    int p_neutro_, p_feliz_, p_assustado_, p_sono_, p_curioso_, p_bravo_, p_carinho_, p_saudade_, p_tonto_, p_danca_;
 
     int fixa_ = -1;
     int reacao_ = -1;          // pose da reação do momento
@@ -107,6 +123,12 @@ private:
 
     // vida própria
     double prox_vida_ = 60;
+
+    // dança
+    double danca_ate_ = -1;
+    float danca_bpm_ = 120;
+    double danca_batida_ = 0;
+    double ultimo_bonus_musica_ = -1e9;
 
     // botões
     struct Botao {

@@ -38,6 +38,7 @@ Comportamento::Comportamento(nebulosa::Animador& anim, const nebulosa::Bichinho&
     p_carinho_ = pose_ou("carinho", "feliz");
     p_saudade_ = pose_ou("saudade", "neutro");
     p_tonto_ = pose_ou("tonto", "assustado");  // a pose tonto chega na etapa 6
+    p_danca_ = pose_ou("dancando", "feliz");   // a pose dançando também
     // Personalidade: o inquieto irrita com menos cutucadas e se acalma mais devagar.
     const float r = limitar(b.pers.restless, 0, 1);
     limiar_bravo_ = 4 + int(std::floor(2 * (.5f - r) + .5f));  // 3 a 5; o padrão (0,31) dá 4
@@ -107,6 +108,7 @@ bool Comportamento::boas_vindas(double agora) {
     saudade_ = false;
     humor_ = limitar(humor_ + 6, 0, 100);
     reagir(p_carinho_, 5, agora, "Voce voltou! Que saudade!");
+    tocar(sons::Som::Jingle);  // v1: musiquinha de comemoração
     return true;
 }
 
@@ -150,9 +152,11 @@ void Comportamento::evento(Evento e, double agora) {
             humor_ = limitar(humor_ + 6, 0, 100);
             if (bolado && humor_ < 30) humor_ = 30;  // o primeiro carinho faz as pazes
             beijinho_ = !beijinho_;  // v1: alterna coraçõezinhos e beijinho
-            if (!festa)
+            if (!festa) {
                 reagir(beijinho_ ? p_feliz_ : p_carinho_, 4, agora,
                        bolado ? "Ta bom... fizemos as pazes." : (beijinho_ ? "Muah!" : "Carinho!"));
+                tocar(sons::Som::Carinho);
+            }
             break;
         }
         case Evento::Chamado: {  // apertar o BOOT: ele olha para você
@@ -175,9 +179,38 @@ void Comportamento::evento(Evento e, double agora) {
         case Evento::Barulho: {  // v1 OnLoudNoise()
             humor_ = limitar(humor_ - 1, 0, 100);
             reagir(p_assustado_, 3, agora, "Ai! Que susto!");
+            tocar(sons::Som::Susto);
             break;
         }
     }
+}
+
+void Comportamento::musica(float bpm, double batida, double agora) {
+    if (!dancando(agora)) {  // começou agora
+        avisar("Reacao: dancando! (que som! %.0f batidas por minuto)", bpm);
+        if (agora - ultimo_bonus_musica_ > 10 * 60) {  // v1: música alegra, no máximo a cada 10 min
+            ultimo_bonus_musica_ = agora;
+            humor_ = limitar(humor_ + 3, 0, 100);
+        }
+    }
+    interagiu(agora);  // v1: música rolando = alguém por perto
+    if (bpm > 30) {
+        danca_bpm_ = bpm;
+        danca_batida_ = batida;
+    }
+    danca_ate_ = agora + 3;
+}
+
+void Comportamento::dancar(double agora) {
+    if (dancando(agora)) return;  // já está dançando
+    const double segundos = sons::DANCA_COMPASSOS * 4 * 60.0 / sons::DANCA_BPM;
+    tocar(sons::Som::Danca);
+    danca_bpm_ = sons::DANCA_BPM;
+    danca_batida_ = agora + .05;  // a música começa a sair do alto-falante uns 50 ms depois
+    danca_ate_ = agora + segundos;
+    humor_ = limitar(humor_ + 2, 0, 100);
+    interagiu(agora);
+    avisar("Reacao: dancando a musica dele (%.0f s)", segundos);
 }
 
 void Comportamento::entradas(bool toque, bool boot, double agora) {
@@ -256,12 +289,18 @@ void Comportamento::passo(double agora) {
         }
     }
 
-    // mostra o rosto que ele quer
+    // mostra o rosto que ele quer: reação > dança > rosto de base
+    const bool reagindo = reacao_ >= 0 && agora < reacao_ate_;
+    const bool danca = dancando(agora) && !reagindo && fixa_ < 0;
     const int quer = fixa_ >= 0 ? fixa_
-                     : (reacao_ >= 0 && agora < reacao_ate_)
-                         ? reacao_
-                         : (saudade_ ? p_saudade_ : (humor_ >= 85 ? p_feliz_ : p_neutro_));
+                     : reagindo ? reacao_
+                     : danca    ? p_danca_
+                                : (saudade_ ? p_saudade_ : (humor_ >= 85 ? p_feliz_ : p_neutro_));
     if (quer != anim_.pose()) anim_.escolher_pose(quer);
+    if (danca)  // batida no relógio do animador
+        anim_.dancar(danca_bpm_, anim_.tempo() + float(danca_batida_ - agora), float(danca_ate_ - agora));
+    else if (anim_.dancando())
+        anim_.parar_danca();
 }
 
 }  // namespace comportamento

@@ -24,6 +24,13 @@ public:
     void piscar_agora(float duracao = 0.f);
     // Olha para (x, y) (-1 a 1) por `segundos`, no lugar do olhar que passeia.
     void olhar_para(float x, float y, float segundos);
+    // Dança no ritmo por `segundos`: o rosto desce em cada batida e inclina para um lado e para o
+    // outro. `batida` = um instante (no relógio de tempo()) em que cai uma batida.
+    void dancar(float bpm, float batida, float segundos);
+    void parar_danca() {  // sai em 0,3 s
+        if (danca_.ate > tempo_ + .3f) danca_.ate = tempo_ + .3f;
+    }
+    bool dancando() const { return tempo_ < danca_.ate; }
 
     // Anda `dt` segundos (o editor limita a 0,05 s por passo).
     void passo(float dt);
@@ -56,6 +63,9 @@ private:
     struct {
         float x = 0.f, y = 0.f, ate = -1.f;
     } olhar_;
+    struct {
+        float bpm = 120.f, batida = 0.f, inicio = -9.f, ate = -1.f;
+    } danca_;
     float fase_[3];
     uint32_t sorteio_;
     float sortear();  // 0..1, como Math.random

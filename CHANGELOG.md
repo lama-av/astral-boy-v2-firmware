@@ -2,6 +2,17 @@
 
 Mais recente primeiro.
 
+## 0.5.0 — em teste (etapa 5)
+
+- Ouvidos (`firmware/ouvidos/`): susto com barulho alto de repente e música com batida, da v1; novo: andamento e instante da batida.
+- Sons (`firmware/sons/`): jingle, susto, carinho e a música da dança, da v1, sintetizados na hora.
+- Dança no ritmo: o rosto desce na batida e inclina (`Animador::dancar`), sem perder quadros.
+- Microfone (I2S 0) e alto-falante (I2S 1) na dev240; o alto-falante só liga quando tem som.
+- Microfone 4 vezes mais baixo que na v1 (`>> 14`): com `>> 12` saturava nesta montagem.
+- Comandos: `dancar`, `som <nome>`, `ouvidos`, `testar ouvidos`.
+- Teste no PC `teste_ouvidos.cpp`: passou (palma, voz, música a 140 e a 120, próprio som); grava os sons em .wav.
+- Compilado com o ESP-IDF v6.1 e gravado na dev240: 31 quadros por segundo, inclusive dançando. Palma e música de verdade ainda não testadas pelo Raphael.
+
 ## 0.4.0 — em teste (etapa 4)
 
 - Comportamento (`firmware/comportamento/`): cutucada, carinho, chamado, tonto e barulho, cada um com sua reação; vida sozinho, saudade depois de 3 h, humor de 0 a 100.

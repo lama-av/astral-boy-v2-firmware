@@ -28,6 +28,22 @@ bool botao_boot();
 // Sensor de toque (TTP223): true enquanto alguém encosta.
 bool toque();
 
+// ---- Som (etapa 5) ----
+// Microfone: 16 000 amostras por segundo, mono. O som só é lido para medir volume e batida,
+// na hora; nunca é gravado nem enviado.
+constexpr int TAXA_MICROFONE = 16000;
+// Lê `n` amostras do microfone, esperando elas chegarem. Devolve quantas leu.
+int ler_microfone(int16_t* destino, int n);
+
+// Alto-falante: 24 000 amostras por segundo, mono.
+constexpr int TAXA_ALTO_FALANTE = 24000;
+// Toca `n` amostras. Liga o alto-falante se estiver desligado e espera ter lugar na fila
+// (é isso que dá o ritmo).
+void tocar(const int16_t* amostras, int n);
+// Desliga o alto-falante depois do último som (como a v1): sem relógio, o amplificador se
+// desliga e não chia, e o relógio parado não atrapalha o microfone.
+void parar_som();
+
 // Lê o que chegou pelo monitor serial (entrada COM ou USB nativa), sem esperar.
 // Devolve quantos bytes foram escritos em `destino` (0 se não chegou nada).
 int ler_serial(char* destino, int max);

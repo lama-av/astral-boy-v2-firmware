@@ -59,6 +59,9 @@ struct EstadoRosto {
     float respiro = 0.f;       // sobe e desce do rosto (bob do editor)
     float extras[N_EXTRAS] = {0, 0, 1, 0, 1};  // x, y, escala, giro, força dos efeitos (já com exag)
     const Morph* morph[N_SLOTS] = {nullptr, nullptr, nullptr, nullptr};
+    // Dança (só no toy, o editor não tem): desce e inclina o rosto todo, por fora do movimento
+    // da pose. Não mexe no recorte das bochechas, então não custa a passada extra do recorte.
+    float balanco_y = 0.f, balanco_giro = 0.f;
 };
 
 // Monta o rosto na cena (limpa a cena antes). O fundo vai em cena.fundo.

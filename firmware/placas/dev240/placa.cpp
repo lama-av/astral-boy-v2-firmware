@@ -3,6 +3,7 @@
 #include "placa.h"
 
 #include "driver/gpio.h"
+#include "driver/i2s_std.h"
 #include "driver/spi_master.h"
 #include "driver/uart.h"
 #include "driver/usb_serial_jtag.h"
@@ -26,8 +27,65 @@ constexpr gpio_num_t PINO_RST = GPIO_NUM_15;
 constexpr gpio_num_t PINO_LUZ = GPIO_NUM_16;
 
 // ---- Pinos que entram nas próximas etapas (anotados aqui para não esquecer) ----
-// Microfone INMP441: WS 11, SCK 10, DIN 12
-// Amplificador MAX98357A: DOUT 8, BCLK 17, LRCK 18 (por enquanto presos em 0: ver iniciar())
+// ---- Pinos do som (etapa 5) ----
+// Microfone INMP441 (I2S 0, só recebe): WS 11, SCK 10, DIN 12
+constexpr gpio_num_t PINO_MIC_WS = GPIO_NUM_11;
+constexpr gpio_num_t PINO_MIC_SCK = GPIO_NUM_10;
+constexpr gpio_num_t PINO_MIC_DIN = GPIO_NUM_12;
+// Amplificador MAX98357A (I2S 1, só envia): DOUT 8, BCLK 17, LRCK 18
+constexpr gpio_num_t PINO_AMP_DOUT = GPIO_NUM_8;
+constexpr gpio_num_t PINO_AMP_BCLK = GPIO_NUM_17;
+constexpr gpio_num_t PINO_AMP_LRCK = GPIO_NUM_18;
+
+// O INMP441 manda 24 bits no alto dos 32. A v1 (XiaoZhi) usava >> 12, mas nesta montagem o
+// som saturava (sala quieta ~3000, palma e música batendo no teto de 32767, o que apaga a
+// batida). Com >> 14 a sala quieta fica em ~550-1000, a faixa medida na v1 (600-1400), e os
+// números dos ouvidos da v1 continuam valendo.
+constexpr int DESLOCAMENTO_MIC = 14;
+
+i2s_chan_handle_t microfone = nullptr;
+i2s_chan_handle_t alto_falante = nullptr;
+bool alto_falante_ligado = false;
+
+void iniciar_som() {
+    // Microfone: o INMP441 manda 24 bits dentro de 32, no canal esquerdo (pino L/R no GND),
+    // como na v1.
+    i2s_chan_config_t mic_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+    mic_cfg.dma_desc_num = 6;
+    mic_cfg.dma_frame_num = 160;  // 10 ms por pedaço, como os ouvidos leem
+    ESP_ERROR_CHECK(i2s_new_channel(&mic_cfg, nullptr, &microfone));
+    i2s_std_config_t mic = {};
+    mic.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(placa::TAXA_MICROFONE);
+    mic.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_MONO);
+    mic.slot_cfg.slot_mask = I2S_STD_SLOT_LEFT;
+    mic.gpio_cfg.mclk = I2S_GPIO_UNUSED;
+    mic.gpio_cfg.bclk = PINO_MIC_SCK;
+    mic.gpio_cfg.ws = PINO_MIC_WS;
+    mic.gpio_cfg.dout = I2S_GPIO_UNUSED;
+    mic.gpio_cfg.din = PINO_MIC_DIN;
+    ESP_ERROR_CHECK(i2s_channel_init_std_mode(microfone, &mic));
+    ESP_ERROR_CHECK(i2s_channel_enable(microfone));
+
+    // Alto-falante: 16 bits, o mesmo som nos dois canais. Fica desligado até ter som; com o
+    // canal desligado os pinos continuam presos (não ficam soltos captando ruído).
+    i2s_chan_config_t amp_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);
+    amp_cfg.dma_desc_num = 6;
+    amp_cfg.dma_frame_num = 240;
+    amp_cfg.auto_clear = true;
+    ESP_ERROR_CHECK(i2s_new_channel(&amp_cfg, &alto_falante, nullptr));
+    i2s_std_config_t amp = {};
+    amp.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(placa::TAXA_ALTO_FALANTE);
+    amp.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
+    amp.slot_cfg.slot_mask = I2S_STD_SLOT_BOTH;
+    amp.gpio_cfg.mclk = I2S_GPIO_UNUSED;
+    amp.gpio_cfg.bclk = PINO_AMP_BCLK;
+    amp.gpio_cfg.ws = PINO_AMP_LRCK;
+    amp.gpio_cfg.dout = PINO_AMP_DOUT;
+    amp.gpio_cfg.din = I2S_GPIO_UNUSED;
+    ESP_ERROR_CHECK(i2s_channel_init_std_mode(alto_falante, &amp));
+    ESP_LOGI(TAG, "Som ligado: microfone %d Hz, alto-falante %d Hz", placa::TAXA_MICROFONE,
+             placa::TAXA_ALTO_FALANTE);
+}
 // Toque TTP223: 13 e Botão BOOT: 0 (em uso desde a etapa 4) | Divisor da bateria: 9
 // MPU6050 (I2C): SDA 14, SCL 21
 
@@ -83,15 +141,9 @@ void iniciar() {
     tq.pull_down_en = GPIO_PULLDOWN_ENABLE;
     ESP_ERROR_CHECK(gpio_config(&tq));
 
-    // Amplificador mudo até a etapa do som: com os pinos soltos, ele capta o ruído dos fios
-    // da tela e chia no alto-falante. Presos em 0, ele fica sem relógio e se cala.
-    gpio_config_t amp = {};
-    amp.pin_bit_mask = (1ULL << GPIO_NUM_8) | (1ULL << GPIO_NUM_17) | (1ULL << GPIO_NUM_18);
-    amp.mode = GPIO_MODE_OUTPUT;
-    ESP_ERROR_CHECK(gpio_config(&amp));
-    gpio_set_level(GPIO_NUM_8, 0);
-    gpio_set_level(GPIO_NUM_17, 0);
-    gpio_set_level(GPIO_NUM_18, 0);
+    // Microfone e alto-falante. Os pinos do amplificador nunca ficam soltos (soltos, ele
+    // capta o ruído dos fios da tela e chia).
+    iniciar_som();
 
     spi_bus_config_t barramento = {};
     barramento.sclk_io_num = PINO_CLK;
@@ -163,6 +215,44 @@ void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
 bool botao_boot() { return gpio_get_level(GPIO_NUM_0) == 0; }
 
 bool toque() { return gpio_get_level(GPIO_NUM_13) == 1; }
+
+int ler_microfone(int16_t* destino, int n) {
+    static int32_t bruto[256];
+    int feitas = 0;
+    while (feitas < n) {
+        const int pedir = n - feitas < 256 ? n - feitas : 256;
+        size_t lidos = 0;
+        if (i2s_channel_read(microfone, bruto, pedir * sizeof(int32_t), &lidos, portMAX_DELAY) != ESP_OK) break;
+        const int k = int(lidos / sizeof(int32_t));
+        for (int i = 0; i < k; i++) {  // 32 bits >> DESLOCAMENTO_MIC, limitado a 16 bits
+            int32_t v = bruto[i] >> DESLOCAMENTO_MIC;
+            destino[feitas + i] = int16_t(v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
+        }
+        feitas += k;
+        if (k == 0) break;
+    }
+    return feitas;
+}
+
+void tocar(const int16_t* amostras, int n) {
+    if (!alto_falante_ligado) {
+        // fila cheia de zeros antes de ligar, para começar sem estalo
+        static const int16_t zeros[240] = {};
+        size_t z = 0;
+        while (i2s_channel_preload_data(alto_falante, zeros, sizeof(zeros), &z) == ESP_OK && z == sizeof(zeros)) {
+        }
+        ESP_ERROR_CHECK(i2s_channel_enable(alto_falante));
+        alto_falante_ligado = true;
+    }
+    size_t escritos = 0;
+    i2s_channel_write(alto_falante, amostras, n * sizeof(int16_t), &escritos, portMAX_DELAY);
+}
+
+void parar_som() {
+    if (!alto_falante_ligado) return;
+    i2s_channel_disable(alto_falante);
+    alto_falante_ligado = false;
+}
 
 int ler_serial(char* destino, int max) {
     int n = 0;
