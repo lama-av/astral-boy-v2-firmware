@@ -6,9 +6,20 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** 0.6.0 (etapa 6, **parte 1: sorteio na placa**), **em teste**. A etapa 6 ainda não fecha: faltam as decisões do Raphael (ver "Etapa 6" abaixo). 0.5.0 e 0.4.0 em teste (falta o Raphael testar palma, música, toque e BOOT). 0.3.0, 0.2.0 e 0.1.0 aprovadas. Faltam ele juntar as branches na `main` e criar as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
-- **Git local:** nada enviado ao GitHub. `main` = etapa 1 aprovada (commit `b129ee5`). Etapa 2 na branch `etapa-2-renderizador` (falta o Raphael juntar na `main` e criar as tags `v0.1.0` e `v0.2.0`). Etapa 3 na branch `etapa-3-bichinho`, feita a partir da etapa 2. Etapa 4 na branch `etapa-4-comportamento`, feita a partir da etapa 3. Etapa 5 na branch `etapa-5-ouvidos`, feita a partir da etapa 4. Etapa 6 na branch `etapa-6-sorteio`, feita a partir da etapa 5.
+- **Versão:** 0.7.0 (etapa 7, **parte 1: MPU6050**), **em teste**: código pronto, mas o sensor não respondeu na placa (linha SDA presa em 0; ver "Etapa 7" abaixo). 0.6.0 (etapa 6, parte 1: sorteio na placa) em teste. A etapa 6 ainda não fecha: faltam as decisões do Raphael (ver "Etapa 6" abaixo). 0.5.0 e 0.4.0 em teste (falta o Raphael testar palma, música, toque e BOOT). 0.3.0, 0.2.0 e 0.1.0 aprovadas. Faltam ele juntar as branches na `main` e criar as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
+- **Git local:** nada enviado ao GitHub. `main` = etapa 1 aprovada (commit `b129ee5`). Etapa 2 na branch `etapa-2-renderizador` (falta o Raphael juntar na `main` e criar as tags `v0.1.0` e `v0.2.0`). Etapa 3 na branch `etapa-3-bichinho`, feita a partir da etapa 2. Etapa 4 na branch `etapa-4-comportamento`, feita a partir da etapa 3. Etapa 5 na branch `etapa-5-ouvidos`, feita a partir da etapa 4. Etapa 6 na branch `etapa-6-sorteio`, feita a partir da etapa 5. Etapa 7 na branch `etapa-7-movimento`, feita a partir da etapa 6.
 - **Repositório da Nebulosa:** exportadores na branch local `toy/exportador` (editor 0.14.0, commit `0f927a9`; 0.13.0 era `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
+
+### Etapa 7 (0.7.0), parte 1 em teste: movimento (MPU6050)
+
+- **O que faz:** `firmware/movimento/` (C++ puro) transforma o acelerômetro em olhar e gestos. Inclinar ou dar um tranco = os olhos escorregam para o lado de baixo e voltam ao meio em ~3 s. Sacudir (7 picos acima de 2 g em 1,5 s) = tonto. Queda livre (80 ms quase sem peso) = assustado. Batidinha curta e isolada = cutucada. De cabeça para baixo por 2 s = emburrado (pose bravo, olhos de lado) e liga/desliga o **silencioso** (reage sem som). Caminhar e correr não viram gesto.
+- **Na placa:** `placa::iniciar_movimento()` e `placa::ler_movimento()` (I2C, SDA 14, SCL 21, endereço 0x68 ou 0x69, ±8 g, ±500 graus/s, 100 leituras por segundo). A tarefa `main/sensores.cpp` roda no núcleo 1. Se o sensor não responde, o resto funciona igual.
+- **Eixos:** `placa::EIXOS_MOVIMENTO` = `{1, 2, 3}` por enquanto. O comando `calibrar` descobre como o sensor está montado (em pé, depois deitado com a tela para cima) e mostra a linha para gravar em `placa.h`.
+- **Comandos:** `movimento` (números do sensor a cada 0,5 s), `calibrar`, `cair`, `virar`, `sacudir`.
+- **Testado:** teste no PC `teste_movimento.cpp` passou (parado, inclinar, caminhar 30 s, correr 30 s, sacudir, batidinha, queda, virar, calibrar, comportamento). Compilado com o ESP-IDF v6.1 e gravado na dev240: `cair` e `virar` dão a reação certa e o silencioso funciona; 29 a 31 quadros por segundo.
+- **Problema na placa:** o MPU6050 não respondeu. Com resistor puxando para cima, a SDA (GPIO 14) lê 0 e a SCL (GPIO 21) lê 1. Nove pulsos no SCL não soltaram a SDA, e trocar SDA/SCL também não achou o sensor. Deve ser montagem: SDA encostando no GND, sensor sem energia (VCC no 3V3, GND no GND) ou fio na fileira errada. A placa mostra esse diagnóstico sozinha ao ligar.
+- **Não testado:** nenhum gesto de verdade (falta o sensor responder), números dos gestos com a mão, eixos.
+- **Fica para as próximas partes da etapa 7:** VCNL4040, DRV2605L e LED (ainda não chegaram).
 
 ### Etapa 6 (0.6.0), parte 1 em teste: todos os bichinhos
 
@@ -60,7 +71,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Amplificador mudo:** os pinos do MAX98357A (8, 17, 18) estavam soltos e o alto-falante chiava com o ruído dos fios da tela. Agora ficam presos em 0 em `placa::iniciar()` até a etapa do som.
 - **Atalho conhecido:** com o rosto no lugar, a placa não recorta as bochechas pelo círculo da tela (os cantos pretos já escondem); só a borda do círculo onde a bochecha encosta fica um pouco diferente do editor (99,6% dos pixels iguais). O teste confere a tradução no modo exato, que recorta.
 - **Ainda não vai para o toy:** cores das emoções, clipes com mais de um quadro, física.
-- **Sensor de movimento:** o Raphael ligou o MPU6050 na protoboard em 09/12/2026. Pelo roteiro ele entra na etapa 7 (pinos anotados em `placas/dev240/placa.cpp`: SDA 14, SCL 21).
+- **Sensor de movimento:** o Raphael ligou o MPU6050 na protoboard em 09/12/2026. Entrou na etapa 7 (0.7.0).
 
 ### Etapa 2 (0.2.0), aprovada: desenhador e rosto padrão parado
 

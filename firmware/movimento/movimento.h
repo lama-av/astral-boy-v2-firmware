@@ -1,0 +1,108 @@
+// Movimento do bichinho (etapa 7): o acelerômetro (MPU6050) vira gestos e "física dos olhos".
+// docs/ux/toy.md: "Física dos olhos; chacoalhar demais = tonto; de cabeça para baixo = estranha",
+// "queda = assustado", "silencioso rápido: de cabeça para baixo por 2 s", "movimento contínuo de
+// caminhada é ignorado".
+//
+//  - OLHAR: inclinar ou dar um tranco no bichinho faz os olhos "escorregarem" para o lado de baixo
+//    (ou ficarem para trás no tranco) e voltarem ao meio quando ele assenta (~3 s).
+//  - SACUDIU: 7 picos fortes (> 2 g além do peso) em 1,5 s. Caminhar e correr não chegam lá.
+//  - CAIU: queda livre (quase sem peso) por 80 ms.
+//  - BATIDA: um tranco curto e isolado (bater de leve no aparelho), com sossego antes e depois.
+//  - VIROU: de cabeça para baixo por 2 s.
+//
+// Eixos da TELA: x para a direita, y para cima, z saindo da tela. Parado em pé, o sensor lê
+// y = +1 g (a reação ao peso aponta para cima). Como o sensor está montado muda de placa para
+// placa: `Eixos` diz qual eixo do sensor é cada eixo da tela (e o comando `calibrar` descobre).
+//
+// C++ puro, sem nada de placa: roda igual no PC (testes/pc/teste_movimento.cpp).
+#pragma once
+#include <cstdint>
+
+namespace movimento {
+
+struct Amostra {
+    float ax, ay, az;  // aceleração em g
+    float gx, gy, gz;  // giro em graus por segundo
+};
+
+enum class Gesto { Nada, Sacudiu, Caiu, Batida, Virou };
+const char* nome(Gesto g);
+
+// Para cada eixo da tela (x, y, z): qual eixo do sensor (1, 2 ou 3) e o sinal. {1, 2, 3} = igual.
+struct Eixos {
+    int8_t e[3] = {1, 2, 3};
+};
+// Descobre os eixos com duas medidas paradas: em pé (tela de frente para você) e deitado (tela
+// para cima). Devolve false se as medidas não fazem sentido (mexeu, ou os dois eixos são o mesmo).
+bool calcular_eixos(const float em_pe[3], const float deitado[3], Eixos& saida);
+// Aplica os eixos numa leitura crua do sensor.
+Amostra na_tela(const Amostra& crua, const Eixos& eixos);
+
+class Movimento {
+public:
+    using Aviso = void (*)(const char* texto);
+    explicit Movimento(Aviso aviso = nullptr);
+
+    // Uma leitura do sensor já nos eixos da tela (umas 100 por segundo). `agora` em segundos.
+    Gesto amostra(const Amostra& a, double agora);
+
+    // Para onde os olhos escorregam agora (-1 a 1; y positivo = para baixo, como no animador).
+    float olhar_x() const { return olhar_x_; }
+    float olhar_y() const { return olhar_y_; }
+    float agitacao() const { return agitacao_; }  // tranco além do peso, suavizado (g)
+    bool de_cabeca_para_baixo() const { return virado_; }
+
+    // A cada 0,5 s, manda os números (para conferir os eixos e calibrar).
+    bool falar_numeros = false;
+
+    // Números das regras (públicos para o teste no PC).
+    static constexpr float GANHO_OLHAR = 2.2f;      // 0,45 g de mudança = olhar todo para o lado
+    static constexpr float TAU_RAPIDO = .06f;       // s
+    static constexpr float TAU_ASSENTA = 2.5f;      // s: em quanto tempo os olhos voltam ao meio
+    static constexpr float TAU_PESO = .25f;         // s: estimativa do peso, para separar o tranco
+    static constexpr float MEXIDA = .35f;           // g além do peso: está mexendo
+    static constexpr float SACUDIR_PICO = 2.0f;     // g além do peso
+    static constexpr float SACUDIR_REARMA = .8f;
+    static constexpr int SACUDIR_PICOS = 7;
+    static constexpr double SACUDIR_JANELA = 1.5;   // s
+    static constexpr double SACUDIR_DESCANSO = 8;   // s
+    static constexpr float QUEDA_G = .35f;          // menos que isso de peso = caindo
+    static constexpr double QUEDA_TEMPO = .08;      // s
+    static constexpr double QUEDA_DESCANSO = 2;     // s
+    static constexpr float BATIDA_PICO = .9f;       // g além do peso
+    static constexpr double BATIDA_SOSSEGO = .25;   // s quieto antes
+    static constexpr double BATIDA_CURTA = .12;     // s: a mexida inteira dura menos que isso
+    static constexpr double BATIDA_CONFERE = .15;   // s quieto depois
+    static constexpr float VIRADO_Y = -.6f;         // peso apontando para baixo da tela
+    static constexpr double VIRADO_TEMPO = 2;       // s
+
+private:
+    void avisar(const char* fmt, ...) const;
+
+    Aviso aviso_;
+    bool iniciado_ = false;
+    double antes_ = 0;
+    float rapido_[3] = {}, assenta_[3] = {}, peso_[3] = {};
+    float olhar_x_ = 0, olhar_y_ = 0, agitacao_ = 0;
+
+    // sacudir
+    double picos_[SACUDIR_PICOS] = {};
+    int n_picos_ = 0;
+    bool armado_pico_ = true;
+    double ultimo_sacudir_ = -1e9;
+    // queda
+    double sem_peso_desde_ = -1;
+    bool caiu_ = false;
+    double ultima_queda_ = -1e9;
+    // batida: cada "mexida" é um trecho com o tranco acima de MEXIDA
+    bool mexendo_ = false;
+    double mexida_inicio_ = 0, mexida_fim_ = -1e9, sossego_antes_ = 0;
+    float mexida_pico_ = 0;
+    double batida_em_ = -1;  // candidata esperando o sossego depois
+    // virado
+    double virado_desde_ = -1;
+    bool virado_ = false;
+    double prox_numeros_ = 0;
+};
+
+}  // namespace movimento

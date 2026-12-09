@@ -1,0 +1,193 @@
+#include "movimento.h"
+
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+
+namespace movimento {
+
+namespace {
+
+float limitar(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
+
+// suaviza `v` em direção a `alvo` com constante de tempo `tau`
+void suavizar(float& v, float alvo, float dt, float tau) { v += (alvo - v) * (1.f - std::exp(-dt / tau)); }
+
+int maior_eixo(const float v[3], float& valor) {
+    int k = 0;
+    for (int i = 1; i < 3; i++)
+        if (std::fabs(v[i]) > std::fabs(v[k])) k = i;
+    valor = v[k];
+    return k;
+}
+
+}  // namespace
+
+const char* nome(Gesto g) {
+    switch (g) {
+        case Gesto::Nada: return "nada";
+        case Gesto::Sacudiu: return "sacudiu";
+        case Gesto::Caiu: return "caiu";
+        case Gesto::Batida: return "batida";
+        case Gesto::Virou: return "virou";
+    }
+    return "?";
+}
+
+bool calcular_eixos(const float em_pe[3], const float deitado[3], Eixos& saida) {
+    float vy, vz;
+    const int ky = maior_eixo(em_pe, vy), kz = maior_eixo(deitado, vz);
+    if (ky == kz || std::fabs(vy) < .75f || std::fabs(vz) < .75f) return false;
+    // vetores unitários (nos eixos do sensor) da tela y e da tela z; x = y × z
+    int y[3] = {0, 0, 0}, z[3] = {0, 0, 0}, x[3];
+    y[ky] = vy > 0 ? 1 : -1;
+    z[kz] = vz > 0 ? 1 : -1;
+    x[0] = y[1] * z[2] - y[2] * z[1];
+    x[1] = y[2] * z[0] - y[0] * z[2];
+    x[2] = y[0] * z[1] - y[1] * z[0];
+    const int* v[3] = {x, y, z};
+    for (int t = 0; t < 3; t++)
+        for (int s = 0; s < 3; s++)
+            if (v[t][s]) saida.e[t] = int8_t((s + 1) * v[t][s]);
+    return true;
+}
+
+Amostra na_tela(const Amostra& c, const Eixos& eixos) {
+    const float a[3] = {c.ax, c.ay, c.az}, g[3] = {c.gx, c.gy, c.gz};
+    float ra[3], rg[3];
+    for (int t = 0; t < 3; t++) {
+        const int e = eixos.e[t], k = (e < 0 ? -e : e) - 1;
+        const float s = e < 0 ? -1.f : 1.f;
+        ra[t] = s * a[k];
+        rg[t] = s * g[k];
+    }
+    return {ra[0], ra[1], ra[2], rg[0], rg[1], rg[2]};
+}
+
+Movimento::Movimento(Aviso aviso) : aviso_(aviso) {}
+
+void Movimento::avisar(const char* fmt, ...) const {
+    if (!aviso_) return;
+    char texto[160];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(texto, sizeof(texto), fmt, args);
+    va_end(args);
+    aviso_(texto);
+}
+
+Gesto Movimento::amostra(const Amostra& s, double agora) {
+    const float a[3] = {s.ax, s.ay, s.az};
+    if (!iniciado_) {
+        iniciado_ = true;
+        for (int i = 0; i < 3; i++) rapido_[i] = assenta_[i] = peso_[i] = a[i];
+        antes_ = agora;
+        return Gesto::Nada;
+    }
+    const float dt = limitar(float(agora - antes_), 0.f, .1f);
+    antes_ = agora;
+    if (dt <= 0) return Gesto::Nada;
+
+    float tranco2 = 0;
+    for (int i = 0; i < 3; i++) {
+        suavizar(rapido_[i], a[i], dt, TAU_RAPIDO);
+        suavizar(assenta_[i], a[i], dt, TAU_ASSENTA);
+        suavizar(peso_[i], a[i], dt, TAU_PESO);
+        const float d = a[i] - peso_[i];
+        tranco2 += d * d;
+    }
+    const float tranco = std::sqrt(tranco2);
+    const float total = std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+    suavizar(agitacao_, tranco, dt, .3f);
+
+    // OLHAR: o "para baixo" (o contrário do que o sensor lê) mudou em relação ao assentado; os
+    // olhos vão para lá. Num tranco para a direita, o sensor lê +x: os olhos ficam para trás.
+    olhar_x_ = limitar(-GANHO_OLHAR * (rapido_[0] - assenta_[0]), -1, 1);
+    olhar_y_ = limitar(GANHO_OLHAR * (rapido_[1] - assenta_[1]), -1, 1);
+
+    Gesto g = Gesto::Nada;
+
+    // CAIU: quase sem peso por um tempinho
+    if (total < QUEDA_G) {
+        if (sem_peso_desde_ < 0) sem_peso_desde_ = agora;
+        if (!caiu_ && agora - sem_peso_desde_ >= QUEDA_TEMPO && agora - ultima_queda_ > QUEDA_DESCANSO) {
+            caiu_ = true;
+            ultima_queda_ = agora;
+            batida_em_ = -1;
+            avisar("Movimento: caindo! (%.2f g por %.0f ms)", total, (agora - sem_peso_desde_) * 1000);
+            g = Gesto::Caiu;
+        }
+    } else if (total > .8f) {
+        sem_peso_desde_ = -1;
+        caiu_ = false;
+    }
+
+    // SACUDIU: muitos picos fortes em pouco tempo
+    if (armado_pico_ && tranco > SACUDIR_PICO) {
+        armado_pico_ = false;
+        int k = 0;  // guarda só os picos dentro da janela
+        for (int i = 0; i < n_picos_; i++)
+            if (agora - picos_[i] <= SACUDIR_JANELA) picos_[k++] = picos_[i];
+        n_picos_ = k;
+        if (n_picos_ < SACUDIR_PICOS) picos_[n_picos_++] = agora;
+        if (n_picos_ >= SACUDIR_PICOS && agora - ultimo_sacudir_ > SACUDIR_DESCANSO && g == Gesto::Nada) {
+            ultimo_sacudir_ = agora;
+            n_picos_ = 0;
+            batida_em_ = -1;
+            avisar("Movimento: sacudido demais! (%d picos em %.1f s)", SACUDIR_PICOS, SACUDIR_JANELA);
+            g = Gesto::Sacudiu;
+        }
+    } else if (tranco < SACUDIR_REARMA) {
+        armado_pico_ = true;
+    }
+
+    // BATIDA: uma mexida curta e forte, com sossego antes e depois
+    if (tranco > MEXIDA) {
+        if (!mexendo_) {
+            mexendo_ = true;
+            mexida_inicio_ = agora;
+            sossego_antes_ = agora - mexida_fim_;
+            mexida_pico_ = 0;
+            batida_em_ = -1;  // mexeu de novo antes de conferir: não era batida
+        }
+        if (tranco > mexida_pico_) mexida_pico_ = tranco;
+    } else if (mexendo_) {
+        mexendo_ = false;
+        mexida_fim_ = agora;
+        if (mexida_pico_ > BATIDA_PICO && sossego_antes_ > BATIDA_SOSSEGO && agora - mexida_inicio_ < BATIDA_CURTA &&
+            !caiu_)
+            batida_em_ = agora;
+    }
+    if (batida_em_ >= 0 && agora - batida_em_ >= BATIDA_CONFERE) {
+        batida_em_ = -1;
+        if (g == Gesto::Nada && n_picos_ < 3) {
+            avisar("Movimento: batidinha (%.1f g)", mexida_pico_);
+            g = Gesto::Batida;
+        }
+    }
+
+    // VIROU: de cabeça para baixo por 2 s
+    if (peso_[1] < VIRADO_Y) {
+        if (virado_desde_ < 0) virado_desde_ = agora;
+        if (!virado_ && agora - virado_desde_ >= VIRADO_TEMPO) {
+            virado_ = true;
+            if (g == Gesto::Nada) {
+                avisar("Movimento: de cabeca para baixo ha %.0f s", VIRADO_TEMPO);
+                g = Gesto::Virou;
+            }
+        }
+    } else if (peso_[1] > -.3f) {
+        virado_desde_ = -1;
+        virado_ = false;
+    }
+
+    if (falar_numeros && agora >= prox_numeros_) {
+        prox_numeros_ = agora + .5;
+        avisar("acel x %+.2f y %+.2f z %+.2f g (total %.2f) | giro x %+4.0f y %+4.0f z %+4.0f | tranco %.2f | "
+               "olhos %+.2f %+.2f",
+               s.ax, s.ay, s.az, total, s.gx, s.gy, s.gz, tranco, olhar_x_, olhar_y_);
+    }
+    return g;
+}
+
+}  // namespace movimento

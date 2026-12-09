@@ -1,4 +1,11 @@
-// Astral Boy v2 — Etapa 6: todos os bichinhos
+// Astral Boy v2 — Etapa 7: movimento
+// O acelerômetro (MPU6050) dá vida ao corpo do bichinho:
+//   inclinar ou dar um tranco = os olhos escorregam para o lado de baixo e voltam ao meio;
+//   sacudir demais = tonto; cair = susto; de cabeça para baixo por 2 s = emburra e liga/desliga o
+//   som (silencioso rápido); batidinha no aparelho = cutucada. Caminhar com ele não conta.
+//   Comandos: movimento (números do sensor), calibrar (acha como o sensor está montado),
+//             cair, virar, sacudir (fingem o gesto).
+// Da etapa 6:
 // O bichinho nasce do código (AB-XXXX-XXXX-C) pelo sorteio G1 e pelo pacote da espécie, igual ao
 // editor Nebulosa (teste dourado no PC: 1.000 DNAs iguais). Comando `nascer` troca de bichinho.
 // Da etapa 5 (ouvidos e sons):
@@ -32,6 +39,7 @@
 #include "pacote_teste.h"
 #include "placa.h"
 #include "rosto.h"
+#include "sensores.h"
 #include "sorteio.h"
 
 namespace {
@@ -139,14 +147,28 @@ void ajuda() {
     ESP_LOGI(TAG, "Som: dancar | som jingle|susto|carinho|danca | ouvidos (numeros a cada 10 s) | "
                   "testar ouvidos (ele escuta a propria musica)");
     ESP_LOGI(TAG, "Bichinho: nascer (mostra) | nascer <codigo> [arquetipo] [edicao] | nascer novo");
+    ESP_LOGI(TAG, "Movimento: movimento (numeros do sensor) | calibrar | cair | virar | sacudir");
     listar_poses();
 }
 
 void ouviu(const char* texto) { ESP_LOGI("ouvidos", "%s", texto); }
+void sentiu(const char* texto) { ESP_LOGI("movimento", "%s", texto); }
+
+// Um gesto do acelerômetro vira um evento do comportamento.
+void gesto(movimento::Gesto g, double agora) {
+    switch (g) {
+        case movimento::Gesto::Sacudiu: comp->evento(Evento::Tonto, agora); break;
+        case movimento::Gesto::Caiu: comp->evento(Evento::Queda, agora); break;
+        case movimento::Gesto::Batida: comp->evento(Evento::Cutucada, agora); break;
+        case movimento::Gesto::Virou: comp->evento(Evento::Virado, agora); break;
+        case movimento::Gesto::Nada: break;
+    }
+}
 
 void estado(const Comportamento& c, const nebulosa::Animador& anim) {
-    ESP_LOGI(TAG, "Estado: rosto %s | humor %.0f de 100 | saudade %s | irritacao %.1f | %s", B->poses[anim.pose()].id,
-             c.humor(), c.com_saudade() ? "sim" : "nao", c.irritacao(), c.pose_fixa() ? "pose fixa" : "automatico");
+    ESP_LOGI(TAG, "Estado: rosto %s | humor %.0f de 100 | saudade %s | irritacao %.1f | %s%s", B->poses[anim.pose()].id,
+             c.humor(), c.com_saudade() ? "sim" : "nao", c.irritacao(), c.pose_fixa() ? "pose fixa" : "automatico",
+             c.silencioso() ? " | silencioso" : "");
 }
 
 // Junta o que chega do monitor serial em linhas e executa os comandos.
@@ -201,6 +223,17 @@ void ler_comandos(double agora) {
         } else if (std::strcmp(cmd, "sozinho") == 0) {
             c.fingir_sozinho(Comportamento::SOZINHO_ATE_SAUDADE, agora);
             ESP_LOGI(TAG, "Fingindo 3 h sem ninguem");
+        } else if (std::strcmp(cmd, "movimento") == 0) {
+            sensores::falar_numeros(!sensores::falando_numeros());
+            ESP_LOGI(TAG, "Numeros do sensor a cada 0,5 s: %s", sensores::falando_numeros() ? "ligado" : "desligado");
+        } else if (std::strcmp(cmd, "calibrar") == 0) {
+            sensores::calibrar();
+        } else if (std::strcmp(cmd, "cair") == 0) {
+            gesto(movimento::Gesto::Caiu, agora);
+        } else if (std::strcmp(cmd, "virar") == 0) {
+            gesto(movimento::Gesto::Virou, agora);
+        } else if (std::strcmp(cmd, "sacudir") == 0) {
+            gesto(movimento::Gesto::Sacudiu, agora);
         } else if (std::strcmp(cmd, "dancar") == 0) {
             c.dancar(agora);
         } else if (std::strncmp(cmd, "som ", 4) == 0) {
@@ -259,6 +292,8 @@ extern "C" void app_main(void) {
     auto* cena = new (cena_mem) nebulosa::Cena();
     const desenho::Cantos cantos(w, h);  // cantos pretos calculados uma vez
     audio::iniciar(ouviu);
+    const bool tem_movimento = sensores::iniciar(sentiu);
+    if (!tem_movimento) ESP_LOGW(TAG, "Sem o sensor de movimento: o resto funciona igual");
     const int64_t t_nascer = esp_timer_get_time();
     if (!nascer(CODIGO_PADRAO, nebulosa::achar_arquetipo(PACOTE, ARQUETIPO_PADRAO), EDICAO_PADRAO)) return;
     ESP_LOGI(TAG, "Sorteio feito em %.1f ms; RAM interna livre: %u KB", (esp_timer_get_time() - t_nascer) / 1000.f,
@@ -280,6 +315,12 @@ extern "C" void app_main(void) {
                 comp->evento(Evento::Barulho, agora);
             else if (o.tipo == ouvidos::Ouviu::Musica)
                 comp->musica(o.bpm, o.batida, agora);
+        }
+        for (movimento::Gesto g; sensores::proximo(g);) gesto(g, agora);
+        if (tem_movimento) {
+            float ox, oy;
+            sensores::olhar(ox, oy);
+            comp->olhos_movimento(ox, oy);
         }
         comp->entradas(placa::toque(), placa::botao_boot(), agora);
         comp->passo(agora);

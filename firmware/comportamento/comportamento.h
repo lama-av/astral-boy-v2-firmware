@@ -23,6 +23,8 @@ enum class Evento {
     Chamado,   // apertar o BOOT
     Tonto,     // apertar o BOOT sem parar
     Barulho,   // barulho alto de repente
+    Queda,     // acelerômetro: caiu (queda livre)
+    Virado,    // acelerômetro: de cabeça para baixo por 2 s (emburra e liga/desliga o silêncio)
 };
 
 const char* nome(Evento e);
@@ -47,6 +49,13 @@ public:
     // Toca a música da dança e dança junto (v1 StartDance).
     void dancar(double agora);
     bool dancando(double agora) const { return agora < danca_ate_; }
+
+    // O acelerômetro diz para onde os olhos escorregam (-1 a 1; y positivo = para baixo).
+    // Chamar todo quadro. Perto do meio, o olhar volta a passear sozinho.
+    void olhos_movimento(float x, float y);
+
+    // Silencioso rápido (virar de cabeça para baixo): reage sem tocar som.
+    bool silencioso() const { return silencioso_; }
 
     // Quem toca os sons (na placa, a tarefa do alto-falante). Sem isto, ele reage calado.
     using Tocar = void (*)(sons::Som som);
@@ -85,13 +94,14 @@ private:
     void avisar(const char* fmt, ...) const;
     float sortear();
     void tocar(sons::Som s) const {
-        if (tocar_) tocar_(s);
+        if (tocar_ && !silencioso_) tocar_(s);
     }
 
     nebulosa::Animador& anim_;
     const nebulosa::Bichinho& b_;
     Aviso aviso_;
     Tocar tocar_ = nullptr;
+    bool silencioso_ = false;
     uint32_t sorteio_;
 
     // poses usadas (procuradas pelo id uma vez)

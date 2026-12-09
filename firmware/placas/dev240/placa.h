@@ -44,6 +44,15 @@ void tocar(const int16_t* amostras, int n);
 // desliga e não chia, e o relógio parado não atrapalha o microfone.
 void parar_som();
 
+// ---- Movimento (etapa 7) ----
+// Acelerômetro e giroscópio. Liga o sensor; false se ele não respondeu.
+bool iniciar_movimento();
+// Uma leitura, nos eixos do próprio sensor: aceleração em g, giro em graus por segundo.
+bool ler_movimento(float acel[3], float giro[3]);
+// Como o sensor está montado: para cada eixo da tela (x direita, y cima, z saindo da tela),
+// qual eixo do sensor (1, 2 ou 3) e o sinal. O comando `calibrar` descobre e mostra.
+constexpr int8_t EIXOS_MOVIMENTO[3] = {1, 2, 3};
+
 // Lê o que chegou pelo monitor serial (entrada COM ou USB nativa), sem esperar.
 // Devolve quantos bytes foram escritos em `destino` (0 se não chegou nada).
 int ler_serial(char* destino, int max);

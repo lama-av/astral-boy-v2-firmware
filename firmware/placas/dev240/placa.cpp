@@ -1,8 +1,9 @@
-// Placa dev240: ESP32-S3 N16R8 na protoboard + tela ST7789 1,54" 240x240 (SPI).
+﻿// Placa dev240: ESP32-S3 N16R8 na protoboard + tela ST7789 1,54" 240x240 (SPI).
 // Pinos da montagem da v1 (config.h de lama-av/astral-boy, 05/11/2026).
 #include "placa.h"
 
 #include "driver/gpio.h"
+#include "driver/i2c_master.h"
 #include "driver/i2s_std.h"
 #include "driver/spi_master.h"
 #include "driver/uart.h"
@@ -11,6 +12,7 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_st7789.h"
 #include "esp_log.h"
+#include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
@@ -87,7 +89,18 @@ void iniciar_som() {
              placa::TAXA_ALTO_FALANTE);
 }
 // Toque TTP223: 13 e Botão BOOT: 0 (em uso desde a etapa 4) | Divisor da bateria: 9
-// MPU6050 (I2C): SDA 14, SCL 21
+
+// MPU6050 (I2C): SDA 14, SCL 21, endereço 0x68 (ou 0x69 se o AD0 estiver ligado no 3,3 V)
+constexpr gpio_num_t PINO_SDA = GPIO_NUM_14;
+constexpr gpio_num_t PINO_SCL = GPIO_NUM_21;
+constexpr float ACEL_POR_G = 4096.f;    // escala de ±8 g (sacudir passa de 2 g fácil)
+constexpr float GIRO_POR_GRAU = 65.5f;  // escala de ±500 graus por segundo
+i2c_master_dev_handle_t mpu = nullptr;
+
+bool escrever_mpu(uint8_t reg, uint8_t valor) {
+    const uint8_t b[2] = {reg, valor};
+    return i2c_master_transmit(mpu, b, 2, 20) == ESP_OK;
+}
 
 constexpr int LARGURA = 240;
 constexpr int ALTURA = 240;
@@ -252,6 +265,103 @@ void parar_som() {
     if (!alto_falante_ligado) return;
     i2s_channel_disable(alto_falante);
     alto_falante_ligado = false;
+}
+
+// Tenta achar o MPU6050 com estes pinos. Devolve o endereço (0 se não respondeu).
+static uint16_t procurar_mpu(gpio_num_t sda, gpio_num_t scl, i2c_master_bus_handle_t& barramento) {
+    i2c_master_bus_config_t bus = {};
+    bus.i2c_port = -1;
+    bus.sda_io_num = sda;
+    bus.scl_io_num = scl;
+    bus.clk_source = I2C_CLK_SRC_DEFAULT;
+    bus.glitch_ignore_cnt = 7;
+    bus.flags.enable_internal_pullup = 1;  // os módulos GY-521 já têm resistores; não atrapalha
+    if (i2c_new_master_bus(&bus, &barramento) != ESP_OK) return 0;
+    const uint16_t enderecos[2] = {0x68, 0x69};
+    for (uint16_t e : enderecos)
+        if (i2c_master_probe(barramento, e, 50) == ESP_OK) return e;
+    i2c_del_master_bus(barramento);
+    return 0;
+}
+
+bool iniciar_movimento() {
+    // Diagnóstico: parado, com resistor puxando para cima, as duas linhas têm que ler 1.
+    // 0 = fio encostando no GND, sensor sem energia puxando para baixo, ou pino errado.
+    const gpio_num_t pinos[2] = {PINO_SDA, PINO_SCL};
+    int nivel[2];
+    for (int i = 0; i < 2; i++) {
+        gpio_reset_pin(pinos[i]);
+        gpio_set_direction(pinos[i], GPIO_MODE_INPUT);
+        gpio_set_pull_mode(pinos[i], GPIO_PULLUP_ONLY);
+    }
+    vTaskDelay(pdMS_TO_TICKS(2));
+    for (int i = 0; i < 2; i++) nivel[i] = gpio_get_level(pinos[i]);
+    if (nivel[0] == 0 && nivel[1] == 1) {
+        // SDA presa: o sensor pode ter travado no meio de uma leitura (a placa reiniciou na hora).
+        // 9 pulsos no SCL deixam ele terminar e soltar a linha; depois um "fim" (STOP).
+        gpio_set_direction(PINO_SCL, GPIO_MODE_INPUT_OUTPUT_OD);
+        for (int k = 0; k < 9 && gpio_get_level(PINO_SDA) == 0; k++) {
+            gpio_set_level(PINO_SCL, 0);
+            esp_rom_delay_us(10);
+            gpio_set_level(PINO_SCL, 1);
+            esp_rom_delay_us(10);
+        }
+        gpio_set_direction(PINO_SDA, GPIO_MODE_INPUT_OUTPUT_OD);
+        gpio_set_level(PINO_SDA, 0);
+        esp_rom_delay_us(10);
+        gpio_set_level(PINO_SDA, 1);
+        esp_rom_delay_us(10);
+        gpio_set_direction(PINO_SDA, GPIO_MODE_INPUT);
+        gpio_set_direction(PINO_SCL, GPIO_MODE_INPUT);
+        const int agora = gpio_get_level(PINO_SDA);
+        ESP_LOGW(TAG, "Movimento: SDA estava presa em 0; dei 9 pulsos no SCL: agora SDA = %d%s", agora,
+                 agora ? " (destravou!)" : " (continua presa: deve ser fio)");
+        nivel[0] = agora;
+    }
+    i2c_master_bus_handle_t barramento;
+    uint16_t endereco = procurar_mpu(PINO_SDA, PINO_SCL, barramento);
+    if (!endereco) {
+        endereco = procurar_mpu(PINO_SCL, PINO_SDA, barramento);  // fios trocados?
+        if (endereco)
+            ESP_LOGW(TAG, "Movimento: achei o sensor com SDA e SCL TROCADOS (SDA no %d, SCL no %d). Funciona assim, "
+                          "mas o certo e trocar os fios.", PINO_SCL, PINO_SDA);
+    }
+    if (!endereco) {
+        ESP_LOGW(TAG, "Movimento: o MPU6050 nao respondeu (nem com SDA/SCL trocados). Linhas paradas: GPIO %d = %d, "
+                      "GPIO %d = %d (as duas deviam ser 1). Confira VCC no 3V3, GND no GND, SDA no %d e SCL no %d.",
+                 PINO_SDA, nivel[0], PINO_SCL, nivel[1], PINO_SDA, PINO_SCL);
+        return false;
+    }
+    i2c_device_config_t dev = {};
+    dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
+    dev.device_address = endereco;
+    dev.scl_speed_hz = 400000;
+    if (i2c_master_bus_add_device(barramento, &dev, &mpu) != ESP_OK) return false;
+    uint8_t reg = 0x75, quem = 0;  // WHO_AM_I: 0x68 no original; cópias dão 0x70, 0x72, 0x98...
+    i2c_master_transmit_receive(mpu, &reg, 1, &quem, 1, 20);
+    const bool ok = escrever_mpu(0x6B, 0x80);  // reinicia
+    vTaskDelay(pdMS_TO_TICKS(100));
+    escrever_mpu(0x6B, 0x01);  // acorda, relógio do giroscópio
+    vTaskDelay(pdMS_TO_TICKS(10));
+    escrever_mpu(0x1A, 0x03);  // filtro de 44 Hz (tira o tremido sem atrasar o gesto)
+    escrever_mpu(0x19, 0x09);  // 100 leituras por segundo
+    escrever_mpu(0x1B, 0x08);  // giro ±500 graus/s
+    escrever_mpu(0x1C, 0x10);  // aceleração ±8 g
+    ESP_LOGI(TAG, "Movimento: MPU6050 no endereco 0x%02X (quem sou eu = 0x%02X)%s", endereco, quem,
+             ok ? "" : " - mas nao aceitou o comando");
+    return ok;
+}
+
+bool ler_movimento(float acel[3], float giro[3]) {
+    if (!mpu) return false;
+    uint8_t reg = 0x3B, b[14];
+    if (i2c_master_transmit_receive(mpu, &reg, 1, b, 14, 20) != ESP_OK) return false;
+    auto palavra = [&](int i) { return int16_t((b[i] << 8) | b[i + 1]); };
+    for (int k = 0; k < 3; k++) {
+        acel[k] = palavra(2 * k) / ACEL_POR_G;
+        giro[k] = palavra(8 + 2 * k) / GIRO_POR_GRAU;  // 6 e 7 são a temperatura
+    }
+    return true;
 }
 
 int ler_serial(char* destino, int max) {

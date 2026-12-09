@@ -22,6 +22,8 @@ const char* nome(Evento e) {
         case Evento::Chamado: return "chamado";
         case Evento::Tonto: return "tonto";
         case Evento::Barulho: return "barulho";
+        case Evento::Queda: return "queda";
+        case Evento::Virado: return "virado";
     }
     return "?";
 }
@@ -182,7 +184,30 @@ void Comportamento::evento(Evento e, double agora) {
             tocar(sons::Som::Susto);
             break;
         }
+        case Evento::Queda: {  // docs/ux/toy.md: queda = assustado
+            interagiu(agora);
+            humor_ = limitar(humor_ - 1, 0, 100);
+            reagir(p_assustado_, 3, agora, "Aaah! To caindo!");
+            anim_.olhar_para(0, -.8f, 1.5f);  // olha para cima, de olho arregalado
+            tocar(sons::Som::Susto);
+            break;
+        }
+        case Evento::Virado: {  // docs/ux/toy.md: Eclipse (emburrado) + silencioso rápido
+            interagiu(agora);
+            silencioso_ = !silencioso_;
+            reagir(p_bravo_, 4, agora,
+                   silencioso_ ? "Hmpf, de cabeca para baixo... (silencioso: sem som)"
+                               : "Hmpf, de novo?! (som ligado de volta)");
+            anim_.olhar_para(sortear() < .5f ? -.9f : .9f, .3f, 4);  // olhos de lado, emburrado
+            if (!silencioso_) tocar(sons::Som::Carinho);  // um somzinho para mostrar que voltou
+            break;
+        }
     }
+}
+
+void Comportamento::olhos_movimento(float x, float y) {
+    if (std::fabs(x) < .08f && std::fabs(y) < .08f) return;  // parado: o olhar passeia sozinho
+    anim_.olhar_para(x, y, .25f);
 }
 
 void Comportamento::musica(float bpm, double batida, double agora) {

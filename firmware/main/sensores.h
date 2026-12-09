@@ -1,0 +1,27 @@
+// Movimento na placa (etapa 7): uma tarefa lê o acelerômetro 100 vezes por segundo, no segundo
+// núcleo do chip, e passa as leituras pelo Movimento (gestos e olhar).
+// Só usa placa.h: funciona em qualquer placa.
+#pragma once
+#include "movimento.h"
+
+namespace sensores {
+
+// Liga o sensor e a tarefa. Devolve false (e o bichinho segue sem movimento) se o sensor não
+// respondeu. `aviso` recebe as mensagens (para o monitor serial).
+bool iniciar(movimento::Movimento::Aviso aviso);
+
+// Próximo gesto. Devolve false se não tem nenhum.
+bool proximo(movimento::Gesto& g);
+
+// Para onde os olhos escorregam agora (-1 a 1; y positivo = para baixo).
+void olhar(float& x, float& y);
+
+// A cada 0,5 s, manda os números do sensor.
+void falar_numeros(bool sim);
+bool falando_numeros();
+
+// Descobre como o sensor está montado: pede para segurar em pé e depois deitado (com a tela para
+// cima), parado, e mostra a linha para gravar em placa.h. Vale até desligar.
+void calibrar();
+
+}  // namespace sensores

@@ -2,6 +2,15 @@
 
 Mais recente primeiro.
 
+## 0.7.0 — em teste (etapa 7, parte 1)
+
+- Movimento (`firmware/movimento/`): olhos que escorregam ao inclinar; sacudir = tonto; queda = susto; batidinha = cutucada; de cabeça para baixo por 2 s = emburrado e silencioso rápido (liga/desliga o som). Caminhar e correr não contam.
+- MPU6050 por I2C na dev240 (SDA 14, SCL 21), lido 100 vezes por segundo no núcleo 1 (`main/sensores.cpp`). Sem o sensor, o resto funciona igual; ao ligar, a placa diz o que achou nas linhas I2C.
+- Comportamento ganhou os eventos `Queda` e `Virado`, o olhar do movimento e o silencioso.
+- Comandos: `movimento`, `calibrar`, `cair`, `virar`, `sacudir`.
+- Teste no PC `teste_movimento.cpp`: passou.
+- Compilado com o ESP-IDF v6.1 e gravado na dev240: `cair`, `virar` e o silencioso funcionam; 29 a 31 quadros por segundo. O sensor ainda não respondeu (SDA presa em 0: conferir os fios), então nenhum gesto de verdade foi testado.
+
 ## 0.6.0 — em teste (etapa 6, parte 1)
 
 - Sorteio na placa (`firmware/nebulosa/sorteio.*`): o bichinho nasce do código, igual ao editor (tradução de `genome`, `phenotype` e `fxVarFor`).

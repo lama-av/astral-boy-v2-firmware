@@ -4,6 +4,7 @@
 #   teste_comportamento  as reações a toque, BOOT e eventos (etapa 4)
 #   teste_ouvidos   os ouvidos, os sons (grava saida\som_*.wav) e a dança (etapa 5)
 #   teste_sorteio   o sorteio: 1.000 DNAs iguais ao editor (teste dourado, etapa 6)
+#   teste_movimento os gestos do acelerometro e a calibracao dos eixos (etapa 7)
 # Uso: na pasta firmware\testes\pc, rode   powershell -ExecutionPolicy Bypass -File rodar.ps1
 # Termina com "RESULTADO GERAL: PASSOU" ou "RESULTADO GERAL: FALHOU". As imagens ficam em saida\.
 $ErrorActionPreference = 'Stop'
@@ -14,13 +15,13 @@ if (-not $vs) { throw 'Não achei o Visual Studio com C++ (componente "Desenvolv
 $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 New-Item -ItemType Directory -Force (Join-Path $aqui 'saida') | Out-Null
 $fw = Resolve-Path (Join-Path $aqui '..\..')
-$neb = "`"$fw\nebulosa\desenho.cpp`" `"$fw\nebulosa\rosto.cpp`" `"$fw\nebulosa\animador.cpp`" `"$fw\nebulosa\sorteio.cpp`" `"$fw\comportamento\comportamento.cpp`" `"$fw\ouvidos\ouvidos.cpp`" `"$fw\sons\sons.cpp`""
+$neb = "`"$fw\nebulosa\desenho.cpp`" `"$fw\nebulosa\rosto.cpp`" `"$fw\nebulosa\animador.cpp`" `"$fw\nebulosa\sorteio.cpp`" `"$fw\comportamento\comportamento.cpp`" `"$fw\ouvidos\ouvidos.cpp`" `"$fw\sons\sons.cpp`" `"$fw\movimento\movimento.cpp`""
 $falhou = $false
-foreach ($t in 'teste_desenho', 'teste_bichinho', 'teste_comportamento', 'teste_ouvidos', 'teste_sorteio') {
+foreach ($t in 'teste_desenho', 'teste_bichinho', 'teste_comportamento', 'teste_ouvidos', 'teste_sorteio', 'teste_movimento') {
     $obj = Join-Path $aqui "saida\obj_$t"
     New-Item -ItemType Directory -Force $obj | Out-Null
     $cmd = "`"$vcvars`" >nul && cl /nologo /std:c++17 /O2 /EHsc /utf-8 /W4 /D_CRT_SECURE_NO_WARNINGS " +
-           "/I`"$fw\nebulosa`" /I`"$fw\comportamento`" /I`"$fw\ouvidos`" /I`"$fw\sons`" /I`"$fw\main`" /I`"$aqui`" " +
+           "/I`"$fw\nebulosa`" /I`"$fw\comportamento`" /I`"$fw\ouvidos`" /I`"$fw\sons`" /I`"$fw\movimento`" /I`"$fw\main`" /I`"$aqui`" " +
            "`"$aqui\$t.cpp`" $neb " +
            "/Fo`"$obj\\`" /Fe`"$aqui\saida\$t.exe`""
     cmd /c $cmd

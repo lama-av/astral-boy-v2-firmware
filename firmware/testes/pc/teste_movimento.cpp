@@ -1,0 +1,237 @@
+// Teste do movimento no PC (etapa 7).
+//  1. Gestos: movimentos de mentira (100 leituras por segundo, com um pouco de ruído) passados pelo
+//     Movimento de verdade: parado, inclinar, caminhar, correr, sacudir, batidinha, queda e virar.
+//     Caminhar e correr não podem virar gesto nenhum.
+//  2. Eixos: o `calibrar` acha o jeito que o sensor está montado.
+//  3. Comportamento: queda = susto; virado = emburra e silencia (e de novo = som de volta).
+#include <cmath>
+#include <cstdio>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "animador.h"
+#include "bichinho_teste.h"
+#include "comportamento.h"
+#include "movimento.h"
+
+namespace {
+
+using movimento::Amostra;
+using movimento::Gesto;
+using movimento::Movimento;
+
+const nebulosa::Bichinho& B = bichinho_teste::BICHINHO;
+constexpr double PI = 3.14159265358979;
+constexpr double DT = .01;  // 100 leituras por segundo
+
+int falhas = 0;
+void confere(bool ok, const char* o_que, const std::string& detalhe = "") {
+    std::printf("  %-6s %s%s%s\n", ok ? "OK" : "FALHOU", o_que, detalhe.empty() ? "" : "  -> ", detalhe.c_str());
+    if (!ok) falhas++;
+}
+std::string fmt(const char* f, double a = 0, double b = 0, double c = 0) {
+    char t[160];
+    std::snprintf(t, sizeof(t), f, a, b, c);
+    return t;
+}
+
+uint32_t semente = 12345;
+float ruido() {  // -0,02 a 0,02 g
+    semente = semente * 1664525u + 1013904223u;
+    return (float(semente >> 8) / 16777216.f - .5f) * .04f;
+}
+
+// Roda `segundos` de movimento: `a(t)` dá a aceleração (sem ruído) no tempo t desde o começo.
+struct Rodada {
+    Movimento m;
+    double agora = 0;
+    std::vector<Gesto> gestos;
+    std::vector<double> quando;
+    void rodar(double segundos, const std::function<void(double, float*)>& a,
+               const std::function<void(double)>& depois = nullptr) {
+        const double t0 = agora;
+        for (double t = 0; t < segundos; t += DT) {
+            float v[3];
+            a(t, v);
+            agora = t0 + t;
+            const Gesto g = m.amostra({v[0] + ruido(), v[1] + ruido(), v[2] + ruido(), 0, 0, 0}, agora);
+            if (g != Gesto::Nada) {
+                gestos.push_back(g);
+                quando.push_back(t);
+            }
+            if (depois) depois(t);
+        }
+        agora = t0 + segundos;
+    }
+    int contar(Gesto g) const {
+        int n = 0;
+        for (Gesto x : gestos) n += x == g;
+        return n;
+    }
+    std::string lista() const {
+        std::string s;
+        for (size_t i = 0; i < gestos.size(); i++) s += std::string(movimento::nome(gestos[i])) + fmt(" em %.2f s; ", quando[i]);
+        return s.empty() ? "nenhum" : s;
+    }
+};
+
+void em_pe(double, float* v) { v[0] = 0, v[1] = 1, v[2] = 0; }
+
+void testar_gestos() {
+    std::printf("1. Gestos\n");
+    {
+        Rodada r;
+        r.rodar(5, em_pe);
+        confere(r.gestos.empty(), "parado em pe: nenhum gesto", r.lista());
+        confere(std::fabs(r.m.olhar_x()) < .1f && std::fabs(r.m.olhar_y()) < .1f, "parado: olhos no meio",
+                fmt("%.2f %.2f", r.m.olhar_x(), r.m.olhar_y()));
+    }
+    {
+        Rodada r;
+        r.rodar(3, em_pe);
+        float maior = 0;
+        // inclina 30 graus para a direita em 0,3 s (o lado direito desce) e fica assim
+        auto inclinado = [](double t, float* v) {
+            const double ang = 30 * PI / 180 * std::fmin(t / .3, 1.);
+            v[0] = float(-std::sin(ang)), v[1] = float(std::cos(ang)), v[2] = 0;
+        };
+        r.rodar(1, inclinado, [&](double) { maior = std::fmax(maior, r.m.olhar_x()); });
+        confere(maior > .6f, "inclinar para a direita: olhos escorregam para a direita", fmt("olhar x %.2f", maior));
+        r.rodar(9, [&](double t, float* v) { inclinado(t + 1, v); });
+        confere(std::fabs(r.m.olhar_x()) < .1f, "ficou inclinado 9 s: olhos voltam ao meio", fmt("olhar x %.2f", r.m.olhar_x()));
+        confere(r.gestos.empty(), "inclinar: nenhum gesto", r.lista());
+    }
+    {
+        Rodada r;
+        r.rodar(2, em_pe);
+        // caminhar: 2 passos por segundo, sobe e desce 0,6 g, balança 0,25 g para o lado
+        r.rodar(30, [](double t, float* v) {
+            const double p = std::fmod(t * 2, 1.);
+            v[0] = float(.25 * std::sin(2 * PI * t));
+            v[1] = float(1 + .6 * std::exp(-std::pow((p - .2) / .06, 2)) - .1);
+            v[2] = float(.15 * std::sin(4 * PI * t));
+        });
+        confere(r.gestos.empty(), "caminhar 30 s (no bolso ou na mao): nenhum gesto", r.lista());
+    }
+    {
+        Rodada r;
+        r.rodar(2, em_pe);
+        // correr: 3 passos por segundo, impacto de 1,7 g além do peso
+        r.rodar(30, [](double t, float* v) {
+            const double p = std::fmod(t * 3, 1.);
+            v[0] = float(.4 * std::sin(3 * PI * t));
+            v[1] = float(1 + 1.7 * std::exp(-std::pow((p - .15) / .04, 2)) - .2);
+            v[2] = float(.3 * std::sin(6 * PI * t));
+        });
+        confere(r.gestos.empty(), "correr 30 s: nenhum gesto", r.lista());
+    }
+    {
+        Rodada r;
+        r.rodar(2, em_pe);
+        // sacudir de lado: 4 vezes por segundo, 3 g, por 3 s
+        r.rodar(3, [](double t, float* v) { v[0] = float(3 * std::sin(2 * PI * 4 * t)), v[1] = 1, v[2] = 0; });
+        r.rodar(2, em_pe);
+        confere(r.contar(Gesto::Sacudiu) == 1 && r.gestos.size() == 1, "sacudir 3 s: tonto uma vez so", r.lista());
+        confere(r.quando.size() == 1 && r.quando[0] < 1.5, "sacudir: percebe em menos de 1,5 s",
+                fmt("%.2f s", r.quando.empty() ? 99 : r.quando[0]));
+    }
+    {
+        Rodada r;
+        r.rodar(2, em_pe);
+        // batidinha: um tranco de 1,5 g em 30 ms, na frente da tela
+        r.rodar(1, [](double t, float* v) {
+            em_pe(t, v);
+            if (t >= .1 && t < .13) v[2] = -1.5f;
+        });
+        confere(r.contar(Gesto::Batida) == 1 && r.gestos.size() == 1, "batidinha: uma batida", r.lista());
+        // duas batidinhas seguidas também contam (uma de cada vez)
+        r.rodar(1, [](double t, float* v) {
+            em_pe(t, v);
+            if (t >= .1 && t < .13) v[2] = -1.5f;
+        });
+        confere(r.contar(Gesto::Batida) == 2, "outra batidinha 1 s depois: outra batida", r.lista());
+    }
+    {
+        Rodada r;
+        r.rodar(2, em_pe);
+        // queda de 40 cm (~0,3 s sem peso), bate na mesa (4 g) e fica deitado
+        r.rodar(2, [](double t, float* v) {
+            if (t < .3)
+                v[0] = 0, v[1] = .05f, v[2] = 0;
+            else if (t < .33)
+                v[0] = .5f, v[1] = 4, v[2] = 1;
+            else
+                v[0] = 0, v[1] = 0, v[2] = 1;
+        });
+        confere(r.contar(Gesto::Caiu) == 1 && r.gestos.size() == 1, "queda: caiu uma vez (o baque nao vira batida)", r.lista());
+        confere(!r.quando.empty() && r.quando[0] < .15, "queda: percebe antes de bater (em menos de 0,15 s)",
+                fmt("%.2f s", r.quando.empty() ? 99 : r.quando[0]));
+        // jogar para cima e pegar (0,2 s no ar) também é "caiu": ele se assusta
+    }
+    {
+        Rodada r;
+        r.rodar(2, em_pe);
+        r.rodar(1.5, [](double, float* v) { v[0] = 0, v[1] = -1, v[2] = 0; });
+        confere(r.gestos.empty(), "de cabeca para baixo 1,5 s: ainda nada", r.lista());
+        r.rodar(3, [](double, float* v) { v[0] = 0, v[1] = -1, v[2] = 0; });
+        confere(r.contar(Gesto::Virou) == 1 && r.gestos.size() == 1, "de cabeca para baixo: virou uma vez so", r.lista());
+        confere(r.m.de_cabeca_para_baixo(), "continua sabendo que esta virado");
+        r.rodar(2, em_pe);
+        r.rodar(3, [](double, float* v) { v[0] = 0, v[1] = -1, v[2] = 0; });
+        confere(r.contar(Gesto::Virou) == 2, "desvira e vira de novo: virou de novo", r.lista());
+    }
+}
+
+void testar_eixos() {
+    std::printf("2. Eixos (calibrar)\n");
+    movimento::Eixos e;
+    // sensor montado de lado: a tela y é o -x do sensor, a tela z é o +z do sensor
+    const float pe[3] = {-.98f, .05f, .03f}, deitado[3] = {.02f, -.04f, 1.01f};
+    const bool ok = movimento::calcular_eixos(pe, deitado, e);
+    confere(ok && e.e[0] == 2 && e.e[1] == -1 && e.e[2] == 3, "acha os eixos {2, -1, 3}",
+            fmt("{%.0f, %.0f, %.0f}", e.e[0], e.e[1], e.e[2]));
+    const Amostra t = movimento::na_tela({-1, 0, 0, 0, 0, 0}, e);
+    confere(std::fabs(t.ay - 1) < 1e-6f && std::fabs(t.ax) < 1e-6f, "em pe, na tela le y = +1");
+    const float mexeu[3] = {.5f, .5f, .3f};
+    confere(!movimento::calcular_eixos(mexeu, deitado, e), "medida tremida: recusa");
+    confere(!movimento::calcular_eixos(deitado, deitado, e), "o mesmo eixo duas vezes: recusa");
+}
+
+int sons_tocados = 0;
+void tocou(sons::Som) { sons_tocados++; }
+
+void testar_comportamento() {
+    std::printf("3. Comportamento\n");
+    nebulosa::Animador anim(B, 3);
+    comportamento::Comportamento c(anim, B, nullptr, 5);
+    c.ao_tocar(tocou);
+    double agora = 10;
+    c.passo(agora);
+    c.evento(comportamento::Evento::Queda, agora);
+    c.passo(agora);
+    confere(std::string(B.poses[anim.pose()].id) == "assustado", "queda: assustado", B.poses[anim.pose()].id);
+    confere(sons_tocados == 1, "queda: toca o susto");
+    agora += 5;
+    c.evento(comportamento::Evento::Virado, agora);
+    c.passo(agora);
+    confere(c.silencioso(), "virado: fica silencioso");
+    confere(std::string(B.poses[anim.pose()].id) == "bravo", "virado: emburrado", B.poses[anim.pose()].id);
+    agora += 5;
+    sons_tocados = 0;
+    c.evento(comportamento::Evento::Barulho, agora);
+    confere(sons_tocados == 0, "silencioso: reage ao barulho sem som");
+    agora += 5;
+    c.evento(comportamento::Evento::Virado, agora);
+    confere(!c.silencioso() && sons_tocados == 1, "virado de novo: som de volta (toca um somzinho)");
+}
+
+}  // namespace
+
+int main() {
+    testar_gestos();
+    testar_eixos();
+    testar_comportamento();
+    std::printf("%s (%d falhas)\n", falhas ? "FALHOU" : "PASSOU", falhas);
+    return falhas ? 1 : 0;
+}
