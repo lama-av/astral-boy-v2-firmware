@@ -8,7 +8,7 @@ Mais recente primeiro.
 - Rosto padrão `AB-3F9C-21E7-P` gravado do editor Nebulosa 0.12.1 (`ba0fac8`) em `firmware/main/rosto_teste.h`, pela nova ferramenta `ferramentas/rosto-teste/gravar.mjs`, com print do editor em `firmware/docs/etapa2-editor-240.png`.
 - Teste do desenhador no PC (`firmware/testes/pc/`): compara com uma conta exata e com o navegador, no rosto e numa cartela de traços, transparência e recortes. Passou.
 - `main.cpp` desenha o rosto parado e mede quadros por segundo e tempo de desenho, conversão e envio.
-- Compilado com o ESP-IDF v6.1, sem erros nem avisos. Ainda não gravado na placa.
+- Compilado com o ESP-IDF v6.1, sem erros nem avisos, e gravado na dev240: roda sem erros, 8 quadros por segundo (desenho 83,8 ms, conversão 5,7 ms, envio 30,5 ms por quadro).
 - Repositório git local criado (`main` com a etapa 1; branch `etapa-2-renderizador`).
 
 ## 0.1.0 — aprovada em 2026-12-09
