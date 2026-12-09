@@ -2,6 +2,15 @@
 
 Mais recente primeiro.
 
+## 0.6.0 — em teste (etapa 6, parte 1)
+
+- Sorteio na placa (`firmware/nebulosa/sorteio.*`): o bichinho nasce do código, igual ao editor (tradução de `genome`, `phenotype` e `fxVarFor`).
+- Pacote da espécie (`firmware/main/pacote_teste.h`) gerado pelo editor Nebulosa 0.14.0, pela ferramenta `ferramentas/sorteio/exportar.mjs`.
+- Teste dourado no PC (`teste_sorteio.cpp`): 1.003 de 1.003 bichinhos iguais ao editor.
+- Comando `nascer` (mostra, troca pelo código, sorteia um novo). O bichinho padrão continua `AB-3F9C-21E7-P`.
+- Compilado com o ESP-IDF v6.1 e gravado na dev240: nasce em 5 ms, troca de bichinho na hora, 29 a 31 quadros por segundo.
+- Nada congelado. Faltam (decisões do Raphael): terceiro olho, 12 amigos, congelar o G1, poses tonto/dançando/comendo/faminto.
+
 ## 0.5.0 — em teste (etapa 5)
 
 - Ouvidos (`firmware/ouvidos/`): susto com barulho alto de repente e música com batida, da v1; novo: andamento e instante da batida.

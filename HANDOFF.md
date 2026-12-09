@@ -6,9 +6,22 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** 0.5.0 (etapa 5), **em teste** na placa (falta o Raphael bater palma e tocar música perto da placa). 0.4.0 em teste (falta testar toque e BOOT de verdade). 0.3.0, 0.2.0 e 0.1.0 aprovadas. Faltam ele juntar as branches na `main` e criar as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
-- **Git local:** nada enviado ao GitHub. `main` = etapa 1 aprovada (commit `b129ee5`). Etapa 2 na branch `etapa-2-renderizador` (falta o Raphael juntar na `main` e criar as tags `v0.1.0` e `v0.2.0`). Etapa 3 na branch `etapa-3-bichinho`, feita a partir da etapa 2. Etapa 4 na branch `etapa-4-comportamento`, feita a partir da etapa 3. Etapa 5 na branch `etapa-5-ouvidos`, feita a partir da etapa 4.
-- **Repositório da Nebulosa:** exportador na branch local `toy/exportador` (editor 0.13.0, commit `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
+- **Versão:** 0.6.0 (etapa 6, **parte 1: sorteio na placa**), **em teste**. A etapa 6 ainda não fecha: faltam as decisões do Raphael (ver "Etapa 6" abaixo). 0.5.0 e 0.4.0 em teste (falta o Raphael testar palma, música, toque e BOOT). 0.3.0, 0.2.0 e 0.1.0 aprovadas. Faltam ele juntar as branches na `main` e criar as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
+- **Git local:** nada enviado ao GitHub. `main` = etapa 1 aprovada (commit `b129ee5`). Etapa 2 na branch `etapa-2-renderizador` (falta o Raphael juntar na `main` e criar as tags `v0.1.0` e `v0.2.0`). Etapa 3 na branch `etapa-3-bichinho`, feita a partir da etapa 2. Etapa 4 na branch `etapa-4-comportamento`, feita a partir da etapa 3. Etapa 5 na branch `etapa-5-ouvidos`, feita a partir da etapa 4. Etapa 6 na branch `etapa-6-sorteio`, feita a partir da etapa 5.
+- **Repositório da Nebulosa:** exportadores na branch local `toy/exportador` (editor 0.14.0, commit `0f927a9`; 0.13.0 era `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
+
+### Etapa 6 (0.6.0), parte 1 em teste: todos os bichinhos
+
+- **O que ficou pronto (não congela nada):** o sorteio roda na placa. `firmware/nebulosa/sorteio.h/.cpp` é a tradução de `genome()`, `phenotype()` e `fxVarFor()` do editor, conta por conta em double, na mesma ordem (inclusive o `toFixed(2)` da personalidade e a leitura do código com "AB" na frente). Os dados da espécie vêm do editor num **pacote** (`firmware/main/pacote_teste.h`, gerado por `exportarPacoteToy()` do editor 0.14.0): genes, personalidade, raridades, arquétipos, pesos, formas desenhadas e poses. As constantes que no editor ficam no código (genes de cor, tipos de contorno, cores de bochecha) estão no `sorteio.cpp`.
+- **Teste dourado** (`testes/pc/teste_sorteio.cpp`, roda pelo `rodar.ps1`): **1.003 de 1.003 bichinhos iguais ao editor** em 09/12/2026 (os 3 rostos de referência da Nebulosa, com ciclope e terceiro olho, e 1.000 DNAs nos 7 arquétipos e 2 edições): eixos, personalidade, cores, bochechas, raridades, formas sorteadas, variação dos efeitos e formas das poses. Também confere que o bichinho padrão feito na placa é igual ao exportado na etapa 3. Para refazer o teste depois de mudar a espécie no editor: `node ferramentas/sorteio/exportar.mjs` (regrava o pacote e `testes/pc/dourado_sorteio.txt`).
+- **Na placa (09/12/2026):** compilado sem erros nem avisos e gravado. O bichinho nasce do código ao ligar (o padrão `AB-3F9C-21E7-P`, equilibrado, PETG) em 5 ms. Comando novo `nascer`: `nascer` mostra o bichinho; `nascer <código> [arquétipo] [edição]` troca na hora; `nascer novo` sorteia um DNA. Testado: ranzinza resina (épico, ciclope), curioso resina (lendário, terceiro olho), dois sorteados e um código com verificador errado (recusado, o bichinho continua). 30 a 31 quadros por segundo; o do terceiro olho 29 a 30. O programa ocupa 66% da partição de 1 MB (dá para aumentar a partição: a flash tem 16 MB).
+- **Ainda não congelado:** nada do `G1` nem do `Ed1` foi congelado; o código só traduz o sorteio de hoje. Se a espécie mudar, é só rodar a ferramenta de novo.
+- **Falta, e depende do Raphael (pelo roteiro, antes de congelar):**
+  1. Contar o que não funciona bem no terceiro olho, para consertar na Nebulosa.
+  2. Os 12 DNAs dos amigos da jornada (decidido em 09/12/2026 que todo signo tem amigo): desenhar os 12 na Nebulosa; o sorteio da venda vai pular esses DNAs.
+  3. Congelar o `G1` (não tem volta: regra 5). Só com o ok dele.
+  4. Desenhar as poses tonto, dançando, comendo e faminto no editor (até lá: tonto usa assustado, dançando usa feliz).
+- **De onde vem o código na loja:** ainda é o padrão fixo. O arquétipo e a edição entram como parâmetro; o código do bichinho de verdade (MAC + edição, com a chave da edição) fica para quando o back-end e a bancada existirem.
 
 ### Etapa 5 (0.5.0), em teste: ouvidos e sons
 
@@ -74,7 +87,8 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 ## Pendências do Raphael (sem pressa)
 
 - Decidir se cada signo da jornada dá um amigo ou só uma badge; se forem amigos, desenhar os 12 na Nebulosa (antes da etapa 6)
-- Contar o que não funciona bem no terceiro olho, para consertar antes de congelar o G1
+- Contar o que não funciona bem no terceiro olho, para consertar antes de congelar o G1 (agora é o que trava a etapa 6)
+- Desenhar as poses tonto, dançando, comendo e faminto no editor
 
 ## Processo
 

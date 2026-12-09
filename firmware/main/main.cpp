@@ -1,5 +1,7 @@
-// Astral Boy v2 — Etapa 5: ouvidos e sons
-// Portão: uma palma assusta e uma música faz dançar.
+// Astral Boy v2 — Etapa 6: todos os bichinhos
+// O bichinho nasce do código (AB-XXXX-XXXX-C) pelo sorteio G1 e pelo pacote da espécie, igual ao
+// editor Nebulosa (teste dourado no PC: 1.000 DNAs iguais). Comando `nascer` troca de bichinho.
+// Da etapa 5 (ouvidos e sons):
 //   Microfone: barulho alto de repente = susto; música com batida = dança no ritmo.
 //              Só mede volume e batida, na hora; nada é gravado nem enviado.
 //   Alto-falante: musiquinha ao ligar, "Iiih!" no susto, "uuuh~" no carinho, música da dança.
@@ -9,7 +11,7 @@
 //   Botão BOOT: apertar = chamado (olha para você); 7 apertos em 3 s = tonto; segurar = carinho.
 //   Monitor serial: `ajuda` lista os comandos (cutucar, carinho, chamar, tonto, barulho,
 //                   sozinho, estado, pose <nome>, pose auto; e da etapa 5: dancar,
-//                   som <nome>, ouvidos, testar ouvidos).
+//                   som <nome>, ouvidos, testar ouvidos; e da etapa 6: nascer).
 // O rosto, o animador e o desenho em faixas são os da etapa 3.
 #include <cstdint>
 #include <cstdio>
@@ -18,7 +20,6 @@
 
 #include "animador.h"
 #include "audio.h"
-#include "bichinho_teste.h"
 #include "comportamento.h"
 #include "desenho.h"
 #include "esp_app_desc.h"
@@ -28,8 +29,10 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "pacote_teste.h"
 #include "placa.h"
 #include "rosto.h"
+#include "sorteio.h"
 
 namespace {
 
@@ -37,17 +40,96 @@ const char* TAG = "astral";
 constexpr int FAIXA = 40;                    // linhas por faixa
 constexpr int64_t QUADRO_US = 1000000 / 30;  // 30 quadros por segundo
 
-const nebulosa::Bichinho& B = bichinho_teste::BICHINHO;
 using comportamento::Comportamento;
 using comportamento::Evento;
 
+// Bichinho de partida (docs/DECISOES.md): o padrão do editor.
+constexpr const char* CODIGO_PADRAO = "AB-3F9C-21E7-P";
+constexpr const char* ARQUETIPO_PADRAO = "equilibrado";
+constexpr int EDICAO_PADRAO = nebulosa::PETG;
+
+const nebulosa::Pacote& PACOTE = pacote_teste::PACOTE;
+// Dois lugares para o bichinho: o novo nasce no outro e só então entra (se o código for
+// inválido, o atual continua).
+nebulosa::Nascido* nascidos[2] = {nullptr, nullptr};
+int atual = 0;
+const nebulosa::Bichinho* B = nullptr;
+nebulosa::Animador* anim = nullptr;
+Comportamento* comp = nullptr;
+void* anim_mem = nullptr;
+void* comp_mem = nullptr;
+
 void avisar(const char* texto) { ESP_LOGI("bicho", "%s", texto); }
+
+void contar_bichinho() {
+    const nebulosa::Nascido& n = *nascidos[atual];
+    ESP_LOGI(TAG, "Bichinho %s | %s | %s | nivel %s | %d formas, %d poses", n.codigo, PACOTE.arquetipos[n.arquetipo].id,
+             nebulosa::nome_edicao(n.edicao), nebulosa::nome_nivel(n.nivel), B->n_formas, B->n_poses);
+}
+
+// Faz o bichinho do código e troca o animador e o comportamento por novos.
+bool nascer(const char* codigo, int arquetipo, int edicao) {
+    nebulosa::Nascido& n = *nascidos[atual ^ 1];
+    if (const char* erro = nebulosa::nascer(PACOTE, codigo, arquetipo, edicao, n)) {
+        ESP_LOGW(TAG, "Nao deu para nascer '%s': %s", codigo, erro);
+        return false;
+    }
+    atual ^= 1;
+    B = &n.b;
+    if (comp) comp->~Comportamento();
+    if (anim) anim->~Animador();
+    anim = new (anim_mem) nebulosa::Animador(*B, esp_random());
+    comp = new (comp_mem) Comportamento(*anim, *B, avisar, esp_random());
+    comp->ao_tocar(audio::tocar);
+    contar_bichinho();
+    return true;
+}
+
+void listar_arquetipos() {
+    char linha[160];
+    int k = 0;
+    for (int i = 0; i < PACOTE.n_arquetipos && k < int(sizeof(linha)) - 24; i++)
+        k += std::snprintf(linha + k, sizeof(linha) - k, "%s%s", i ? ", " : "", PACOTE.arquetipos[i].id);
+    ESP_LOGI(TAG, "Arquetipos: %s | edicoes: petg, resina", linha);
+}
+
+// nascer | nascer novo | nascer <codigo> [arquetipo] [edicao]
+void comando_nascer(char* args) {
+    const nebulosa::Nascido& n = *nascidos[atual];
+    char* tok[3] = {nullptr, nullptr, nullptr};
+    int k = 0;
+    for (char* t = std::strtok(args, " "); t && k < 3; t = std::strtok(nullptr, " ")) tok[k++] = t;
+    if (k == 0) {
+        contar_bichinho();
+        ESP_LOGI(TAG, "Para trocar: nascer <codigo> [arquetipo] [edicao] | nascer novo (DNA sorteado)");
+        listar_arquetipos();
+        return;
+    }
+    int arq = n.arquetipo, ed = n.edicao;
+    for (int i = 1; i < k; i++) {
+        if (int a = nebulosa::achar_arquetipo(PACOTE, tok[i]); a >= 0)
+            arq = a;
+        else if (int e = nebulosa::achar_edicao(tok[i]); e >= 0)
+            ed = e;
+        else {
+            ESP_LOGW(TAG, "Nao conheco '%s'", tok[i]);
+            listar_arquetipos();
+            return;
+        }
+    }
+    char codigo[16];
+    if (std::strcmp(tok[0], "novo") == 0)
+        std::snprintf(codigo, sizeof(codigo), "%08lX", (unsigned long)esp_random());
+    else
+        std::snprintf(codigo, sizeof(codigo), "%s", tok[0]);
+    nascer(codigo, arq, ed);
+}
 
 void listar_poses() {
     char linha[256];
     int n = 0;
-    for (int i = 0; i < B.n_poses && n < int(sizeof(linha)) - 24; i++)
-        n += std::snprintf(linha + n, sizeof(linha) - n, "%s%s", i ? ", " : "", B.poses[i].id);
+    for (int i = 0; i < B->n_poses && n < int(sizeof(linha)) - 24; i++)
+        n += std::snprintf(linha + n, sizeof(linha) - n, "%s%s", i ? ", " : "", B->poses[i].id);
     ESP_LOGI(TAG, "Poses: %s", linha);
 }
 
@@ -56,19 +138,20 @@ void ajuda() {
                   "pose <nome> (fixa) | pose auto | ajuda");
     ESP_LOGI(TAG, "Som: dancar | som jingle|susto|carinho|danca | ouvidos (numeros a cada 10 s) | "
                   "testar ouvidos (ele escuta a propria musica)");
+    ESP_LOGI(TAG, "Bichinho: nascer (mostra) | nascer <codigo> [arquetipo] [edicao] | nascer novo");
     listar_poses();
 }
 
 void ouviu(const char* texto) { ESP_LOGI("ouvidos", "%s", texto); }
 
 void estado(const Comportamento& c, const nebulosa::Animador& anim) {
-    ESP_LOGI(TAG, "Estado: rosto %s | humor %.0f de 100 | saudade %s | irritacao %.1f | %s", B.poses[anim.pose()].id,
+    ESP_LOGI(TAG, "Estado: rosto %s | humor %.0f de 100 | saudade %s | irritacao %.1f | %s", B->poses[anim.pose()].id,
              c.humor(), c.com_saudade() ? "sim" : "nao", c.irritacao(), c.pose_fixa() ? "pose fixa" : "automatico");
 }
 
 // Junta o que chega do monitor serial em linhas e executa os comandos.
-void ler_comandos(Comportamento& c, nebulosa::Animador& anim, double agora) {
-    static char linha[48];
+void ler_comandos(double agora) {
+    static char linha[64];
     static int n = 0;
     char buf[32];
     const int r = placa::ler_serial(buf, sizeof(buf));
@@ -84,6 +167,12 @@ void ler_comandos(Comportamento& c, nebulosa::Animador& anim, double agora) {
         char* cmd = linha;
         while (*cmd == ' ') cmd++;
         ESP_LOGI(TAG, "> %s", cmd);
+        if (std::strncmp(cmd, "nascer", 6) == 0 && (cmd[6] == 0 || cmd[6] == ' ')) {
+            comando_nascer(cmd + 6);
+            continue;
+        }
+        Comportamento& c = *comp;
+        nebulosa::Animador& anim = *::anim;
         if (std::strncmp(cmd, "pose", 4) == 0 && (cmd[4] == 0 || cmd[4] == ' ')) {
             char* nome = cmd + 4;
             while (*nome == ' ') nome++;
@@ -94,7 +183,7 @@ void ler_comandos(Comportamento& c, nebulosa::Animador& anim, double agora) {
                 ESP_LOGI(TAG, "Pose automatica (comportamento ligado)");
             } else if (int p = anim.achar_pose(nome); p >= 0) {
                 c.fixar_pose(p);
-                ESP_LOGI(TAG, "Pose fixa: %s (%s). Para voltar: pose auto", B.poses[p].id, B.poses[p].nome);
+                ESP_LOGI(TAG, "Pose fixa: %s (%s). Para voltar: pose auto", B->poses[p].id, B->poses[p].nome);
             } else {
                 ESP_LOGW(TAG, "Nao conheco a pose '%s'", nome);
                 listar_poses();
@@ -155,19 +244,26 @@ extern "C" void app_main(void) {
         e = static_cast<uint16_t*>(
             heap_caps_malloc(w * FAIXA * sizeof(uint16_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
     void* cena_mem = heap_caps_malloc(sizeof(nebulosa::Cena), MALLOC_CAP_INTERNAL);
-    void* anim_mem = heap_caps_malloc(sizeof(nebulosa::Animador), MALLOC_CAP_INTERNAL);
-    if (!memoria || !envio[0] || !envio[1] || !cena_mem || !anim_mem) {
+    anim_mem = heap_caps_malloc(sizeof(nebulosa::Animador), MALLOC_CAP_INTERNAL);
+    comp_mem = heap_caps_malloc(sizeof(Comportamento), MALLOC_CAP_INTERNAL);
+    // os dois lugares do bichinho (~30 KB cada): RAM interna se couber, senão a PSRAM
+    for (auto& n : nascidos) {
+        void* m = heap_caps_malloc(sizeof(nebulosa::Nascido), MALLOC_CAP_INTERNAL);
+        if (!m) m = heap_caps_malloc(sizeof(nebulosa::Nascido), MALLOC_CAP_SPIRAM);
+        n = static_cast<nebulosa::Nascido*>(m);
+    }
+    if (!memoria || !envio[0] || !envio[1] || !cena_mem || !anim_mem || !comp_mem || !nascidos[0] || !nascidos[1]) {
         ESP_LOGE(TAG, "Sem memoria para o desenho");
         return;
     }
     auto* cena = new (cena_mem) nebulosa::Cena();
     const desenho::Cantos cantos(w, h);  // cantos pretos calculados uma vez
-    auto* anim = new (anim_mem) nebulosa::Animador(B, esp_random());
-    static Comportamento comp(*anim, B, avisar, esp_random());
-    comp.ao_tocar(audio::tocar);
-    ESP_LOGI(TAG, "Bichinho %s: %d formas, %d poses", B.codigo, B.n_formas, B.n_poses);
-    ajuda();
     audio::iniciar(ouviu);
+    const int64_t t_nascer = esp_timer_get_time();
+    if (!nascer(CODIGO_PADRAO, nebulosa::achar_arquetipo(PACOTE, ARQUETIPO_PADRAO), EDICAO_PADRAO)) return;
+    ESP_LOGI(TAG, "Sorteio feito em %.1f ms; RAM interna livre: %u KB", (esp_timer_get_time() - t_nascer) / 1000.f,
+             unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+    ajuda();
     audio::tocar(sons::Som::Jingle);  // v1: "tô pronto!"
 
     int quadros = 0, faixa_envio = 0;
@@ -178,15 +274,15 @@ extern "C" void app_main(void) {
     while (true) {
         const int64_t t0 = esp_timer_get_time();
         const double agora = audio::agora();  // o mesmo relógio dos ouvidos
-        ler_comandos(comp, *anim, agora);
+        ler_comandos(agora);
         for (audio::Ouvido o; audio::proximo(o);) {
             if (o.tipo == ouvidos::Ouviu::Susto)
-                comp.evento(Evento::Barulho, agora);
+                comp->evento(Evento::Barulho, agora);
             else if (o.tipo == ouvidos::Ouviu::Musica)
-                comp.musica(o.bpm, o.batida, agora);
+                comp->musica(o.bpm, o.batida, agora);
         }
-        comp.entradas(placa::toque(), placa::botao_boot(), agora);
-        comp.passo(agora);
+        comp->entradas(placa::toque(), placa::botao_boot(), agora);
+        comp->passo(agora);
         anim->passo(float(t0 - ultimo) / 1e6f);
         ultimo = t0;
         anim->montar(*cena);
@@ -227,7 +323,7 @@ extern "C" void app_main(void) {
                      "%d quadros por segundo | por quadro: animar %.1f ms, desenhar %.1f ms (cantos %.1f, conversao %.1f), "
                      "esperar a tela %.1f ms | pose %s",
                      quadros, t_animar / 1000.f / quadros, t_desenho / 1000.f / quadros, t_cantos / 1000.f / quadros,
-                     t_conversao / 1000.f / quadros, t_espera / 1000.f / quadros, B.poses[anim->pose()].id);
+                     t_conversao / 1000.f / quadros, t_espera / 1000.f / quadros, B->poses[anim->pose()].id);
             quadros = 0;
             t_animar = t_desenho = t_espera = t_cantos = t_conversao = 0;
             ultimo_aviso = t2;
