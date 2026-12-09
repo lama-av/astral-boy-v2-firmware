@@ -2,6 +2,17 @@
 
 Mais recente primeiro.
 
+## 0.3.0 — em teste (etapa 3)
+
+- Exportador no editor Nebulosa 0.13.0 (branch local `toy/exportador`): `firmware/main/bichinho_teste.h` com formas, poses, cores e personalidade do bichinho `AB-3F9C-21E7-P`. Formato em `firmware/nebulosa/especie.h`.
+- Rosto em C++ (`firmware/nebulosa/rosto.*`): olhos, pupilas, boca, bochechas, terceiro olho, os 15 efeitos das formas e o rosto inteiro, traduzidos do editor.
+- Animador (`firmware/nebulosa/animador.*`): molas, piscar, olhar que passeia, respiração, repouso das formas, troca suave de pose e de forma.
+- Desenho em faixas de 40 linhas na RAM interna, com envio por DMA enquanto a próxima faixa é desenhada; 30 quadros por segundo no máximo.
+- Comando `pose <nome>` no monitor serial (COM ou USB); `pose` lista as poses.
+- Ferramenta `ferramentas/bichinho/exportar.mjs` e teste no PC `teste_bichinho.cpp` (15 casos contra o editor). Passou.
+- Relógio do sistema a 1000 Hz (`sdkconfig.defaults`), para acertar o tempo entre quadros.
+- Compilado com o ESP-IDF v6.1 sem erros nem avisos. **Ainda não gravado na placa.**
+
 ## 0.2.0 — aprovada em 2026-12-09 (etapa 2)
 
 - Aprovada pelo Raphael na placa: rosto igual ao print do editor, bordas lisas.

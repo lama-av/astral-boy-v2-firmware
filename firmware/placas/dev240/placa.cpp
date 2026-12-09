@@ -4,6 +4,8 @@
 
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
+#include "driver/uart.h"
+#include "driver/usb_serial_jtag.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_st7789.h"
@@ -40,6 +42,8 @@ constexpr int VELOCIDADE_SPI_HZ = 40 * 1000 * 1000;  // 40 MHz; depois testar 80
 
 esp_lcd_panel_handle_t painel = nullptr;
 SemaphoreHandle_t envio_pronto = nullptr;
+bool envio_pendente = false;
+bool serial_uart = false, serial_usb = false;
 
 bool ao_terminar_envio(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void*) {
     BaseType_t acordar = pdFALSE;
@@ -99,11 +103,49 @@ void iniciar() {
 
     gpio_set_level(PINO_LUZ, 1);
     ESP_LOGI(TAG, "Tela ST7789 %dx%d ligada (SPI %d MHz)", LARGURA, ALTURA, VELOCIDADE_SPI_HZ / 1000000);
+
+    // Leitura do monitor serial: entrada COM (UART0) e USB nativa. As mensagens continuam
+    // saindo pelas duas, como antes.
+    serial_uart = uart_driver_install(UART_NUM_0, 256, 0, 0, nullptr, 0) == ESP_OK;
+    usb_serial_jtag_driver_config_t usb = {};
+    usb.rx_buffer_size = 256;
+    usb.tx_buffer_size = 256;
+    serial_usb = usb_serial_jtag_driver_install(&usb) == ESP_OK;
+    if (!serial_uart || !serial_usb)
+        ESP_LOGW(TAG, "Leitura do monitor serial: COM %s, USB %s", serial_uart ? "ok" : "falhou",
+                 serial_usb ? "ok" : "falhou");
 }
 
 void enviar_quadro(const uint16_t* pixels) {
+    esperar_envio();
     ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(painel, 0, 0, LARGURA, ALTURA, pixels));
     xSemaphoreTake(envio_pronto, portMAX_DELAY);
+}
+
+void esperar_envio() {
+    if (envio_pendente) {
+        xSemaphoreTake(envio_pronto, portMAX_DELAY);
+        envio_pendente = false;
+    }
+}
+
+void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
+    esperar_envio();
+    ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(painel, 0, y0, LARGURA, y0 + altura, pixels));
+    envio_pendente = true;
+}
+
+int ler_serial(char* destino, int max) {
+    int n = 0;
+    if (serial_uart && n < max) {
+        int r = uart_read_bytes(UART_NUM_0, destino + n, max - n, 0);
+        if (r > 0) n += r;
+    }
+    if (serial_usb && n < max) {
+        int r = usb_serial_jtag_read_bytes(destino + n, max - n, 0);
+        if (r > 0) n += r;
+    }
+    return n;
 }
 
 }  // namespace placa

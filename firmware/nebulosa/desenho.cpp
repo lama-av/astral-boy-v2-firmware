@@ -83,8 +83,8 @@ Quadro::Regiao Quadro::regiao_dos(const Contorno* contornos, int n, float folga)
         }
     }
     if (x1 < x0) return {0, 0, 0, 0};
-    return limitar({piso(x0 * escala_ - folga) - 1, piso(y0 * escala_ - folga) - 1,
-                    teto(x1 * escala_ + folga) + 1, teto(y1 * escala_ + folga) + 1});
+    return limitar({piso(x0 * escala_ - folga) - 1, piso(y0 * escala_ - oy_ - folga) - 1,
+                    teto(x1 * escala_ + folga) + 1, teto(y1 * escala_ - oy_ + folga) + 1});
 }
 
 void Quadro::comecar(Regiao r) {
@@ -230,13 +230,13 @@ void Quadro::pintar(Cor cor, float alfa, bool acumulada) {
 void Quadro::preencher(const Contorno* contornos, int n, Cor cor, float alfa) {
     comecar(regiao_dos(contornos, n, 0.f));
     if (reg_.vazia()) return;
-    const float s = escala_;
+    const float s = escala_, oy = float(oy_);
     for (int c = 0; c < n; c++) {
         const Contorno& k = contornos[c];
         for (int i = 0; i < k.n; i++) {
             const Ponto& a = k.pontos[i];
             const Ponto& b = k.pontos[(i + 1) % k.n];
-            aresta(a.x * s, a.y * s, b.x * s, b.y * s);
+            aresta(a.x * s, a.y * s - oy, b.x * s, b.y * s - oy);
         }
     }
     pintar(cor, alfa, true);
@@ -261,7 +261,7 @@ inline float limitar01(float v) { return v < 0.f ? 0.f : (v > 1.f ? 1.f : v); }
 // fica com a maior cobertura entre os segmentos. Pontas retas cortam a cápsula no fim.
 void Quadro::tracar(const Contorno* contornos, int n, float largura, bool ponta_redonda, Cor cor,
                     float alfa) {
-    const float s = escala_;
+    const float s = escala_, oy = float(oy_);
     const float meia = 0.5f * largura * s;
     if (meia <= 0.f) return;
     comecar(regiao_dos(contornos, n, meia));
@@ -274,7 +274,7 @@ void Quadro::tracar(const Contorno* contornos, int n, float largura, bool ponta_
         for (int i = 0; i < segmentos; i++) {
             const Ponto& pa = k.pontos[i];
             const Ponto& pb = k.pontos[(i + 1) % k.n];
-            const float ax = pa.x * s, ay = pa.y * s, bx = pb.x * s, by = pb.y * s;
+            const float ax = pa.x * s, ay = pa.y * s - oy, bx = pb.x * s, by = pb.y * s - oy;
             const float dx = bx - ax, dy = by - ay;
             const float comp2 = dx * dx + dy * dy;
             const float comp = std::sqrt(comp2);
@@ -317,14 +317,14 @@ void Quadro::tracar(const Contorno* contornos, int n, float largura, bool ponta_
 void Quadro::recortar(const Contorno* contornos, int n) {
     Regiao r = regiao_dos(contornos, n, 0.f);
     comecar(r);
-    const float s = escala_;
+    const float s = escala_, oy = float(oy_);
     if (!r.vazia()) {
         for (int c = 0; c < n; c++) {
             const Contorno& k = contornos[c];
             for (int i = 0; i < k.n; i++) {
                 const Ponto& a = k.pontos[i];
                 const Ponto& b = k.pontos[(i + 1) % k.n];
-                aresta(a.x * s, a.y * s, b.x * s, b.y * s);
+                aresta(a.x * s, a.y * s - oy, b.x * s, b.y * s - oy);
             }
         }
         const int W = r.x1 - r.x0, H = r.y1 - r.y0, passo_linha = W + 2;
@@ -355,7 +355,8 @@ void Quadro::cantos_redondos() {
     // O quadro inteiro num sentido e o círculo no outro: sobra só o lado de fora do círculo.
     Ponto q[4] = {{0.f, 0.f}, {W, 0.f}, {W, H}, {0.f, H}};
     poligono_px(q, 4);
-    const float cx = 0.5f * W, cy = 0.5f * H, r = 0.5f * W;
+    const float altura_tela = altura_tela_ > 0 ? float(altura_tela_) : H;
+    const float cx = 0.5f * W, cy = 0.5f * altura_tela - float(oy_), r = 0.5f * W;
     const int n = lados_do_circulo(r);
     float px = cx + r, py = cy;
     for (int i = 1; i <= n; i++) {

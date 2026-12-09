@@ -1,6 +1,8 @@
-# Compila e roda o teste do desenhador no PC (Windows, com o Visual Studio C++ instalado).
+# Compila e roda os testes no PC (Windows, com o Visual Studio C++ instalado):
+#   teste_desenho   o desenhador (etapa 2)
+#   teste_bichinho  o rosto e o animador (etapa 3)
 # Uso: na pasta firmware\testes\pc, rode   powershell -ExecutionPolicy Bypass -File rodar.ps1
-# Termina com "RESULTADO: PASSOU" ou "RESULTADO: FALHOU". As imagens ficam em saida\.
+# Termina com "RESULTADO GERAL: PASSOU" ou "RESULTADO GERAL: FALHOU". As imagens ficam em saida\.
 $ErrorActionPreference = 'Stop'
 $aqui = $PSScriptRoot
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -9,11 +11,21 @@ if (-not $vs) { throw 'Não achei o Visual Studio com C++ (componente "Desenvolv
 $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 New-Item -ItemType Directory -Force (Join-Path $aqui 'saida') | Out-Null
 $fw = Resolve-Path (Join-Path $aqui '..\..')
-$cmd = "`"$vcvars`" >nul && cl /nologo /std:c++17 /O2 /EHsc /utf-8 /W4 /D_CRT_SECURE_NO_WARNINGS " +
-       "/I`"$fw\nebulosa`" /I`"$fw\main`" /I`"$aqui`" " +
-       "`"$aqui\teste_desenho.cpp`" `"$fw\nebulosa\desenho.cpp`" " +
-       "/Fo`"$aqui\saida\\`" /Fe`"$aqui\saida\teste_desenho.exe`""
-cmd /c $cmd
-if ($LASTEXITCODE -ne 0) { throw 'A compilação falhou.' }
-& "$aqui\saida\teste_desenho.exe" $aqui
-exit $LASTEXITCODE
+$neb = "`"$fw\nebulosa\desenho.cpp`" `"$fw\nebulosa\rosto.cpp`" `"$fw\nebulosa\animador.cpp`""
+$falhou = $false
+foreach ($t in 'teste_desenho', 'teste_bichinho') {
+    $obj = Join-Path $aqui "saida\obj_$t"
+    New-Item -ItemType Directory -Force $obj | Out-Null
+    $cmd = "`"$vcvars`" >nul && cl /nologo /std:c++17 /O2 /EHsc /utf-8 /W4 /D_CRT_SECURE_NO_WARNINGS " +
+           "/I`"$fw\nebulosa`" /I`"$fw\main`" /I`"$aqui`" " +
+           "`"$aqui\$t.cpp`" $neb " +
+           "/Fo`"$obj\\`" /Fe`"$aqui\saida\$t.exe`""
+    cmd /c $cmd
+    if ($LASTEXITCODE -ne 0) { throw "A compilação de $t falhou." }
+    Write-Host "===== $t ====="
+    & "$aqui\saida\$t.exe" $aqui
+    if ($LASTEXITCODE -ne 0) { $falhou = $true }
+}
+if ($falhou) { Write-Host 'RESULTADO GERAL: FALHOU'; exit 1 }
+Write-Host 'RESULTADO GERAL: PASSOU'
+exit 0

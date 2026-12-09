@@ -2,15 +2,31 @@
 
 Firmware novo em ESP-IDF, sem o XiaoZhi (ADR-004). Começa na placa de teste **dev240** (ESP32-S3 N16R8 + tela ST7789 de 240 × 240 na protoboard) e depois ganha a pasta `placas/ws146c` para a Waveshare 1.46C.
 
-## Etapa 2 (versão 0.2.0): rosto padrão parado
+## Etapa 3 (versão 0.3.0): o seu bichinho
 
-O que deve aparecer: o rosto padrão do editor (AB-3F9C-21E7-P: olhos brancos grandes, pupilas escuras, boca lilás pequena, bochechas rosa cortadas pela borda) dentro do círculo, com os cantos pretos. Tem que ficar igual a `docs/etapa2-editor-240.png` (o print do editor no tamanho da tela) e sem degraus nas bordas.
+O que deve aparecer: o bichinho AB-3F9C-21E7-P vivo, a 30 quadros por segundo: respira (sobe e desce devagar), pisca de vez em quando (às vezes duas vezes seguidas), o olhar passeia e as pupilas tremem de leve. Cada pose tem um print do editor em `docs/etapa3/<pose>.png` para comparar.
 
-No monitor: `Astral Boy v2 - versao 0.2.0` ao ligar e, a cada segundo, `NN quadros por segundo | por quadro: desenho X ms, conversao Y ms, envio Z ms`.
+No monitor: `Astral Boy v2 - versao 0.3.0` ao ligar, a lista de poses e, a cada segundo, `NN quadros por segundo | por quadro: animar X ms, desenhar Y ms, esperar a tela Z ms | pose P`.
+
+Para trocar de pose, digite no monitor e aperte Enter: `pose feliz` (ou `assustado`, `sono`, `curioso`, `bravo`, `carinho`, `saudade`, `astral`, `neutro`). `pose` sozinho lista as poses. O rosto vai até a pose pelas molas, e as formas (olho de sono, boca em anel) se transformam devagar.
 
 ### Teste no PC (sem placa)
 
-Na pasta `testes/pc`, rode `powershell -ExecutionPolicy Bypass -File rodar.ps1` (precisa do Visual Studio com C++). Ele desenha o rosto e uma cartela de teste com o mesmo código da placa, compara com uma conta exata e com o navegador, e termina com `RESULTADO: PASSOU` ou `FALHOU`. As imagens lado a lado ficam em `testes/pc/saida/` (editor | conta exata | placa | diferença).
+Na pasta `testes/pc`, rode `powershell -ExecutionPolicy Bypass -File rodar.ps1`. Agora são dois testes: o do desenhador (etapa 2) e o do bichinho (`teste_bichinho`: 15 casos do rosto em C++ contra o editor, e o animador rodando 60 s). Termina com `RESULTADO GERAL: PASSOU` ou `FALHOU`. Imagens em `testes/pc/saida/` (`caso-N-comparar.png`, `animacao.png`).
+
+### Exportar o bichinho do editor de novo
+
+Na raiz do repositório: `node ferramentas/bichinho/exportar.mjs "<pasta da Nebulosa>"` (precisa do editor 0.13.0 ou mais novo). Regera `main/bichinho_teste.h`, os casos do teste no PC e os prints das poses. Também dá para baixar só o `bichinho_teste.h` pelo editor: menu ⋯ > Exportar bichinho para o toy.
+
+## Etapa 2 (versão 0.2.0, aprovada): rosto padrão parado
+
+O que deve aparecer: o rosto padrão do editor (AB-3F9C-21E7-P: olhos brancos grandes, pupilas escuras, boca lilás pequena, bochechas rosa cortadas pela borda) dentro do círculo, com os cantos pretos. Tem que ficar igual a `docs/etapa2-editor-240.png` (o print do editor no tamanho da tela) e sem degraus nas bordas.
+
+Na etapa 2, o monitor mostrava `Astral Boy v2 - versao 0.2.0` ao ligar e, a cada segundo, `NN quadros por segundo | por quadro: desenho X ms, conversao Y ms, envio Z ms`.
+
+### Teste do desenhador no PC
+
+O `rodar.ps1` (precisa do Visual Studio com C++) desenha o rosto e uma cartela de teste com o mesmo código da placa, compara com uma conta exata e com o navegador, e termina com `RESULTADO: PASSOU` ou `FALHOU`. As imagens lado a lado ficam em `testes/pc/saida/` (editor | conta exata | placa | diferença).
 
 ### Regravar o rosto do editor
 
@@ -41,10 +57,10 @@ O que deve aparecer: um círculo azul-escuro do tamanho da tela, com os quatro c
 
 ```
 firmware/
-  main/            app_main e o rosto de teste (rosto_teste.h, gerado pela ferramenta)
-  nebulosa/        desenhador: polígonos, traços, transparência, recorte (C++ puro, roda no PC)
+  main/            app_main, o bichinho exportado (bichinho_teste.h) e o rosto da etapa 2 (rosto_teste.h)
+  nebulosa/        desenhador, formato do bichinho, rosto e animador (C++ puro, roda no PC)
   placas/dev240/   tudo que é da placa de teste: pinos, tela; depois toque, MPU6050, áudio
-  testes/pc/       teste do desenhador no PC, com as referências do navegador
+  testes/pc/       testes no PC (desenhador e bichinho), com as referências do editor
   docs/            imagens de referência
 ```
 

@@ -6,17 +6,30 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** 0.2.0 (etapa 2), **aprovada** pelo Raphael na placa em 09/12/2026 (rosto igual ao editor, bordas lisas). A 0.1.0 também está aprovada. Faltam ele juntar a branch `etapa-2-renderizador` na `main` e criar as tags `v0.1.0` e `v0.2.0`.
-- **Git local:** o repositório foi criado em 09/12/2026 só no PC (nada enviado ao GitHub). `main` = etapa 1 aprovada (commit `b129ee5`). A etapa 2 está na branch `etapa-2-renderizador`.
+- **Versão:** 0.3.0 (etapa 3), **em teste**: compilada sem erros nem avisos e teste no PC passou; falta gravar na placa (estava desconectada) e o Raphael aprovar. A 0.2.0 e a 0.1.0 estão aprovadas.
+- **Git local:** nada enviado ao GitHub. `main` = etapa 1 aprovada (commit `b129ee5`). Etapa 2 na branch `etapa-2-renderizador` (falta o Raphael juntar na `main` e criar as tags `v0.1.0` e `v0.2.0`). Etapa 3 na branch `etapa-3-bichinho`, feita a partir da etapa 2.
+- **Repositório da Nebulosa:** exportador na branch local `toy/exportador` (editor 0.13.0, commit `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
 
-### Etapa 2 (0.2.0): desenhador e rosto padrão parado
+### Etapa 3 (0.3.0): o seu bichinho
+
+- **Exportador no editor** (Nebulosa 0.13.0, menu ⋯ > Exportar bichinho para o toy, função `exportarToy`): gera `firmware/main/bichinho_teste.h` com rosto neutro, personalidade, cores, bochechas, raridades, formas desenhadas (96 pontos, já com a variação de efeitos do DNA) e as 9 poses. Formato em `firmware/nebulosa/especie.h` (`FORMATO = 1`; a compilação avisa se editor e firmware ficarem diferentes, inclusive na ordem dos eixos).
+- **Rosto em C++** (`firmware/nebulosa/rosto.h/.cpp`): tradução de `faceAt`, `eye`, `mouth`, `cheeks`, `fxPts` (os 15 efeitos) e do "rosto inteiro" do editor, sem física. Monta uma lista de desenho por quadro (memória fixa).
+- **Animador** (`firmware/nebulosa/animador.h/.cpp`): tradução da classe `Face` e do laço do editor: molas, piscar (com piscada dupla), sacadas e olhar que passeia, respiração, repouso das formas, troca suave de forma e de pose. Sorteio com semente própria (só muda olhar e piscadas, nunca o rosto).
+- **Desenho em faixas:** a tela é desenhada em faixas de 40 linhas na RAM interna (antes: quadro inteiro na PSRAM), e cada faixa vai para a tela por DMA enquanto a próxima é desenhada (`placa::enviar_faixa`).
+- **Comando `pose`** no monitor serial (entrada COM ou USB): `pose feliz` troca a pose; `pose` sozinho lista as poses (`placa::ler_serial`).
+- **Ferramenta** `ferramentas/bichinho/exportar.mjs`: chama o exportador do editor e grava 15 casos de teste (cada pose e instantes animados: piscada, respiro, meio morph, olhar, rosto inteiro movido), com os prints das poses em `firmware/docs/etapa3/`. As partes comuns com a ferramenta da etapa 2 foram para `ferramentas/rosto-teste/gravador.mjs` (a da etapa 2 continua gerando os mesmos arquivos, conferido).
+- **Teste no PC** (`firmware/testes/pc/teste_bichinho.cpp`, roda junto pelo `rodar.ps1`). **Resultado em 09/12/2026: PASSOU.** Nos 15 casos: eixos iguais ao editor; rosto em C++ x editor redesenhado pelo mesmo desenhador 100% dos pixels iguais (pior diferença 4 de 255); x navegador 98% iguais; faixas x tela inteira iguais. Animador 60 s por todas as poses sem estourar a cena (no máximo 672 pontos de 4096). No PC, montar e desenhar um rosto leva 0,4 ms.
+- **Atalho conhecido:** com o rosto no lugar, a placa não recorta as bochechas pelo círculo da tela (os cantos pretos já escondem); só a borda do círculo onde a bochecha encosta fica um pouco diferente do editor (99,6% dos pixels iguais). O teste confere a tradução no modo exato, que recorta.
+- **Ainda não vai para o toy:** cores das emoções, clipes com mais de um quadro, física.
+- **Sensor de movimento:** o Raphael ligou o MPU6050 na protoboard em 09/12/2026. Pelo roteiro ele entra na etapa 7 (pinos anotados em `placas/dev240/placa.cpp`: SDA 14, SCL 21).
+
+### Etapa 2 (0.2.0), aprovada: desenhador e rosto padrão parado
 
 - **Desenhador** em `firmware/nebulosa/desenho.h/.cpp`: polígonos preenchidos (regra nonzero), traços com cantos redondos e pontas redondas ou retas, transparência e recorte (inclusive recorte dentro de recorte), tudo com borda lisa por cobertura analítica. C++ puro, sem nada de placa: roda igual no PC.
 - **Rosto de teste:** em vez de escrito à mão, o rosto padrão `AB-3F9C-21E7-P` (equilibrado, PETG) foi **gravado do editor** Nebulosa 0.12.1 (commit `ba0fac8`), neutro e parado, do mesmo jeito do teste dourado da Nebulosa. Ferramenta: `ferramentas/rosto-teste/gravar.mjs` (usa o Playwright instalado na pasta da Nebulosa). Ela gera `firmware/main/rosto_teste.h`, o print do editor no tamanho da placa (`firmware/docs/etapa2-editor-240.png`) e uma cartela de teste (traços, transparência, recortes) para o PC.
 - **Teste no PC** (`firmware/testes/pc/rodar.ps1`, com o compilador do Visual Studio 2022): desenha o rosto e a cartela com o mesmo código da placa e compara com (1) uma conta exata e lenta (cada pixel dividido em 576 pontinhos) e (2) o que o navegador desenhou. **Resultado em 09/12/2026: PASSOU.** Rosto: 99,57% dos pixels iguais à conta exata (até 4 níveis de 255), 98,22% iguais ao editor. A própria conta exata só bate 98,11% com o editor: o navegador foge da conta nas bordas (o recorte dele encolhe quase meio pixel). Diferenças que sobram, conhecidas: canto agudo de traço e pixel onde borda de forma cruza borda de recorte.
 - **Na placa:** `main.cpp` redesenha o rosto a cada quadro e mostra no monitor os quadros por segundo e o tempo de desenho, conversão e envio. Compilado com o ESP-IDF v6.1 sem erros nem avisos e **gravado na dev240 em 09/12/2026** (porta COM8, entrada USB nativa da placa): roda sem erros, **8 quadros por segundo**; por quadro, desenho 83,8 ms, conversão para RGB565 5,7 ms, envio para a tela 30,5 ms. O desenho é o gargalo: para os 30 quadros por segundo da etapa 3, ele precisa ficar umas 5 vezes mais rápido (ideias: redesenhar só o que muda, rascunho na RAM interna em vez da PSRAM, cantos pretos calculados uma vez só, e desenhar enquanto o quadro anterior é enviado).
-- **Para o Raphael decidir:** o desenhador está em `firmware/nebulosa/`, mas pelo plano o núcleo C++ da Nebulosa mora no repositório dela (`core/`). Proposta: deixar aqui até a etapa 3 e mudar para lá quando o exportador e o animador entrarem.
-- **Próximo passo:** etapa 3 (exportador no editor + animador com molas, piscar, olhar e respiração, a 30 quadros por segundo). Os tempos medidos na placa nesta etapa dizem quanto o desenhador precisa acelerar.
+- **Decidido (09/12/2026):** o núcleo C++ (desenhador, rosto, animador) fica em `firmware/nebulosa/` por enquanto e muda para o repositório da Nebulosa depois.
 
 ### Etapa 1 (0.1.0), aprovada
 

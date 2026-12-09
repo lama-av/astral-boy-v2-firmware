@@ -39,6 +39,14 @@ public:
     // Unidades dos pontos -> pixels. O editor desenha num quadrado de 412: escala = largura / 412.
     void definir_escala(float s) { escala_ = s; }
 
+    // Faixa: este quadro é só um pedaço da tela, das linhas y0 até y0 + altura().
+    // `altura_tela` é a altura da tela inteira (para os cantos redondos). Sem chamar, a faixa
+    // é a tela toda.
+    void definir_faixa(int y0, int altura_tela) {
+        oy_ = y0;
+        altura_tela_ = altura_tela;
+    }
+
     void limpar(Cor cor);
 
     // Preenche a forma (regra nonzero, como o canvas do navegador).
@@ -54,7 +62,7 @@ public:
     void recortar(const Contorno* contornos, int n);
     void sem_recorte();
 
-    // Pinta de preto o que fica fora do círculo do tamanho do quadro (a tela redonda simulada).
+    // Pinta de preto o que fica fora do círculo do tamanho da tela (a tela redonda simulada).
     void cantos_redondos();
 
     // Converte para RGB565 com os dois bytes trocados (a ordem que a tela ST7789 recebe).
@@ -79,6 +87,8 @@ private:
 
     int w_, h_;
     float escala_ = 1.f;
+    int oy_ = 0;              // primeira linha da faixa, na tela
+    int altura_tela_ = -1;    // -1: igual à altura do quadro
     uint8_t* rgb_;       // w * h * 3
     float* acc_;         // (w + 2) * h: rascunho da cobertura
     uint8_t* mascara_;   // w * h: recorte, 0 a 255

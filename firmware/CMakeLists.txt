@@ -8,7 +8,7 @@ set(EXTRA_COMPONENT_DIRS
     "${CMAKE_CURRENT_LIST_DIR}/nebulosa")
 
 # Versão do firmware (0.ETAPA.CORRECAO). Única fonte; ver docs/PROCESSO.md.
-set(PROJECT_VER "0.2.0")
+set(PROJECT_VER "0.3.0")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(astral_boy_v2)

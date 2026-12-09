@@ -16,4 +16,14 @@ void iniciar();
 // e espera terminar.
 void enviar_quadro(const uint16_t* pixels);
 
+// Envia as linhas y0 até y0 + altura e volta sem esperar (o envio segue por DMA enquanto o
+// programa desenha a próxima faixa). Antes de começar, espera a faixa anterior terminar.
+// Os pixels precisam ficar intactos até a próxima chamada ou até esperar_envio().
+void enviar_faixa(int y0, int altura, const uint16_t* pixels);
+void esperar_envio();
+
+// Lê o que chegou pelo monitor serial (entrada COM ou USB nativa), sem esperar.
+// Devolve quantos bytes foram escritos em `destino` (0 se não chegou nada).
+int ler_serial(char* destino, int max);
+
 }  // namespace placa

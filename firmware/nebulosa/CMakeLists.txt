@@ -1,3 +1,3 @@
-# Desenhador da Nebulosa: C++ puro, sem nada de placa (roda igual no PC, em testes/pc).
-idf_component_register(SRCS "desenho.cpp"
+# Desenhador, rosto e animador da Nebulosa: C++ puro, sem nada de placa (roda igual no PC, em testes/pc).
+idf_component_register(SRCS "desenho.cpp" "rosto.cpp" "animador.cpp"
                        INCLUDE_DIRS ".")
