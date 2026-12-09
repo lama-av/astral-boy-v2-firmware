@@ -2,7 +2,10 @@
 
 Mais recente primeiro.
 
-## 0.3.0 — em teste (etapa 3)
+## 0.3.0 — aprovada em 2026-12-09 (etapa 3)
+
+- Aprovada pelo Raphael na placa: respira, pisca, olhar passeia, troca de pose suave pelo BOOT.
+
 
 - Exportador no editor Nebulosa 0.13.0 (branch local `toy/exportador`): `firmware/main/bichinho_teste.h` com formas, poses, cores e personalidade do bichinho `AB-3F9C-21E7-P`. Formato em `firmware/nebulosa/especie.h`.
 - Rosto em C++ (`firmware/nebulosa/rosto.*`): olhos, pupilas, boca, bochechas, terceiro olho, os 15 efeitos das formas e o rosto inteiro, traduzidos do editor.

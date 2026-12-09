@@ -6,11 +6,11 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** 0.3.0 (etapa 3), **em teste**: compilada sem erros nem avisos, teste no PC passou e **gravada na dev240 em 09/12/2026** (COM8): 30 a 31 quadros por segundo em todas as poses, comando `pose` funcionando pela USB. Falta o Raphael olhar a tela e aprovar. A 0.2.0 e a 0.1.0 estão aprovadas.
+- **Versão:** 0.3.0 (etapa 3), **aprovada** pelo Raphael na placa em 09/12/2026 (respira, pisca, olhar passeia, troca de pose suave; 30 a 31 quadros por segundo). 0.2.0 e 0.1.0 também aprovadas. Faltam ele juntar as branches na `main` e criar as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
 - **Git local:** nada enviado ao GitHub. `main` = etapa 1 aprovada (commit `b129ee5`). Etapa 2 na branch `etapa-2-renderizador` (falta o Raphael juntar na `main` e criar as tags `v0.1.0` e `v0.2.0`). Etapa 3 na branch `etapa-3-bichinho`, feita a partir da etapa 2.
 - **Repositório da Nebulosa:** exportador na branch local `toy/exportador` (editor 0.13.0, commit `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
 
-### Etapa 3 (0.3.0): o seu bichinho
+### Etapa 3 (0.3.0), aprovada: o seu bichinho
 
 - **Exportador no editor** (Nebulosa 0.13.0, menu ⋯ > Exportar bichinho para o toy, função `exportarToy`): gera `firmware/main/bichinho_teste.h` com rosto neutro, personalidade, cores, bochechas, raridades, formas desenhadas (96 pontos, já com a variação de efeitos do DNA) e as 9 poses. Formato em `firmware/nebulosa/especie.h` (`FORMATO = 1`; a compilação avisa se editor e firmware ficarem diferentes, inclusive na ordem dos eixos).
 - **Rosto em C++** (`firmware/nebulosa/rosto.h/.cpp`): tradução de `faceAt`, `eye`, `mouth`, `cheeks`, `fxPts` (os 15 efeitos) e do "rosto inteiro" do editor, sem física. Monta uma lista de desenho por quadro (memória fixa).
