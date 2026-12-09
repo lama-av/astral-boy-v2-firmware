@@ -129,6 +129,23 @@ Gesto Movimento::amostra(const Amostra& s, double agora) {
     olhar_x_ = limitar(-GANHO_OLHAR * (rapido_[0] - peso_[0]) - GANHO_INCLINA * inclina_[0], -1, 1);
     olhar_y_ = limitar(GANHO_OLHAR * (rapido_[1] - peso_[1]) + GANHO_INCLINA * inclina_[1], -1, 1);
 
+    // CHACOALHANDO: num eixo, o tranco passa forte para um lado e logo depois forte para o outro
+    // (uma "virada"). Várias viradas seguidas = chacoalhando.
+    for (int i = 0; i < 3; i++) {
+        const float d = a[i] - peso_[i];
+        if (std::fabs(d) < CHACO_PICO) continue;
+        const int s = d > 0 ? 1 : -1;
+        if (s != sentido_[i] && agora - sentido_em_[i] < CHACO_VOLTA) {
+            for (int k = 0; k < CHACO_VIRADAS - 1; k++) viradas_[k] = viradas_[k + 1];
+            viradas_[CHACO_VIRADAS - 1] = agora;
+        }
+        sentido_[i] = s;
+        sentido_em_[i] = agora;
+    }
+    const bool chacoalhava = chacoalhando_;
+    chacoalhando_ = agora - viradas_[0] <= CHACO_JANELA && agora - viradas_[CHACO_VIRADAS - 1] <= CHACO_VOLTA;
+    if (chacoalhando_ != chacoalhava) avisar(chacoalhando_ ? "Movimento: chacoalhando (solta o rosto)" : "Movimento: parou de chacoalhar");
+
     Gesto g = Gesto::Nada;
 
     // CAIU: quase sem peso por um tempinho

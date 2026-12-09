@@ -161,6 +161,44 @@ void testar_gestos() {
                 fmt("%.2f s", r.quando.empty() ? 99 : r.quando[0]));
     }
     {
+        // CHACOALHANDO (soltar as peças do rosto): só no vai e volta
+        Rodada r;
+        r.rodar(2, em_pe);
+        bool soltou = false;
+        // inclina 90 graus para a direita bem rápido (0,15 s), fica, e volta
+        auto rapido = [](double t, float* v) {
+            const double ang = PI / 2 * std::fmin(t / .15, 1.);
+            v[0] = float(-std::sin(ang)), v[1] = float(std::cos(ang)), v[2] = 0;
+        };
+        r.rodar(2, rapido, [&](double) { soltou |= r.m.chacoalhando(); });
+        r.rodar(2, [&](double t, float* v) { rapido(.15 - std::fmin(t, .15), v); }, [&](double) { soltou |= r.m.chacoalhando(); });
+        confere(!soltou, "inclinar rapido (90 graus) e voltar: nao solta o rosto");
+        // um empurrao so (vai e para)
+        r.rodar(1, [](double t, float* v) {
+            em_pe(t, v);
+            if (t < .1) v[0] = 1.2f; else if (t < .2) v[0] = -1.2f;
+        }, [&](double) { soltou |= r.m.chacoalhando(); });
+        confere(!soltou, "um empurrao so (vai e para): nao solta");
+        // caminhar 10 s
+        r.rodar(10, [](double t, float* v) {
+            const double p = std::fmod(t * 2, 1.);
+            v[0] = float(.25 * std::sin(2 * PI * t));
+            v[1] = float(1 + .6 * std::exp(-std::pow((p - .2) / .06, 2)) - .1);
+            v[2] = float(.15 * std::sin(4 * PI * t));
+        }, [&](double) { soltou |= r.m.chacoalhando(); });
+        confere(!soltou, "caminhar: nao solta");
+        // chacoalhar de leve: 3 vezes por segundo, 1,2 g, por 1,5 s
+        double comecou = -1;
+        r.rodar(1.5, [](double t, float* v) { v[0] = float(1.2 * std::sin(2 * PI * 3 * t)), v[1] = 1, v[2] = 0; },
+                [&](double t) {
+                    if (comecou < 0 && r.m.chacoalhando()) comecou = t;
+                });
+        confere(comecou >= 0 && comecou < .8, "chacoalhar (vai e volta): solta em menos de 0,8 s",
+                fmt("%.2f s", comecou));
+        r.rodar(.5, em_pe);
+        confere(!r.m.chacoalhando(), "parou de chacoalhar: em 0,5 s prende de novo");
+    }
+    {
         Rodada r;
         r.rodar(2, em_pe);
         // batidinha: um tranco de 1,5 g em 30 ms, na frente da tela

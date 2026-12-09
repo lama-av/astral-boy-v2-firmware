@@ -8,6 +8,8 @@ Mais recente primeiro.
 - MPU6050 por I2C na dev240 (SDA 14, SCL 21), lido 100 vezes por segundo no núcleo 1 (`main/sensores.cpp`). Sem o sensor, o resto funciona igual; ao ligar, a placa diz o que achou nas linhas I2C.
 - Física do editor no toy (`firmware/nebulosa/fisica.*`, tradução do `stepPhysics`): olhos, boca, pupilas e bochechas soltos, presos pela moldura, batendo um no outro e amassando na batida. Sacudir solta tudo com gravidade; parado, as molas trazem de volta. Comandos `chacoalhar` (o botão do editor, funciona sem o sensor) e `gravidade` (soltos o tempo todo).
 - Leituras quebradas do sensor (mau contato) são ignoradas. São quatro proteções: mediana de 3 leituras; cada leitura é feita duas vezes e só vale se as duas concordam; leitura que termina em FF (o sensor soltou a linha no meio) é recusada; o sensor só é religado depois de 10 falhas seguidas.
+- As peças do rosto só se soltam chacoalhando de verdade (vai e volta: 3 viradas fortes em 1 s). Antes, inclinar rápido já desmontava o rosto.
+- Tela: o quadro inteiro é desenhado na PSRAM e enviado de uma vez a 80 MHz (antes eram faixas a 40 MHz, enviadas enquanto o resto era desenhado). Isso tira o "rasgo" da imagem ao chacoalhar. Continuam 29 a 31 quadros por segundo.
 - Inclinar agora vale enquanto o toy estiver inclinado. Os olhos vão para o lado de baixo e ficam lá, e na física olhos, boca, pupilas e bochechas "pesam" para esse lado, presos pelas molas (`INCLINA_FISICA` = 3 em `main.cpp`). Em pé, girar para o lado vale para sempre; deitado, ele se acostuma com a posição em ~15 s. O tranco só puxa os olhos por ~0,5 s.
 - Comportamento ganhou os eventos `Queda` e `Virado`, o olhar do movimento e o silencioso.
 - Comandos: `movimento`, `calibrar`, `cair`, `virar`, `sacudir`.

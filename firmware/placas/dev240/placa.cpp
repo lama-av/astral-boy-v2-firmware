@@ -115,7 +115,7 @@ constexpr int ALTURA = 240;
 constexpr bool INVERTER_CORES = true;  // a v1 usava true
 constexpr int DESLOCAMENTO_X = 0;
 constexpr int DESLOCAMENTO_Y = 0;      // se a imagem aparecer cortada, teste 80
-constexpr int VELOCIDADE_SPI_HZ = 40 * 1000 * 1000;  // 40 MHz; depois testar 80 MHz
+constexpr int VELOCIDADE_SPI_HZ = 80 * 1000 * 1000;  // 80 MHz: o quadro inteiro vai em ~12 ms (40 MHz: ~23 ms)
 
 esp_lcd_panel_handle_t painel = nullptr;
 SemaphoreHandle_t envio_pronto = nullptr;
@@ -182,6 +182,7 @@ void iniciar() {
     io_cfg.lcd_param_bits = 8;
     io_cfg.spi_mode = 0;
     io_cfg.trans_queue_depth = 4;
+    io_cfg.flags.psram_dma_direct = 1;  // o quadro inteiro fica na PSRAM: a tela lê direto de lá
     io_cfg.on_color_trans_done = ao_terminar_envio;
     ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io_cfg, &io));
 

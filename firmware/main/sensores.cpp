@@ -21,7 +21,8 @@ movimento::Movimento* mov = nullptr;
 movimento::Eixos eixos;
 QueueHandle_t fila = nullptr;
 std::atomic<float> olhar_x{0}, olhar_y{0};
-std::atomic<float> peso_x{0}, peso_y{1}, tranco_x{0}, tranco_y{0}, agitacao_{0}, inclina_x{0}, inclina_y{0};
+std::atomic<float> peso_x{0}, peso_y{1}, tranco_x{0}, tranco_y{0}, inclina_x{0}, inclina_y{0};
+std::atomic<bool> chacoalhando_{false};
 std::atomic<bool> numeros{false};
 std::atomic<bool> pedido_calibrar{false};
 
@@ -119,7 +120,7 @@ void tarefa(void*) {
         peso_y = p[1];
         tranco_x = l[0] - p[0];
         tranco_y = l[1] - p[1];
-        agitacao_ = mov->agitacao();
+        chacoalhando_ = mov->chacoalhando();
         inclina_x = mov->inclinacao()[0];
         inclina_y = mov->inclinacao()[1];
         if (gesto != movimento::Gesto::Nada) xQueueSend(fila, &gesto, 0);
@@ -146,14 +147,14 @@ void olhar(float& x, float& y) {
     y = olhar_y;
 }
 
-void fisica(float peso[2], float tranco[2], float inclina[2], float& agitacao) {
+void fisica(float peso[2], float tranco[2], float inclina[2], bool& chacoalhando) {
     inclina[0] = inclina_x;
     inclina[1] = inclina_y;
     peso[0] = peso_x;
     peso[1] = peso_y;
     tranco[0] = tranco_x;
     tranco[1] = tranco_y;
-    agitacao = agitacao_;
+    chacoalhando = chacoalhando_;
 }
 
 void falar_numeros(bool sim) { numeros = sim; }

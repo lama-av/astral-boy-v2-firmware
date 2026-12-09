@@ -162,7 +162,6 @@ void ajuda() {
 // gravidade do editor (1 g = 1800); o "Chacoalhar" do editor é bem mais forte que uma mão.
 constexpr float GANHO_TRANCO = 6.f;
 constexpr float INCLINA_FISICA = 3.f;  // inclinado 1 g: o rosto pesa ~30 (de 412) para o lado de baixo
-constexpr float SOLTA_COM = .5f;  // g de agitação: os corpos se soltam (como sacudindo no editor)
 bool tem_movimento = false;
 bool gravidade_sempre = false;
 double solto_ate = -1;
@@ -183,10 +182,11 @@ void chacoalhar(double agora) {
 // Calcula as forças deste quadro e passa para o animador.
 void forcas_da_fisica(double agora, float dt) {
     using nebulosa::Fisica;
-    float gx = 0, gy = Fisica::GRAV, ax = 0, ay = 0, ix = 0, iy = 0, agit = 0;  // sem sensor: "baixo" é a base
+    bool chacoalhando = false;
+    float gx = 0, gy = Fisica::GRAV, ax = 0, ay = 0, ix = 0, iy = 0;  // sem sensor: "baixo" é a base
     if (tem_movimento) {
         float peso[2], tranco[2], inclina[2];
-        sensores::fisica(peso, tranco, inclina, agit);
+        sensores::fisica(peso, tranco, inclina, chacoalhando);
         ix = -inclina[0] * Fisica::GRAV * INCLINA_FISICA;
         iy = inclina[1] * Fisica::GRAV * INCLINA_FISICA;
         // o sensor lê a reação ao peso (para cima); a tela do rosto tem y para baixo
@@ -211,7 +211,8 @@ void forcas_da_fisica(double agora, float dt) {
     d.x += d.vx * dt, d.y += d.vy * dt;
     ax += dax, ay += day;
 
-    if (agit > SOLTA_COM || agora < d.ate) solto_ate = agora + .4;  // editor: até 0,4 s depois
+    // As peças se soltam só chacoalhando de verdade (vai e volta), não ao inclinar.
+    if (chacoalhando || agora < d.ate) solto_ate = agora + .4;  // editor: até 0,4 s depois
     anim->sentir(gx, gy, ax, ay, gravidade_sempre || agora < solto_ate, ix, iy);
 }
 
@@ -341,13 +342,16 @@ extern "C" void app_main(void) {
     placa::iniciar();
 
     const int w = placa::largura(), h = placa::altura();
-    // Tudo do desenho fica na RAM interna (rápida): a faixa (~77 KB) e as duas faixas que vão
-    // para a tela (19 KB cada, com DMA). A cena (lista de desenho do quadro) e o animador também.
+    // O desenho fica na RAM interna (rápida): a faixa (~77 KB), a cena (lista de desenho do quadro)
+    // e o animador. O quadro pronto vai para um de dois quadros inteiros na PSRAM (115 KB cada):
+    // a tela recebe o quadro inteiro de uma vez enquanto o próximo é desenhado no outro. Mandar
+    // faixa por faixa, enquanto desenha, deixava a tela meio quadro novo, meio velho por ~25 ms
+    // (o "rasgo" quando o rosto mexe rápido).
     void* memoria = heap_caps_malloc(desenho::Quadro::bytes_necessarios(w, FAIXA), MALLOC_CAP_INTERNAL);
     uint16_t* envio[2];
     for (auto& e : envio)
         e = static_cast<uint16_t*>(
-            heap_caps_malloc(w * FAIXA * sizeof(uint16_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+            heap_caps_aligned_alloc(64, w * h * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA));
     void* cena_mem = heap_caps_malloc(sizeof(nebulosa::Cena), MALLOC_CAP_INTERNAL);
     anim_mem = heap_caps_malloc(sizeof(nebulosa::Animador), MALLOC_CAP_INTERNAL);
     comp_mem = heap_caps_malloc(sizeof(Comportamento), MALLOC_CAP_INTERNAL);
@@ -373,7 +377,7 @@ extern "C" void app_main(void) {
     ajuda();
     audio::tocar(sons::Som::Jingle);  // v1: "tô pronto!"
 
-    int quadros = 0, faixa_envio = 0;
+    int quadros = 0, quadro_envio = 0;
     int64_t t_animar = 0, t_desenho = 0, t_espera = 0, t_cantos = 0, t_conversao = 0;
     const int64_t inicio = esp_timer_get_time();
     int64_t ultimo = inicio, ultimo_aviso = ultimo;
@@ -417,15 +421,15 @@ extern "C" void app_main(void) {
             const int64_t tc = esp_timer_get_time();
             q.cantos_redondos(cantos);
             const int64_t tv = esp_timer_get_time();
-            uint16_t* destino = envio[faixa_envio];
-            q.para_rgb565(destino);
+            q.para_rgb565(envio[quadro_envio] + y0 * w);
             const int64_t te = esp_timer_get_time();
             t_cantos += tv - tc;
             t_conversao += te - tv;
-            placa::enviar_faixa(y0, fh, destino);  // espera a faixa anterior terminar
-            espera += esp_timer_get_time() - te;
-            faixa_envio ^= 1;
         }
+        const int64_t te = esp_timer_get_time();
+        placa::enviar_faixa(0, h, envio[quadro_envio]);  // o quadro inteiro (espera o anterior terminar)
+        espera += esp_timer_get_time() - te;
+        quadro_envio ^= 1;
         const int64_t t2 = esp_timer_get_time();
         t_animar += t1 - t0;
         t_desenho += t2 - t1 - espera;

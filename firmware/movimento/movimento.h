@@ -7,6 +7,8 @@
 //    olhos irem para o lado de baixo e FICAREM lá enquanto ele estiver inclinado.
 //  - INCLINAÇÃO: quanto o "baixo" mudou em relação ao normal. Em pé, o normal é sempre em pé
 //    (girar para o lado vale para sempre). Deitado, ele se acostuma devagar (~15 s) com a posição.
+//  - CHACOALHANDO: vai e volta forte (3 viradas de sentido em 1 s). Enquanto chacoalha, as peças
+//    do rosto se soltam (física). Inclinar, mesmo rápido, é para um lado só: não solta.
 //  - SACUDIU: 7 picos fortes (> 2 g além do peso) em 1,5 s. Caminhar e correr não chegam lá.
 //  - CAIU: queda livre (quase sem peso) por 80 ms.
 //  - BATIDA: um tranco curto e isolado (bater de leve no aparelho), com sossego antes e depois.
@@ -53,6 +55,7 @@ public:
     float olhar_y() const { return olhar_y_; }
     float agitacao() const { return agitacao_; }  // tranco além do peso, suavizado (g)
     bool de_cabeca_para_baixo() const { return virado_; }
+    bool chacoalhando() const { return chacoalhando_; }
     // Para a física do rosto (eixos da tela, em g): o peso (gravidade, suavizado) e a leitura
     // do momento (já sem leituras quebradas). Tranco = leitura - peso.
     const float* peso() const { return peso_; }
@@ -72,6 +75,10 @@ public:
     static constexpr float TAU_NORMAL = 15.f;       // s: deitado, em quanto tempo acostuma
     static constexpr float EM_PE = .7f;             // g no plano da tela: está em pé
     static constexpr float MEXIDA = .35f;           // g além do peso: está mexendo
+    static constexpr float CHACO_PICO = .7f;        // g além do peso, num eixo, para contar um "vai"
+    static constexpr double CHACO_VOLTA = .35;      // s: o "volta" tem que vir até este tempo depois
+    static constexpr int CHACO_VIRADAS = 3;         // vai, volta, vai, volta
+    static constexpr double CHACO_JANELA = 1.0;     // s
     static constexpr float SACUDIR_PICO = 2.0f;     // g além do peso
     static constexpr float SACUDIR_REARMA = .8f;
     static constexpr int SACUDIR_PICOS = 7;
@@ -98,6 +105,11 @@ private:
     float normal_[2] = {0, 1}, inclina_[2] = {0, 0};
     float olhar_x_ = 0, olhar_y_ = 0, agitacao_ = 0;
 
+    // chacoalhar: em cada eixo, o sentido e o instante do último "vai"; e as últimas viradas
+    int sentido_[3] = {0, 0, 0};
+    double sentido_em_[3] = {-1e9, -1e9, -1e9};
+    double viradas_[CHACO_VIRADAS] = {-1e9, -1e9, -1e9};
+    bool chacoalhando_ = false;
     // sacudir
     double picos_[SACUDIR_PICOS] = {};
     int n_picos_ = 0;
