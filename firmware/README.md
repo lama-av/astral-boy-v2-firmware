@@ -6,7 +6,7 @@ Firmware novo em ESP-IDF, sem o XiaoZhi (ADR-004). Começa na placa de teste **d
 
 O que deve aparecer: o bichinho AB-3F9C-21E7-P vivo, a 30 quadros por segundo: respira (sobe e desce devagar), pisca de vez em quando (às vezes duas vezes seguidas), o olhar passeia e as pupilas tremem de leve. Cada pose tem um print do editor em `docs/etapa3/<pose>.png` para comparar.
 
-No monitor: `Astral Boy v2 - versao 0.3.0` ao ligar, a lista de poses e, a cada segundo, `NN quadros por segundo | por quadro: animar X ms, desenhar Y ms, esperar a tela Z ms | pose P`.
+No monitor: `Astral Boy v2 - versao 0.3.0` ao ligar, a lista de poses e, a cada segundo, `NN quadros por segundo | por quadro: animar X ms, desenhar Y ms (cantos C, conversao V), esperar a tela Z ms | pose P`. O alto-falante fica mudo nesta etapa.
 
 Para trocar de pose, digite no monitor e aperte Enter: `pose feliz` (ou `assustado`, `sono`, `curioso`, `bravo`, `carinho`, `saudade`, `astral`, `neutro`). `pose` sozinho lista as poses. O rosto vai até a pose pelas molas, e as formas (olho de sono, boca em anel) se transformam devagar.
 

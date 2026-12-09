@@ -99,12 +99,13 @@ extern "C" void app_main(void) {
         return;
     }
     auto* cena = new (cena_mem) nebulosa::Cena();
+    const desenho::Cantos cantos(w, h);  // cantos pretos calculados uma vez
     auto* anim = new (anim_mem) nebulosa::Animador(B, esp_random());
     ESP_LOGI(TAG, "Bichinho %s: %d formas, %d poses", B.codigo, B.n_formas, B.n_poses);
     listar_poses(*anim);
 
     int quadros = 0, faixa_envio = 0;
-    int64_t t_animar = 0, t_desenho = 0, t_espera = 0;
+    int64_t t_animar = 0, t_desenho = 0, t_espera = 0, t_cantos = 0, t_conversao = 0;
     int64_t ultimo = esp_timer_get_time(), ultimo_aviso = ultimo;
     bool avisou_estouro = false;
     while (true) {
@@ -127,10 +128,14 @@ extern "C" void app_main(void) {
             q.definir_faixa(y0, h);
             q.limpar(cena->fundo);
             desenho::desenhar_lista(q, lista);
-            q.cantos_redondos();
+            const int64_t tc = esp_timer_get_time();
+            q.cantos_redondos(cantos);
+            const int64_t tv = esp_timer_get_time();
             uint16_t* destino = envio[faixa_envio];
             q.para_rgb565(destino);
             const int64_t te = esp_timer_get_time();
+            t_cantos += tv - tc;
+            t_conversao += te - tv;
             placa::enviar_faixa(y0, fh, destino);  // espera a faixa anterior terminar
             espera += esp_timer_get_time() - te;
             faixa_envio ^= 1;
@@ -143,11 +148,12 @@ extern "C" void app_main(void) {
 
         if (t2 - ultimo_aviso >= 1000000) {
             ESP_LOGI(TAG,
-                     "%d quadros por segundo | por quadro: animar %.1f ms, desenhar %.1f ms, esperar a tela %.1f ms | pose %s",
-                     quadros, t_animar / 1000.f / quadros, t_desenho / 1000.f / quadros,
-                     t_espera / 1000.f / quadros, B.poses[anim->pose()].id);
+                     "%d quadros por segundo | por quadro: animar %.1f ms, desenhar %.1f ms (cantos %.1f, conversao %.1f), "
+                     "esperar a tela %.1f ms | pose %s",
+                     quadros, t_animar / 1000.f / quadros, t_desenho / 1000.f / quadros, t_cantos / 1000.f / quadros,
+                     t_conversao / 1000.f / quadros, t_espera / 1000.f / quadros, B.poses[anim->pose()].id);
             quadros = 0;
-            t_animar = t_desenho = t_espera = 0;
+            t_animar = t_desenho = t_espera = t_cantos = t_conversao = 0;
             ultimo_aviso = t2;
         }
         // 30 quadros por segundo: dorme o que sobrar (e sempre um pouco, para as outras tarefas)

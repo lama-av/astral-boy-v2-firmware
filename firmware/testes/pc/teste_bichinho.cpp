@@ -51,6 +51,7 @@ std::vector<uint8_t> desenhar_inteiro(const desenho::Lista& lista, desenho::Cor 
 
 // Desenha em faixas de FAIXA linhas, como a placa.
 std::vector<uint8_t> desenhar_em_faixas(const desenho::Lista& lista, desenho::Cor fundo) {
+    static const desenho::Cantos cantos(TAM, TAM);
     std::vector<uint8_t> mem(desenho::Quadro::bytes_necessarios(TAM, FAIXA));
     std::vector<uint8_t> img(size_t(TAM) * TAM * 3);
     for (int y0 = 0; y0 < TAM; y0 += FAIXA) {
@@ -60,7 +61,7 @@ std::vector<uint8_t> desenhar_em_faixas(const desenho::Lista& lista, desenho::Co
         q.definir_faixa(y0, TAM);
         q.limpar(fundo);
         desenho::desenhar_lista(q, lista);
-        q.cantos_redondos();
+        q.cantos_redondos(cantos);  // pré-calculados, como na placa
         std::copy(q.rgb(), q.rgb() + size_t(TAM) * h * 3, img.begin() + size_t(y0) * TAM * 3);
     }
     return img;

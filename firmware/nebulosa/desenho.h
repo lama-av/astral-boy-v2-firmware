@@ -7,6 +7,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace desenho {
 
@@ -24,6 +25,8 @@ struct Contorno {
     int n;
     bool fechado;
 };
+
+class Cantos;
 
 class Quadro {
 public:
@@ -64,6 +67,8 @@ public:
 
     // Pinta de preto o que fica fora do círculo do tamanho da tela (a tela redonda simulada).
     void cantos_redondos();
+    // O mesmo, com os cantos já calculados (bem mais rápido, para todo quadro).
+    void cantos_redondos(const Cantos& cantos);
 
     // Converte para RGB565 com os dois bytes trocados (a ordem que a tela ST7789 recebe).
     void para_rgb565(uint16_t* destino) const;
@@ -98,6 +103,20 @@ private:
 };
 
 // ---- Lista de formas (o formato que a ferramenta rosto-teste gera) ----
+
+// Cantos pretos da tela redonda simulada, calculados uma vez (com o próprio cantos_redondos(),
+// linha por linha). Guarda só os pixels de fora e da borda do círculo.
+class Cantos {
+public:
+    Cantos(int largura, int altura_tela);
+
+private:
+    friend class Quadro;
+    int w_, h_;
+    std::vector<uint16_t> esq_, dir_;  // por linha: pixels [0, esq) e [dir, w) levam preto
+    std::vector<uint32_t> inicio_;     // onde começa cada linha em alfa_
+    std::vector<uint8_t> alfa_;        // quanto de preto (0 a 255), esquerda e depois direita
+};
 
 struct Caminho {
     uint16_t contorno, n;  // índice em Lista::contornos e quantos

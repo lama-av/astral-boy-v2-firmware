@@ -6,7 +6,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** 0.3.0 (etapa 3), **em teste**: compilada sem erros nem avisos e teste no PC passou; falta gravar na placa (estava desconectada) e o Raphael aprovar. A 0.2.0 e a 0.1.0 estão aprovadas.
+- **Versão:** 0.3.0 (etapa 3), **em teste**: compilada sem erros nem avisos, teste no PC passou e **gravada na dev240 em 09/12/2026** (COM8): 30 a 31 quadros por segundo em todas as poses, comando `pose` funcionando pela USB. Falta o Raphael olhar a tela e aprovar. A 0.2.0 e a 0.1.0 estão aprovadas.
 - **Git local:** nada enviado ao GitHub. `main` = etapa 1 aprovada (commit `b129ee5`). Etapa 2 na branch `etapa-2-renderizador` (falta o Raphael juntar na `main` e criar as tags `v0.1.0` e `v0.2.0`). Etapa 3 na branch `etapa-3-bichinho`, feita a partir da etapa 2.
 - **Repositório da Nebulosa:** exportador na branch local `toy/exportador` (editor 0.13.0, commit `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
 
@@ -19,6 +19,9 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Comando `pose`** no monitor serial (entrada COM ou USB): `pose feliz` troca a pose; `pose` sozinho lista as poses (`placa::ler_serial`).
 - **Ferramenta** `ferramentas/bichinho/exportar.mjs`: chama o exportador do editor e grava 15 casos de teste (cada pose e instantes animados: piscada, respiro, meio morph, olhar, rosto inteiro movido), com os prints das poses em `firmware/docs/etapa3/`. As partes comuns com a ferramenta da etapa 2 foram para `ferramentas/rosto-teste/gravador.mjs` (a da etapa 2 continua gerando os mesmos arquivos, conferido).
 - **Teste no PC** (`firmware/testes/pc/teste_bichinho.cpp`, roda junto pelo `rodar.ps1`). **Resultado em 09/12/2026: PASSOU.** Nos 15 casos: eixos iguais ao editor; rosto em C++ x editor redesenhado pelo mesmo desenhador 100% dos pixels iguais (pior diferença 4 de 255); x navegador 98% iguais; faixas x tela inteira iguais. Animador 60 s por todas as poses sem estourar a cena (no máximo 672 pontos de 4096). No PC, montar e desenhar um rosto leva 0,4 ms.
+- **Na placa (09/12/2026):** 31 quadros por segundo em quase todas as poses e 30 na assustado (o anel da boca é um traço grosso). Por quadro, na pose feliz: animar 2,8 ms, desenhar 23 ms (cantos 1,3 ms, conversão 3,9 ms), esperar a tela 2 a 3 ms. Comando `pose` testado pela entrada USB (troca, lista, aviso de pose desconhecida); pela entrada COM ainda não.
+- **Consertos depois da primeira gravação:** a pilha da tarefa principal (3,5 KB) estourava e a placa reiniciava a cada segundo (tela piscando, estalo no alto-falante): agora 16 KB (`sdkconfig.defaults`). Para chegar a 30 quadros: cantos pretos calculados uma vez (`desenho::Cantos`, mesmo resultado), olho procedural pulado quando a forma desenhada já cobre tudo, senos do efeito tremido/ruído por rotação (mesma conta), e o traço pula pixel já coberto.
+- **Amplificador mudo:** os pinos do MAX98357A (8, 17, 18) estavam soltos e o alto-falante chiava com o ruído dos fios da tela. Agora ficam presos em 0 em `placa::iniciar()` até a etapa do som.
 - **Atalho conhecido:** com o rosto no lugar, a placa não recorta as bochechas pelo círculo da tela (os cantos pretos já escondem); só a borda do círculo onde a bochecha encosta fica um pouco diferente do editor (99,6% dos pixels iguais). O teste confere a tradução no modo exato, que recorta.
 - **Ainda não vai para o toy:** cores das emoções, clipes com mais de um quadro, física.
 - **Sensor de movimento:** o Raphael ligou o MPU6050 na protoboard em 09/12/2026. Pelo roteiro ele entra na etapa 7 (pinos anotados em `placas/dev240/placa.cpp`: SDA 14, SCL 21).

@@ -68,14 +68,6 @@ V para_v(const float* e, float fase) {
 }
 
 // ---------- efeitos das formas (fxNoise / fxPts) ----------
-float fx_ruido(float th, float esc, float ph) {
-    const float k1 = maior(1.f, arred(2 * esc)), k2 = maior(1.f, arred(3 * esc)),
-                k3 = maior(1.f, arred(5 * esc));
-    return (std::sin(k1 * th + ph * 1.3f + 1.1f) * .6f + std::sin(k2 * th - ph * .9f + 2.7f) * .4f +
-            std::sin(k3 * th + ph * 1.7f + .4f) * .25f) /
-           1.25f;
-}
-
 // Aplica os efeitos da forma `f` aos pontos P (PONTOS_FORMA). `forca` multiplica a intensidade.
 // Devolve P mesmo se não houver efeito; senão escreve em `saida` e devolve `saida`.
 const Ponto* fx_pts(const Ponto* P, const Forma& f, float t0, float forca, Ponto* saida) {
@@ -128,6 +120,25 @@ const Ponto* fx_pts(const Ponto* P, const Forma& f, float t0, float forca, Ponto
             default: break;
         }
     }
+    // Ruído e tremido: os três senos de fx_ruido em th = i/n * TAU andam por rotação, ponto a
+    // ponto (sin(a + passo) a partir de sin a e cos a), em vez de 3 senos por ponto. Mesma conta.
+    struct Osc {
+        float s, c, ds, dc;
+    };
+    Osc osc[MAX_FX][3];
+    for (int j = 0; j < nfx; j++) {
+        const Fx& e = fx[j];
+        if (e.tipo != FX_RUIDO && e.tipo != FX_TREMIDO) continue;
+        const float t = t0 + e.fase;
+        const float ph = e.tipo == FX_RUIDO ? t * e.vel : std::floor(t * e.fps) * 2.17f;
+        const float k[3] = {maior(1.f, arred(2 * e.escala)), maior(1.f, arred(3 * e.escala)),
+                            maior(1.f, arred(5 * e.escala))};
+        const float a[3] = {ph * 1.3f + 1.1f, -ph * .9f + 2.7f, ph * 1.7f + .4f};
+        for (int q = 0; q < 3; q++) {
+            const float passo = k[q] * TAU / n;
+            osc[j][q] = {std::sin(a[q]), std::cos(a[q]), std::sin(passo), std::cos(passo)};
+        }
+    }
     const float co = std::cos(ang), si = std::sin(ang);
     for (int i = 0; i < n; i++) {
         const float th = float(i) / n * TAU;
@@ -162,8 +173,17 @@ const Ponto* fx_pts(const Ponto* P, const Forma& f, float t0, float forca, Ponto
                     d += amp * std::exp(-(a * a) / (2 * e.larg * e.larg));
                     break;
                 }
-                case FX_RUIDO: d += amp * fx_ruido(th, e.escala, t * e.vel); break;
-                case FX_TREMIDO: d += amp * fx_ruido(th, e.escala, std::floor(t * e.fps) * 2.17f); break;
+                case FX_RUIDO:
+                case FX_TREMIDO: {
+                    Osc* o = osc[j];
+                    d += amp * (o[0].s * .6f + o[1].s * .4f + o[2].s * .25f) / 1.25f;
+                    for (int q = 0; q < 3; q++) {  // anda para o próximo ponto
+                        const float s2 = o[q].s * o[q].dc + o[q].c * o[q].ds;
+                        o[q].c = o[q].c * o[q].dc - o[q].s * o[q].ds;
+                        o[q].s = s2;
+                    }
+                    break;
+                }
                 case FX_PULSO: d += r * amp * std::sin(e.vel * t); break;
                 default: break;
             }
@@ -248,7 +268,14 @@ public:
             Ponto tmp[PONTOS_FORMA], pts[PONTOS_FORMA];
             const Ponto* C = fx_pts(side > 0 && F.espelhar ? m->pts_m : m->pts, F, t, e_.extras[FX_FORCA], tmp);
             const float ax = v.eyeW * sc, ay = v.eyeH * sc * bm, w = m->w;
+            // Com a forma já inteira (w quase 1), o olho procedural não aparece: pula a conta
+            // (a diferença fica abaixo de 0,02 unidade, um centésimo de pixel).
+            const bool inteira = w >= 1.f - 1e-4f;
             for (int i = 0; i < PONTOS_FORMA; i++) {
+                if (inteira) {
+                    pts[i] = {C[i].x * ax, C[i].y * ay};
+                    continue;
+                }
                 const Ponto P = ponto_olho(v, sc, op, round, t, -PI / 2 + float(i) / PONTOS_FORMA * TAU);
                 pts[i] = {P.x + (C[i].x * ax - P.x) * w, P.y + (C[i].y * ay - P.y) * w};
             }

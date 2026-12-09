@@ -11,7 +11,10 @@ Mais recente primeiro.
 - Comando `pose <nome>` no monitor serial (COM ou USB); `pose` lista as poses.
 - Ferramenta `ferramentas/bichinho/exportar.mjs` e teste no PC `teste_bichinho.cpp` (15 casos contra o editor). Passou.
 - Relógio do sistema a 1000 Hz (`sdkconfig.defaults`), para acertar o tempo entre quadros.
-- Compilado com o ESP-IDF v6.1 sem erros nem avisos. **Ainda não gravado na placa.**
+- Pilha da tarefa principal em 16 KB (com 3,5 KB a placa reiniciava a cada segundo).
+- Mais rápido: cantos pretos calculados uma vez (`desenho::Cantos`), olho procedural pulado sob forma inteira, efeito tremido/ruído sem um seno por ponto, traço pula pixel já coberto.
+- Amplificador mudo (pinos 8, 17 e 18 presos em 0) até a etapa do som: parou o chiado.
+- Compilado com o ESP-IDF v6.1 sem erros nem avisos e gravado na dev240: 30 a 31 quadros por segundo em todas as poses; `pose` funcionando pela USB.
 
 ## 0.2.0 — aprovada em 2026-12-09 (etapa 2)
 

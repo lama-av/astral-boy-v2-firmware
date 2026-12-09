@@ -291,6 +291,7 @@ void Quadro::tracar(const Contorno* contornos, int n, float largura, bool ponta_
                 float* lin = acc_ + size_t(y - reg_.y0) * passo_linha - reg_.x0;
                 const float py = y + 0.5f - ay;
                 for (int x = x0; x < x1; x++) {
+                    if (lin[x] >= 1.f) continue;  // já coberto por inteiro: nada a ganhar
                     const float px = x + 0.5f - ax;
                     const float ao_longo = px * ux + py * uy;      // distância andada desde a
                     const float lado = std::fabs(px * uy - py * ux);  // distância da reta
@@ -368,6 +369,56 @@ void Quadro::cantos_redondos() {
     }
     pintar({0, 0, 0}, 1.f, true);
     recorte_ativo_ = tinha_recorte;
+}
+
+Cantos::Cantos(int largura, int altura_tela) : w_(largura), h_(altura_tela) {
+    std::vector<uint8_t> mem(Quadro::bytes_necessarios(largura, 1));
+    esq_.resize(h_);
+    dir_.resize(h_);
+    inicio_.resize(h_);
+    for (int y = 0; y < h_; y++) {
+        Quadro q(w_, 1, mem.data());
+        q.definir_faixa(y, h_);
+        q.limpar({255, 255, 255});
+        q.cantos_redondos();
+        const uint8_t* p = q.rgb();
+        int e = 0, d = w_;
+        while (e < w_ && p[3 * e] != 255) e++;
+        if (e < w_)
+            while (d > e && p[3 * (d - 1)] != 255) d--;
+        else
+            d = w_;
+        esq_[y] = uint16_t(e);
+        dir_[y] = uint16_t(d);
+        inicio_[y] = uint32_t(alfa_.size());
+        for (int x = 0; x < e; x++) alfa_.push_back(uint8_t(255 - p[3 * x]));
+        for (int x = d; x < w_; x++) alfa_.push_back(uint8_t(255 - p[3 * x]));
+    }
+}
+
+void Quadro::cantos_redondos(const Cantos& c) {
+    for (int y = 0; y < h_; y++) {
+        const int ty = oy_ + y;
+        if (ty < 0 || ty >= c.h_) continue;
+        const uint8_t* a = c.alfa_.data() + c.inicio_[ty];
+        uint8_t* lin = rgb_ + size_t(y) * w_ * 3;
+        auto escurecer = [&](int x0, int x1) {
+            for (int x = x0; x < x1 && x < w_; x++, a++) {
+                const int k = *a;
+                if (k == 0) continue;
+                uint8_t* p = lin + 3 * x;
+                if (k == 255) {
+                    p[0] = p[1] = p[2] = 0;
+                } else {
+                    p[0] = misturar(p[0], 0, k);
+                    p[1] = misturar(p[1], 0, k);
+                    p[2] = misturar(p[2], 0, k);
+                }
+            }
+        };
+        escurecer(0, c.esq_[ty]);
+        escurecer(c.dir_[ty], c.w_);
+    }
 }
 
 void Quadro::para_rgb565(uint16_t* destino) const {

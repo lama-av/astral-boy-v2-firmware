@@ -27,7 +27,7 @@ constexpr gpio_num_t PINO_LUZ = GPIO_NUM_16;
 
 // ---- Pinos que entram nas próximas etapas (anotados aqui para não esquecer) ----
 // Microfone INMP441: WS 11, SCK 10, DIN 12
-// Amplificador MAX98357A: DOUT 8, BCLK 17, LRCK 18
+// Amplificador MAX98357A: DOUT 8, BCLK 17, LRCK 18 (por enquanto presos em 0: ver iniciar())
 // Toque TTP223: 13 | Botão BOOT: 0 | Divisor da bateria: 9
 // MPU6050 (I2C): SDA 14, SCL 21
 
@@ -67,6 +67,16 @@ void iniciar() {
     luz.mode = GPIO_MODE_OUTPUT;
     ESP_ERROR_CHECK(gpio_config(&luz));
     gpio_set_level(PINO_LUZ, 0);
+
+    // Amplificador mudo até a etapa do som: com os pinos soltos, ele capta o ruído dos fios
+    // da tela e chia no alto-falante. Presos em 0, ele fica sem relógio e se cala.
+    gpio_config_t amp = {};
+    amp.pin_bit_mask = (1ULL << GPIO_NUM_8) | (1ULL << GPIO_NUM_17) | (1ULL << GPIO_NUM_18);
+    amp.mode = GPIO_MODE_OUTPUT;
+    ESP_ERROR_CHECK(gpio_config(&amp));
+    gpio_set_level(GPIO_NUM_8, 0);
+    gpio_set_level(GPIO_NUM_17, 0);
+    gpio_set_level(GPIO_NUM_18, 0);
 
     spi_bus_config_t barramento = {};
     barramento.sclk_io_num = PINO_CLK;
