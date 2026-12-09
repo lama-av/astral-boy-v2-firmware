@@ -75,7 +75,7 @@ public:
     static constexpr float TAU_NORMAL = 15.f;       // s: deitado, em quanto tempo acostuma
     static constexpr float EM_PE = .7f;             // g no plano da tela: está em pé
     static constexpr float MEXIDA = .35f;           // g além do peso: está mexendo
-    static constexpr float CHACO_PICO = .7f;        // g além do peso, num eixo, para contar um "vai"
+    static constexpr float CHACO_PICO = .55f;       // g além do peso, num eixo, para contar um "vai"
     static constexpr double CHACO_VOLTA = .35;      // s: o "volta" tem que vir até este tempo depois
     static constexpr int CHACO_VIRADAS = 3;         // vai, volta, vai, volta
     static constexpr double CHACO_JANELA = 1.0;     // s
