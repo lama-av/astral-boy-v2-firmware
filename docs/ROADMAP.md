@@ -1,0 +1,21 @@
+# Roadmap do firmware
+
+Cada etapa termina com algo visível na tela e só começa depois que o Raphael aprova a anterior. As etapas 1 a 6 rodam na protoboard dev240.
+
+- [x] **1. Projeto vazio** — tela acesa. Portão: círculo de 240 px com borda lisa e cantos pretos. *(aprovada pelo Raphael na placa em 09/12/2026: borda lisa, cores certas, imagem inteira; 10 quadros por segundo)*
+- [ ] **2. Renderizador** — formas, traços, transparência e recorte, com um rosto escrito à mão. Portão: rosto parado sem serrilhado, ao lado de um print do editor.
+- [ ] **3. O seu bichinho** — exportador no editor (`bichinho_teste.h` + poses) e animador com molas, piscar, olhar e respiração. Portão: rosto vivo a 30 quadros por segundo, trocando de pose pelo comando `pose`.
+- [ ] **4. Comportamento** — eventos, `React()` da v1, botão BOOT, toque TTP223 e comandos seriais. Portão: cada comando dispara a reação certa.
+- [ ] **5. Ouvidos e sons** — `astral_ears.h` e `astral_music.h` ligados direto no I2S. Portão: uma palma assusta e uma música faz dançar.
+- [ ] **6. Todos os bichinhos** — antes de congelar: consertar o terceiro olho na Nebulosa e reservar os 12 DNAs dos amigos da jornada; congelar o `G1`, portar o sorteio, criar as poses tonto, dançando, comendo e faminto. Portão: teste dourado com 1.000 DNAs 100% igual.
+- [ ] **7. Peças novas na protoboard** — MPU6050, VCNL4040, DRV2605L e LED.
+- [ ] **8. Port para a Waveshare** — pasta `ws146c`. Portão: mesmo DNA e mesma pose iguais nas duas telas.
+
+## Depois do port
+
+- [ ] Encontros por ESP-NOW (protoboard + Waveshare)
+- [ ] Atualização pelo Wi-Fi no ninho, com USB de reserva
+- [ ] Back-end do lançamento (Worker, D1, site) e script de bancada
+- [ ] Segurança de produção (boot seguro, flash criptografado, chaves no eFuse) numa placa de sacrifício
+- [ ] Jornada do zodíaco (depende do contador de passos e dos encontros; ver `docs/ux/toy.md`)
+- [ ] Modo rave (por último, com toda a base rodando na placa)

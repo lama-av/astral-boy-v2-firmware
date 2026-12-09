@@ -1,0 +1,11 @@
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.claude/settings.local.json
+
+# Ferramentas Node
+node_modules/
+
+# Saídas geradas no PC
+ferramentas/**/saida/

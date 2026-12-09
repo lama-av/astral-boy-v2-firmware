@@ -1,0 +1,109 @@
+// Placa dev240: ESP32-S3 N16R8 na protoboard + tela ST7789 1,54" 240x240 (SPI).
+// Pinos da montagem da v1 (config.h de lama-av/astral-boy, 05/11/2026).
+#include "placa.h"
+
+#include "driver/gpio.h"
+#include "driver/spi_master.h"
+#include "esp_lcd_panel_io.h"
+#include "esp_lcd_panel_ops.h"
+#include "esp_lcd_panel_st7789.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+
+namespace {
+
+const char* TAG = "placa";
+
+// ---- Pinos da tela ----
+constexpr gpio_num_t PINO_CLK = GPIO_NUM_4;
+constexpr gpio_num_t PINO_MOSI = GPIO_NUM_5;
+constexpr gpio_num_t PINO_CS = GPIO_NUM_6;
+constexpr gpio_num_t PINO_DC = GPIO_NUM_7;
+constexpr gpio_num_t PINO_RST = GPIO_NUM_15;
+constexpr gpio_num_t PINO_LUZ = GPIO_NUM_16;
+
+// ---- Pinos que entram nas próximas etapas (anotados aqui para não esquecer) ----
+// Microfone INMP441: WS 11, SCK 10, DIN 12
+// Amplificador MAX98357A: DOUT 8, BCLK 17, LRCK 18
+// Toque TTP223: 13 | Botão BOOT: 0 | Divisor da bateria: 9
+// MPU6050 (I2C): SDA 14, SCL 21
+
+constexpr int LARGURA = 240;
+constexpr int ALTURA = 240;
+
+// Ajustes que mudam de lote para lote da tela de 1,54".
+constexpr bool INVERTER_CORES = true;  // a v1 usava true
+constexpr int DESLOCAMENTO_X = 0;
+constexpr int DESLOCAMENTO_Y = 0;      // se a imagem aparecer cortada, teste 80
+constexpr int VELOCIDADE_SPI_HZ = 40 * 1000 * 1000;  // 40 MHz; depois testar 80 MHz
+
+esp_lcd_panel_handle_t painel = nullptr;
+SemaphoreHandle_t envio_pronto = nullptr;
+
+bool ao_terminar_envio(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void*) {
+    BaseType_t acordar = pdFALSE;
+    xSemaphoreGiveFromISR(envio_pronto, &acordar);
+    return acordar == pdTRUE;
+}
+
+}  // namespace
+
+namespace placa {
+
+int largura() { return LARGURA; }
+int altura() { return ALTURA; }
+
+void iniciar() {
+    envio_pronto = xSemaphoreCreateBinary();
+
+    // Luz de fundo começa apagada, para não mostrar lixo da memória da tela.
+    gpio_config_t luz = {};
+    luz.pin_bit_mask = 1ULL << PINO_LUZ;
+    luz.mode = GPIO_MODE_OUTPUT;
+    ESP_ERROR_CHECK(gpio_config(&luz));
+    gpio_set_level(PINO_LUZ, 0);
+
+    spi_bus_config_t barramento = {};
+    barramento.sclk_io_num = PINO_CLK;
+    barramento.mosi_io_num = PINO_MOSI;
+    barramento.miso_io_num = -1;
+    barramento.quadwp_io_num = -1;
+    barramento.quadhd_io_num = -1;
+    barramento.max_transfer_sz = LARGURA * ALTURA * sizeof(uint16_t);
+    ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &barramento, SPI_DMA_CH_AUTO));
+
+    esp_lcd_panel_io_handle_t io = nullptr;
+    esp_lcd_panel_io_spi_config_t io_cfg = {};
+    io_cfg.dc_gpio_num = PINO_DC;
+    io_cfg.cs_gpio_num = PINO_CS;
+    io_cfg.pclk_hz = VELOCIDADE_SPI_HZ;
+    io_cfg.lcd_cmd_bits = 8;
+    io_cfg.lcd_param_bits = 8;
+    io_cfg.spi_mode = 0;
+    io_cfg.trans_queue_depth = 4;
+    io_cfg.on_color_trans_done = ao_terminar_envio;
+    ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io_cfg, &io));
+
+    esp_lcd_panel_dev_config_t painel_cfg = {};
+    painel_cfg.reset_gpio_num = PINO_RST;
+    painel_cfg.rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB;
+    painel_cfg.bits_per_pixel = 16;
+    ESP_ERROR_CHECK(esp_lcd_new_panel_st7789(io, &painel_cfg, &painel));
+
+    ESP_ERROR_CHECK(esp_lcd_panel_reset(painel));
+    ESP_ERROR_CHECK(esp_lcd_panel_init(painel));
+    ESP_ERROR_CHECK(esp_lcd_panel_invert_color(painel, INVERTER_CORES));
+    ESP_ERROR_CHECK(esp_lcd_panel_set_gap(painel, DESLOCAMENTO_X, DESLOCAMENTO_Y));
+    ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(painel, true));
+
+    gpio_set_level(PINO_LUZ, 1);
+    ESP_LOGI(TAG, "Tela ST7789 %dx%d ligada (SPI %d MHz)", LARGURA, ALTURA, VELOCIDADE_SPI_HZ / 1000000);
+}
+
+void enviar_quadro(const uint16_t* pixels) {
+    ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(painel, 0, 0, LARGURA, ALTURA, pixels));
+    xSemaphoreTake(envio_pronto, portMAX_DELAY);
+}
+
+}  // namespace placa
