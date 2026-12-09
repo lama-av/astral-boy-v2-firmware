@@ -3,8 +3,10 @@
 // "queda = assustado", "silencioso rápido: de cabeça para baixo por 2 s", "movimento contínuo de
 // caminhada é ignorado".
 //
-//  - OLHAR: inclinar ou dar um tranco no bichinho faz os olhos "escorregarem" para o lado de baixo
-//    (ou ficarem para trás no tranco) e voltarem ao meio quando ele assenta (~3 s).
+//  - OLHAR: um tranco faz os olhos ficarem para trás e voltarem ao meio (~0,5 s). Inclinar faz os
+//    olhos irem para o lado de baixo e FICAREM lá enquanto ele estiver inclinado.
+//  - INCLINAÇÃO: quanto o "baixo" mudou em relação ao normal. Em pé, o normal é sempre em pé
+//    (girar para o lado vale para sempre). Deitado, ele se acostuma devagar (~15 s) com a posição.
 //  - SACUDIU: 7 picos fortes (> 2 g além do peso) em 1,5 s. Caminhar e correr não chegam lá.
 //  - CAIU: queda livre (quase sem peso) por 80 ms.
 //  - BATIDA: um tranco curto e isolado (bater de leve no aparelho), com sossego antes e depois.
@@ -55,6 +57,9 @@ public:
     // do momento (já sem leituras quebradas). Tranco = leitura - peso.
     const float* peso() const { return peso_; }
     const float* leitura() const { return leitura_; }
+    // Inclinação em relação ao normal (eixos da tela, em g; x, y). A física usa para "pesar" os
+    // olhos para o lado de baixo mesmo sem sacudir.
+    const float* inclinacao() const { return inclina_; }
 
     // A cada 0,5 s, manda os números (para conferir os eixos e calibrar).
     bool falar_numeros = false;
@@ -62,8 +67,10 @@ public:
     // Números das regras (públicos para o teste no PC).
     static constexpr float GANHO_OLHAR = 2.2f;      // 0,45 g de mudança = olhar todo para o lado
     static constexpr float TAU_RAPIDO = .06f;       // s
-    static constexpr float TAU_ASSENTA = 2.5f;      // s: em quanto tempo os olhos voltam ao meio
     static constexpr float TAU_PESO = .25f;         // s: estimativa do peso, para separar o tranco
+    static constexpr float GANHO_INCLINA = 1.6f;    // olhar por g de inclinação (~40 graus = todo)
+    static constexpr float TAU_NORMAL = 15.f;       // s: deitado, em quanto tempo acostuma
+    static constexpr float EM_PE = .7f;             // g no plano da tela: está em pé
     static constexpr float MEXIDA = .35f;           // g além do peso: está mexendo
     static constexpr float SACUDIR_PICO = 2.0f;     // g além do peso
     static constexpr float SACUDIR_REARMA = .8f;
@@ -87,7 +94,8 @@ private:
     bool iniciado_ = false;
     float ultimas_[2][3] = {};  // duas leituras anteriores, para a mediana de 3
     double antes_ = 0;
-    float rapido_[3] = {}, assenta_[3] = {}, peso_[3] = {}, leitura_[3] = {};
+    float rapido_[3] = {}, peso_[3] = {}, leitura_[3] = {};
+    float normal_[2] = {0, 1}, inclina_[2] = {0, 0};
     float olhar_x_ = 0, olhar_y_ = 0, agitacao_ = 0;
 
     // sacudir

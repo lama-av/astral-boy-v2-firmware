@@ -34,8 +34,9 @@ public:
     explicit Fisica(const Bichinho& b) : b_(b) {}
 
     // As forças deste momento. `livre` = soltos (sem molas): sacudindo, ou com a gravidade ligada.
-    void sentir(float gx, float gy, float ax, float ay, bool livre) {
-        gx_ = gx, gy_ = gy, ax_ = ax, ay_ = ay, livre_ = livre;
+    // (ix, iy) = inclinação: preso nas molas, o rosto "pesa" para o lado de baixo com essa força.
+    void sentir(float gx, float gy, float ax, float ay, bool livre, float ix = 0, float iy = 0) {
+        gx_ = gx, gy_ = gy, ax_ = ax, ay_ = ay, livre_ = livre, ix_ = ix, iy_ = iy;
     }
 
     // Anda `dt` segundos. `v` = eixos do rosto deste momento, `tempo` = relógio do animador.
@@ -59,7 +60,7 @@ private:
     };
 
     const Bichinho& b_;
-    float gx_ = 0, gy_ = 0, ax_ = 0, ay_ = 0;
+    float gx_ = 0, gy_ = 0, ax_ = 0, ay_ = 0, ix_ = 0, iy_ = 0;
     bool livre_ = false;
     float ultimo_livre_ = -9;
     Massa massa_[3];  // L, R, M

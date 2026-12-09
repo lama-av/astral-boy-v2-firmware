@@ -34,9 +34,9 @@ public:
 
     // Física do rosto (olhos, boca, pupilas e bochechas soltos, presos pela moldura). As forças
     // vêm do acelerômetro; ver fisica.h. Sem chamar isto, o rosto fica igual ao editor sem física.
-    void sentir(float gx, float gy, float ax, float ay, bool livre) {
+    void sentir(float gx, float gy, float ax, float ay, bool livre, float ix = 0, float iy = 0) {
         com_fisica_ = true;
-        fisica_.sentir(gx, gy, ax, ay, livre);
+        fisica_.sentir(gx, gy, ax, ay, livre, ix, iy);
     }
 
     // Anda `dt` segundos (o editor limita a 0,05 s por passo).

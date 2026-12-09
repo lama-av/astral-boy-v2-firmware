@@ -161,6 +161,7 @@ void ajuda() {
 // O tranco de verdade (em g) vezes este ganho vira força no rosto. 1 seria a mesma escala da
 // gravidade do editor (1 g = 1800); o "Chacoalhar" do editor é bem mais forte que uma mão.
 constexpr float GANHO_TRANCO = 6.f;
+constexpr float INCLINA_FISICA = 3.f;  // inclinado 1 g: o rosto pesa ~30 (de 412) para o lado de baixo
 constexpr float SOLTA_COM = .5f;  // g de agitação: os corpos se soltam (como sacudindo no editor)
 bool tem_movimento = false;
 bool gravidade_sempre = false;
@@ -182,10 +183,12 @@ void chacoalhar(double agora) {
 // Calcula as forças deste quadro e passa para o animador.
 void forcas_da_fisica(double agora, float dt) {
     using nebulosa::Fisica;
-    float gx = 0, gy = Fisica::GRAV, ax = 0, ay = 0, agit = 0;  // sem sensor: "baixo" é a base da tela
+    float gx = 0, gy = Fisica::GRAV, ax = 0, ay = 0, ix = 0, iy = 0, agit = 0;  // sem sensor: "baixo" é a base
     if (tem_movimento) {
-        float peso[2], tranco[2];
-        sensores::fisica(peso, tranco, agit);
+        float peso[2], tranco[2], inclina[2];
+        sensores::fisica(peso, tranco, inclina, agit);
+        ix = -inclina[0] * Fisica::GRAV * INCLINA_FISICA;
+        iy = inclina[1] * Fisica::GRAV * INCLINA_FISICA;
         // o sensor lê a reação ao peso (para cima); a tela do rosto tem y para baixo
         gx = -peso[0] * Fisica::GRAV;
         gy = peso[1] * Fisica::GRAV;
@@ -209,7 +212,7 @@ void forcas_da_fisica(double agora, float dt) {
     ax += dax, ay += day;
 
     if (agit > SOLTA_COM || agora < d.ate) solto_ate = agora + .4;  // editor: até 0,4 s depois
-    anim->sentir(gx, gy, ax, ay, gravidade_sempre || agora < solto_ate);
+    anim->sentir(gx, gy, ax, ay, gravidade_sempre || agora < solto_ate, ix, iy);
 }
 
 void ouviu(const char* texto) { ESP_LOGI("ouvidos", "%s", texto); }

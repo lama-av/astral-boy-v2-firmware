@@ -68,7 +68,7 @@ Movimento::Movimento(Aviso aviso) : aviso_(aviso) {}
 
 void Movimento::avisar(const char* fmt, ...) const {
     if (!aviso_) return;
-    char texto[160];
+    char texto[200];
     va_list args;
     va_start(args, fmt);
     std::vsnprintf(texto, sizeof(texto), fmt, args);
@@ -91,7 +91,8 @@ Gesto Movimento::amostra(const Amostra& s, double agora) {
     for (int i = 0; i < 3; i++) leitura_[i] = a[i];
     if (!iniciado_) {
         iniciado_ = true;
-        for (int i = 0; i < 3; i++) rapido_[i] = assenta_[i] = peso_[i] = a[i];
+        for (int i = 0; i < 3; i++) rapido_[i] = peso_[i] = a[i];
+        if (std::hypot(a[0], a[1]) < EM_PE) normal_[0] = a[0], normal_[1] = a[1];  // ligou deitado
         antes_ = agora;
         return Gesto::Nada;
     }
@@ -102,7 +103,6 @@ Gesto Movimento::amostra(const Amostra& s, double agora) {
     float tranco2 = 0;
     for (int i = 0; i < 3; i++) {
         suavizar(rapido_[i], a[i], dt, TAU_RAPIDO);
-        suavizar(assenta_[i], a[i], dt, TAU_ASSENTA);
         suavizar(peso_[i], a[i], dt, TAU_PESO);
         const float d = a[i] - peso_[i];
         tranco2 += d * d;
@@ -111,10 +111,23 @@ Gesto Movimento::amostra(const Amostra& s, double agora) {
     const float total = std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
     suavizar(agitacao_, tranco, dt, .3f);
 
-    // OLHAR: o "para baixo" (o contrário do que o sensor lê) mudou em relação ao assentado; os
-    // olhos vão para lá. Num tranco para a direita, o sensor lê +x: os olhos ficam para trás.
-    olhar_x_ = limitar(-GANHO_OLHAR * (rapido_[0] - assenta_[0]), -1, 1);
-    olhar_y_ = limitar(GANHO_OLHAR * (rapido_[1] - assenta_[1]), -1, 1);
+    // INCLINAÇÃO: em pé, o normal é "em pé reto" (o peso todo no y da tela); deitado, o normal vai
+    // se acostumando devagar com a posição em que ele ficou.
+    const float no_plano = std::hypot(peso_[0], peso_[1]);
+    if (no_plano > EM_PE) {
+        normal_[0] = 0;
+        normal_[1] = no_plano;
+    } else {
+        suavizar(normal_[0], peso_[0], dt, TAU_NORMAL);
+        suavizar(normal_[1], peso_[1], dt, TAU_NORMAL);
+    }
+    inclina_[0] = peso_[0] - normal_[0];
+    inclina_[1] = peso_[1] - normal_[1];
+
+    // OLHAR: o "para baixo" (o contrário do que o sensor lê) mudou; os olhos vão para lá. Num
+    // tranco para a direita, o sensor lê +x: os olhos ficam para trás. Inclinado, ficam lá.
+    olhar_x_ = limitar(-GANHO_OLHAR * (rapido_[0] - peso_[0]) - GANHO_INCLINA * inclina_[0], -1, 1);
+    olhar_y_ = limitar(GANHO_OLHAR * (rapido_[1] - peso_[1]) + GANHO_INCLINA * inclina_[1], -1, 1);
 
     Gesto g = Gesto::Nada;
 
@@ -195,8 +208,8 @@ Gesto Movimento::amostra(const Amostra& s, double agora) {
     if (falar_numeros && agora >= prox_numeros_) {
         prox_numeros_ = agora + .5;
         avisar("acel x %+.2f y %+.2f z %+.2f g (total %.2f) | giro x %+4.0f y %+4.0f z %+4.0f | tranco %.2f | "
-               "olhos %+.2f %+.2f",
-               s.ax, s.ay, s.az, total, s.gx, s.gy, s.gz, tranco, olhar_x_, olhar_y_);
+               "inclina %+.2f %+.2f | olhos %+.2f %+.2f",
+               s.ax, s.ay, s.az, total, s.gx, s.gy, s.gz, tranco, inclina_[0], inclina_[1], olhar_x_, olhar_y_);
     }
     return g;
 }

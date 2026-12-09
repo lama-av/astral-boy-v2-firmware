@@ -102,8 +102,29 @@ void testar_gestos() {
         r.rodar(1, inclinado, [&](double) { maior = std::fmax(maior, r.m.olhar_x()); });
         confere(maior > .6f, "inclinar para a direita: olhos escorregam para a direita", fmt("olhar x %.2f", maior));
         r.rodar(9, [&](double t, float* v) { inclinado(t + 1, v); });
-        confere(std::fabs(r.m.olhar_x()) < .1f, "ficou inclinado 9 s: olhos voltam ao meio", fmt("olhar x %.2f", r.m.olhar_x()));
+        confere(r.m.olhar_x() > .5f, "em pe, inclinado 9 s: os olhos continuam para a direita",
+                fmt("olhar x %.2f", r.m.olhar_x()));
+        confere(r.m.inclinacao()[0] < -.4f, "em pe, inclinado: a inclinacao fica", fmt("x %.2f", r.m.inclinacao()[0]));
         confere(r.gestos.empty(), "inclinar: nenhum gesto", r.lista());
+        r.rodar(3, em_pe);
+        confere(std::fabs(r.m.olhar_x()) < .1f, "endireitou: olhos voltam ao meio", fmt("olhar x %.2f", r.m.olhar_x()));
+    }
+    {
+        Rodada r;
+        auto deitado = [](double, float* v) { v[0] = 0, v[1] = 0, v[2] = 1; };
+        r.rodar(3, deitado);
+        confere(std::fabs(r.m.olhar_x()) < .1f && std::fabs(r.m.olhar_y()) < .1f, "deitado parado: olhos no meio",
+                fmt("%.2f %.2f", r.m.olhar_x(), r.m.olhar_y()));
+        // deitado, inclina 20 graus para a direita e fica
+        auto inclinado = [](double t, float* v) {
+            const double ang = 20 * PI / 180 * std::fmin(t / .3, 1.);
+            v[0] = float(-std::sin(ang)), v[1] = 0, v[2] = float(std::cos(ang));
+        };
+        r.rodar(3, inclinado);
+        confere(r.m.olhar_x() > .3f, "deitado, inclinou: os olhos vao para a direita", fmt("olhar x %.2f", r.m.olhar_x()));
+        r.rodar(60, [&](double t, float* v) { inclinado(t + 3, v); });
+        confere(std::fabs(r.m.olhar_x()) < .1f, "deitado inclinado 1 min: acostuma, olhos no meio",
+                fmt("olhar x %.2f", r.m.olhar_x()));
     }
     {
         Rodada r;
@@ -246,9 +267,10 @@ void testar_fisica() {
     using nebulosa::Fisica;
     Fisica f(B);
     const float* v = B.base;
-    auto rodar = [&](double segundos, float gx, float gy, float ax, float ay, bool livre, float& t) {
+    auto rodar = [&](double segundos, float gx, float gy, float ax, float ay, bool livre, float& t, float ix = 0,
+                     float iy = 0) {
         for (double s = 0; s < segundos; s += 1 / 90.0) {
-            f.sentir(gx, gy, ax, ay, livre);
+            f.sentir(gx, gy, ax, ay, livre, ix, iy);
             f.passo(1 / 90.f, v, t);
             t += 1 / 90.f;
         }
@@ -272,6 +294,16 @@ void testar_fisica() {
     rodar(.15, 0, 0, 3000, 0, false, t);
     confere(e.L.x < -1 && e.pL[0] < -1, "tranco para a direita: olhos e pupilas ficam para tras",
             fmt("olho %.1f, pupila %.1f", e.L.x, e.pL[0]));
+    rodar(4, 0, Fisica::GRAV, 0, 0, false, t);
+    // inclinado 30 graus para a direita, preso: o rosto pesa para a direita e fica la
+    rodar(3, 0, Fisica::GRAV, 0, 0, false, t, .5f * Fisica::GRAV * 3, -.13f * Fisica::GRAV * 3);
+    confere(e.L.x > 8 && e.M.x > 8 && e.pL[0] > 3, "inclinado: olhos, boca e pupilas pesam para o lado de baixo",
+            fmt("olho %.1f, boca %.1f, pupila %.1f", e.L.x, e.M.x, e.pL[0]));
+    const float x_antes = e.L.x;
+    rodar(3, 0, Fisica::GRAV, 0, 0, false, t, .5f * Fisica::GRAV * 3, -.13f * Fisica::GRAV * 3);
+    confere(std::fabs(e.L.x - x_antes) < 1, "inclinado parado: fica la (nao balanca)", fmt("%.1f -> %.1f", x_antes, e.L.x));
+    rodar(4, 0, Fisica::GRAV, 0, 0, false, t);
+    confere(f.em_repouso(), "endireitou: tudo volta ao lugar");
 }
 
 }  // namespace

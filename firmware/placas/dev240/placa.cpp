@@ -2,6 +2,8 @@
 // Pinos da montagem da v1 (config.h de lama-av/astral-boy, 05/11/2026).
 #include "placa.h"
 
+#include <cmath>
+
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "driver/i2s_std.h"
@@ -363,38 +365,72 @@ bool iniciar_movimento() {
     return ok;
 }
 
+// Uma leitura crua (14 bytes a partir de 0x3B). Devolve o erro do I2C, ou ESP_ERR_INVALID_RESPONSE
+// se os bytes não fazem sentido.
+static esp_err_t ler_bloco(uint8_t b[14]) {
+    uint8_t reg = 0x3B;
+    const esp_err_t e = i2c_master_transmit_receive(mpu, &reg, 1, b, 14, 20);
+    if (e != ESP_OK) return e;
+    // Tudo 0 ou tudo 0xFF = ninguém respondeu de verdade. Terminando em FF FF FF FF = o sensor
+    // soltou a linha no meio da leitura (piscou a alimentação ou o contato). Giro todo exatamente
+    // 0 = o sensor acabou de religar e ainda não mediu (o giro de verdade sempre tem um tremidinho).
+    int ff_no_fim = 0;
+    while (ff_no_fim < 14 && b[13 - ff_no_fim] == 0xFF) ff_no_fim++;
+    if (ff_no_fim >= 4) return ESP_ERR_INVALID_RESPONSE;
+    bool zero = true, cheio = true, giro_zero = true;
+    for (int i = 0; i < 14; i++) {
+        if (i == 6 || i == 7) continue;  // temperatura
+        zero &= b[i] == 0;
+        cheio &= b[i] == 0xFF;
+        if (i >= 8) giro_zero &= b[i] == 0;
+    }
+    return zero || cheio || giro_zero ? ESP_ERR_INVALID_RESPONSE : ESP_OK;
+}
+
 bool ler_movimento(float acel[3], float giro[3]) {
     if (!mpu) return false;
-    uint8_t reg = 0x3B, b[14];
-    bool ok = i2c_master_transmit_receive(mpu, &reg, 1, b, 14, 20) == ESP_OK;
-    // Tudo 0 ou tudo 0xFF = ninguém respondeu de verdade (mau contato ou o sensor reiniciou).
-    if (ok) {
-        bool zero = true, cheio = true;
-        for (int i = 0; i < 14; i++) {
-            if (i == 6 || i == 7) continue;  // temperatura
-            zero &= b[i] == 0;
-            cheio &= b[i] == 0xFF;
+    static int seguidas = 0;
+    static esp_err_t ultimo_erro = ESP_OK;
+    // Lê duas vezes e só aceita se as duas concordam: com fio ruim, um bit trocado no caminho
+    // vira um tranco que não existiu. (O sensor mede 100 vezes por segundo; duas leituras
+    // seguidas quase sempre pegam a mesma medida, ou duas muito parecidas.)
+    uint8_t b[14], c[14];
+    esp_err_t e = ler_bloco(b);
+    if (e == ESP_OK) e = ler_bloco(c);
+    float a1[3], g1[3];
+    auto palavra = [](const uint8_t* x, int i) { return int16_t((x[i] << 8) | x[i + 1]); };
+    if (e == ESP_OK) {
+        for (int k = 0; k < 3; k++) {
+            a1[k] = palavra(b, 2 * k) / ACEL_POR_G;
+            g1[k] = palavra(b, 8 + 2 * k) / GIRO_POR_GRAU;  // 6 e 7 são a temperatura
+            acel[k] = palavra(c, 2 * k) / ACEL_POR_G;
+            giro[k] = palavra(c, 8 + 2 * k) / GIRO_POR_GRAU;
+            if (std::fabs(acel[k] - a1[k]) > .25f || std::fabs(giro[k] - g1[k]) > 40) e = ESP_ERR_INVALID_CRC;
         }
-        if (zero || cheio) ok = false;
     }
-    if (!ok) {
-        // Mau contato: tenta religar no máximo duas vezes por segundo.
-        falhas_mpu++;
-        const int64_t agora = esp_timer_get_time();
-        if (agora - ultimo_religar_us > 500000) {
-            ultimo_religar_us = agora;
-            i2c_master_bus_reset(barramento_mpu);
-            if (configurar_mpu())
-                ESP_LOGW(TAG, "Movimento: o sensor falhou %d vezes; religuei", falhas_mpu);
-        }
-        return false;
+    // Logo depois de religar, as leituras também não valem.
+    if (e == ESP_OK && esp_timer_get_time() - ultimo_religar_us < 60000) return false;
+    if (e == ESP_OK) {
+        seguidas = 0;
+        return true;
     }
-    auto palavra = [&](int i) { return int16_t((b[i] << 8) | b[i + 1]); };
-    for (int k = 0; k < 3; k++) {
-        acel[k] = palavra(2 * k) / ACEL_POR_G;
-        giro[k] = palavra(8 + 2 * k) / GIRO_POR_GRAU;  // 6 e 7 são a temperatura
+    falhas_mpu++;
+    ultimo_erro = e;
+    // Falha solta: só pula. Muitas seguidas: religa (no máximo duas vezes por segundo).
+    const int64_t agora = esp_timer_get_time();
+    if (++seguidas >= 10 && agora - ultimo_religar_us > 500000) {
+        seguidas = 0;
+        ultimo_religar_us = agora;
+        i2c_master_bus_reset(barramento_mpu);
+        configurar_mpu();
+        ESP_LOGW(TAG, "Movimento: o sensor parou de responder; religuei (falhas ate agora: %d, ultimo erro: %s)",
+                 falhas_mpu, esp_err_to_name(ultimo_erro));
     }
-    return true;
+    // A cada 200 falhas, um resumo (para saber se o fio está ruim).
+    if (falhas_mpu % 200 == 0)
+        ESP_LOGW(TAG, "Movimento: %d leituras ruins ate agora (ultima: %s) - fio do sensor com mau contato?",
+                 falhas_mpu, esp_err_to_name(ultimo_erro));
+    return false;
 }
 
 int ler_serial(char* destino, int max) {

@@ -28,7 +28,8 @@ void Fisica::passo(float dt, const float v[N_EIXOS], float tempo) {
     const float ramp = limitar((tempo - ultimo_livre_) / .9f, 0, 1);
     const float k = livre ? 0 : 30 + 150 * ramp, c = livre ? 0 : 2 * std::sqrt(k) * .95f, drag = livre ? .8f : 3;
     const float inert = livre ? 1 : .12f, rest = .45f + .35f * b_.pers.mola;
-    const float gx = livre ? gx_ : 0, gy = livre ? gy_ : 0;  // parado, a gravidade não puxa (editor: GRAV_ON)
+    // Solto, a gravidade toda puxa (editor: GRAV_ON). Preso, só a inclinação (as molas seguram).
+    const float gx = livre ? gx_ : ix_, gy = livre ? gy_ : iy_;
     const float alx = ax_, aly = ay_;
 
     // corpos: [nome, x, y, raio] no lugar de descanso
