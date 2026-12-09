@@ -2,7 +2,9 @@
 
 Mais recente primeiro.
 
-## 0.2.0 — 2026-12-09 (etapa 2, em teste)
+## 0.2.0 — aprovada em 2026-12-09 (etapa 2)
+
+- Aprovada pelo Raphael na placa: rosto igual ao print do editor, bordas lisas.
 
 - Desenhador da Nebulosa na placa (`firmware/nebulosa/`): polígonos (nonzero), traços com cantos redondos e pontas redondas ou retas, transparência, recorte e recorte duplo, com borda lisa por cobertura analítica.
 - Rosto padrão `AB-3F9C-21E7-P` gravado do editor Nebulosa 0.12.1 (`ba0fac8`) em `firmware/main/rosto_teste.h`, pela nova ferramenta `ferramentas/rosto-teste/gravar.mjs`, com print do editor em `firmware/docs/etapa2-editor-240.png`.
