@@ -2,6 +2,21 @@
 
 Mais recente primeiro.
 
+## 0.2.0 — 2026-12-09 (etapa 2, em teste)
+
+- Desenhador da Nebulosa na placa (`firmware/nebulosa/`): polígonos (nonzero), traços com cantos redondos e pontas redondas ou retas, transparência, recorte e recorte duplo, com borda lisa por cobertura analítica.
+- Rosto padrão `AB-3F9C-21E7-P` gravado do editor Nebulosa 0.12.1 (`ba0fac8`) em `firmware/main/rosto_teste.h`, pela nova ferramenta `ferramentas/rosto-teste/gravar.mjs`, com print do editor em `firmware/docs/etapa2-editor-240.png`.
+- Teste do desenhador no PC (`firmware/testes/pc/`): compara com uma conta exata e com o navegador, no rosto e numa cartela de traços, transparência e recortes. Passou.
+- `main.cpp` desenha o rosto parado e mede quadros por segundo e tempo de desenho, conversão e envio.
+- Compilado com o ESP-IDF v6.1, sem erros nem avisos. Ainda não gravado na placa.
+- Repositório git local criado (`main` com a etapa 1; branch `etapa-2-renderizador`).
+
+## 0.1.0 — aprovada em 2026-12-09
+
+- Aprovada pelo Raphael na placa: borda lisa, cores certas, imagem inteira, 10 quadros por segundo.
+- Compilada pela primeira vez com o ESP-IDF v6.1 (sem erros nem avisos) e gravada na dev240.
+- Monitor serial pelas duas entradas da placa (UART0 na entrada COM e USB nativa), em vez de só pela USB.
+
 ## 2026-12-09 (documentação; firmware continua 0.1.0)
 
 - A versão do firmware passou a ficar em `PROJECT_VER` (`firmware/CMakeLists.txt`) e aparece no monitor serial ao ligar; regra de versão para agentes em `CLAUDE.md`.

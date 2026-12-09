@@ -34,7 +34,7 @@ Como o trabalho anda neste repositório. Vale para o Raphael, para colaboradores
 
 | Nível | O que confere | Quando | Estado |
 | --- | --- | --- | --- |
-| No PC (host) | Desenho e lógica rodando fora da placa, comparados com imagens de referência | Cada mudança | Etapa 1: quadro conferido à mão (`firmware/docs/etapa1-previa.png`); automatizar na etapa 2 |
+| No PC (host) | Desenho e lógica rodando fora da placa, comparados com imagens de referência | Cada mudança | Etapa 1: quadro conferido à mão (`firmware/docs/etapa1-previa.png`). Etapa 2: automático, `firmware/testes/pc/rodar.ps1` (desenhador contra conta exata e contra o editor) |
 | Compilação automática | O firmware compila para a dev240 (e depois para a ws146c) num servidor do GitHub, com a imagem oficial do ESP-IDF | Cada envio | A criar na etapa 2 (GitHub Actions, grátis em repositório público) |
 | Vetores dos contratos | Mesmo código AB = mesmo rosto, mesmo carimbo, no C++, no navegador e no Worker | Cada mudança em `contracts/` | A criar na etapa 6 |
 | Teste dourado da Nebulosa | 1.000 DNAs 100% iguais entre o editor e a placa | Antes de trocar a versão da Nebulosa ou de lançar | Etapa 6 |

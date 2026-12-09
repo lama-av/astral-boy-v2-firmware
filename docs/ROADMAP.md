@@ -3,7 +3,7 @@
 Cada etapa termina com algo visível na tela e só começa depois que o Raphael aprova a anterior. As etapas 1 a 6 rodam na protoboard dev240.
 
 - [x] **1. Projeto vazio** — tela acesa. Portão: círculo de 240 px com borda lisa e cantos pretos. *(aprovada pelo Raphael na placa em 09/12/2026: borda lisa, cores certas, imagem inteira; 10 quadros por segundo)*
-- [ ] **2. Renderizador** — formas, traços, transparência e recorte, com um rosto escrito à mão. Portão: rosto parado sem serrilhado, ao lado de um print do editor.
+- [ ] **2. Renderizador** — formas, traços, transparência e recorte, com um rosto escrito à mão. Portão: rosto parado sem serrilhado, ao lado de um print do editor. *(0.2.0 entregue em 09/12/2026: o rosto padrão foi gravado do editor em vez de escrito à mão; teste no PC passou; falta conferir na placa)*
 - [ ] **3. O seu bichinho** — exportador no editor (`bichinho_teste.h` + poses) e animador com molas, piscar, olhar e respiração. Portão: rosto vivo a 30 quadros por segundo, trocando de pose pelo comando `pose`.
 - [ ] **4. Comportamento** — eventos, `React()` da v1, botão BOOT, toque TTP223 e comandos seriais. Portão: cada comando dispara a reação certa.
 - [ ] **5. Ouvidos e sons** — `astral_ears.h` e `astral_music.h` ligados direto no I2S. Portão: uma palma assusta e uma música faz dançar.

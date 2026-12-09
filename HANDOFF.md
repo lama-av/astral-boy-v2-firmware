@@ -6,11 +6,28 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** 0.1.0 (etapa 1), em teste na placa. Vira aprovada quando o Raphael conferir e criar a tag `v0.1.0`.
+- **Versão:** 0.2.0 (etapa 2), em teste. A 0.1.0 (etapa 1) foi **aprovada** pelo Raphael na placa em 09/12/2026; falta ele criar a tag `v0.1.0`.
+- **Git local:** o repositório foi criado em 09/12/2026 só no PC (nada enviado ao GitHub). `main` = etapa 1 aprovada (commit `b129ee5`). A etapa 2 está na branch `etapa-2-renderizador`.
 
-- **Firmware, etapa 1 entregue, aguardando teste na placa.** Projeto ESP-IDF novo, sem o XiaoZhi, em `firmware/`. Desenha um círculo de 240 px com borda lisa e cantos pretos, um círculo que respira e uma bochecha cortada pela borda. O desenho foi conferido rodando no PC (`firmware/docs/etapa1-previa.png`); o projeto **não** foi compilado com o ESP-IDF ainda.
-- **Esperando do Raphael:** gravar a etapa 1 e contar se as bordas ficaram lisas, se as cores saíram certas e quantos quadros por segundo aparecem no monitor.
-- **Próximo passo:** etapa 2, o renderizador das formas do rosto (polígonos, traços, transparência, recorte), com um rosto escrito à mão.
+### Etapa 2 (0.2.0): desenhador e rosto padrão parado
+
+- **Desenhador** em `firmware/nebulosa/desenho.h/.cpp`: polígonos preenchidos (regra nonzero), traços com cantos redondos e pontas redondas ou retas, transparência e recorte (inclusive recorte dentro de recorte), tudo com borda lisa por cobertura analítica. C++ puro, sem nada de placa: roda igual no PC.
+- **Rosto de teste:** em vez de escrito à mão, o rosto padrão `AB-3F9C-21E7-P` (equilibrado, PETG) foi **gravado do editor** Nebulosa 0.12.1 (commit `ba0fac8`), neutro e parado, do mesmo jeito do teste dourado da Nebulosa. Ferramenta: `ferramentas/rosto-teste/gravar.mjs` (usa o Playwright instalado na pasta da Nebulosa). Ela gera `firmware/main/rosto_teste.h`, o print do editor no tamanho da placa (`firmware/docs/etapa2-editor-240.png`) e uma cartela de teste (traços, transparência, recortes) para o PC.
+- **Teste no PC** (`firmware/testes/pc/rodar.ps1`, com o compilador do Visual Studio 2022): desenha o rosto e a cartela com o mesmo código da placa e compara com (1) uma conta exata e lenta (cada pixel dividido em 576 pontinhos) e (2) o que o navegador desenhou. **Resultado em 09/12/2026: PASSOU.** Rosto: 99,57% dos pixels iguais à conta exata (até 4 níveis de 255), 98,22% iguais ao editor. A própria conta exata só bate 98,11% com o editor: o navegador foge da conta nas bordas (o recorte dele encolhe quase meio pixel). Diferenças que sobram, conhecidas: canto agudo de traço e pixel onde borda de forma cruza borda de recorte.
+- **Na placa:** `main.cpp` redesenha o rosto a cada quadro e mostra no monitor os quadros por segundo e o tempo de desenho, conversão e envio. **Compilado com o ESP-IDF v6.1 sem erros nem avisos; ainda não gravado**, porque a placa saiu do PC no meio da sessão.
+- **Esperando do Raphael:** ligar a placa (gravar a 0.2.0) e comparar a tela com `firmware/docs/etapa2-editor-240.png`: rosto igual, sem serrilhado.
+- **Para o Raphael decidir:** o desenhador está em `firmware/nebulosa/`, mas pelo plano o núcleo C++ da Nebulosa mora no repositório dela (`core/`). Proposta: deixar aqui até a etapa 3 e mudar para lá quando o exportador e o animador entrarem.
+- **Próximo passo:** etapa 3 (exportador no editor + animador com molas, piscar, olhar e respiração, a 30 quadros por segundo). Os tempos medidos na placa nesta etapa dizem quanto o desenhador precisa acelerar.
+
+### Etapa 1 (0.1.0), aprovada
+
+- Compilada pela primeira vez com o ESP-IDF v6.1 em 09/12/2026, gravada na dev240 (porta COM10, entrada COM da placa, chip CH343): liga sem erros, PSRAM de 8 MB e flash de 16 MB OK, tela ligada, 10 quadros por segundo. Aprovada: borda lisa, cores certas, imagem inteira.
+- As mensagens do monitor saem pelas duas entradas da placa (COM e USB); antes saíam só pela USB, e o Raphael liga pela COM (`firmware/sdkconfig.defaults`).
+
+### Ambiente no PC
+
+- EIM (ESP-IDF Installation Manager) GUI v0.20.1 e ESP-IDF v6.1 em `C:\Espressif` (instalados em 02/11/2026). No terminal: `. C:\Espressif\tools\Microsoft.v6.1.PowerShell_profile.ps1` e depois `idf.py build`. O `C:\Espressif\tools\eim_idf.json` apontava a versão selecionada para um id que não existe; foi corrigido para o v6.1 (cópia do original em `eim_idf.json.bak`).
+- Teste do desenhador: Visual Studio 2022 com C++ (já instalado). Ferramenta de gravação do rosto: Node 26 e o Playwright da pasta da Nebulosa.
 
 ## Documentação de front-end
 

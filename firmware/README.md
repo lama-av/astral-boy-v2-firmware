@@ -2,7 +2,21 @@
 
 Firmware novo em ESP-IDF, sem o XiaoZhi (ADR-004). Começa na placa de teste **dev240** (ESP32-S3 N16R8 + tela ST7789 de 240 × 240 na protoboard) e depois ganha a pasta `placas/ws146c` para a Waveshare 1.46C.
 
-## Etapa 1: tela acesa
+## Etapa 2 (versão 0.2.0): rosto padrão parado
+
+O que deve aparecer: o rosto padrão do editor (AB-3F9C-21E7-P: olhos brancos grandes, pupilas escuras, boca lilás pequena, bochechas rosa cortadas pela borda) dentro do círculo, com os cantos pretos. Tem que ficar igual a `docs/etapa2-editor-240.png` (o print do editor no tamanho da tela) e sem degraus nas bordas.
+
+No monitor: `Astral Boy v2 - versao 0.2.0` ao ligar e, a cada segundo, `NN quadros por segundo | por quadro: desenho X ms, conversao Y ms, envio Z ms`.
+
+### Teste no PC (sem placa)
+
+Na pasta `testes/pc`, rode `powershell -ExecutionPolicy Bypass -File rodar.ps1` (precisa do Visual Studio com C++). Ele desenha o rosto e uma cartela de teste com o mesmo código da placa, compara com uma conta exata e com o navegador, e termina com `RESULTADO: PASSOU` ou `FALHOU`. As imagens lado a lado ficam em `testes/pc/saida/` (editor | conta exata | placa | diferença).
+
+### Regravar o rosto do editor
+
+Na raiz do repositório: `node ferramentas/rosto-teste/gravar.mjs "<pasta da Nebulosa>"`. Regera `main/rosto_teste.h`, `docs/etapa2-editor-240.png` e os arquivos de referência do teste do PC.
+
+## Etapa 1 (versão 0.1.0, aprovada): tela acesa
 
 O que deve aparecer: um círculo azul-escuro do tamanho da tela, com os quatro cantos pretos (a tela redonda simulada), um círculo claro no meio que cresce e diminui devagar, e uma bochecha rosa cortada pela borda. As bordas precisam estar lisas, sem degraus. A imagem de referência está em `docs/etapa1-previa.png`.
 
@@ -27,8 +41,10 @@ O que deve aparecer: um círculo azul-escuro do tamanho da tela, com os quatro c
 
 ```
 firmware/
-  main/            app_main e o desenho (por enquanto, o teste da etapa 1)
+  main/            app_main e o rosto de teste (rosto_teste.h, gerado pela ferramenta)
+  nebulosa/        desenhador: polígonos, traços, transparência, recorte (C++ puro, roda no PC)
   placas/dev240/   tudo que é da placa de teste: pinos, tela; depois toque, MPU6050, áudio
+  testes/pc/       teste do desenhador no PC, com as referências do navegador
   docs/            imagens de referência
 ```
 

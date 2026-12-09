@@ -1,11 +1,11 @@
-// Astral Boy v2 — Etapa 1
-// Portão: um círculo de 240 px com borda lisa e cantos pretos (a tela redonda
-// da Waveshare simulada na tela quadrada), com um círculo menor "respirando"
-// e uma bochecha cortada pela borda, para conferir a borda lisa e o recorte.
-#include <cmath>
+// Astral Boy v2 — Etapa 2
+// Portão: o rosto padrão do editor (AB-3F9C-21E7-P, neutro e parado) na tela, sem serrilhado,
+// igual ao print do editor (firmware/docs/etapa2-editor-240.png).
+// O rosto vem de main/rosto_teste.h, gravado do editor pela ferramenta ferramentas/rosto-teste.
+// Ele é redesenhado a cada quadro, mesmo parado, para medir quanto o desenhador custa.
 #include <cstdint>
-#include <cstdio>
 
+#include "desenho.h"
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -13,61 +13,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "placa.h"
+#include "rosto_teste.h"
 
 namespace {
 
 const char* TAG = "astral";
-
-struct Cor {
-    float r, g, b;  // 0 a 255
-};
-
-// Cores provisórias (o rosto de verdade vem da Nebulosa na etapa 3).
-constexpr Cor PRETO = {0, 0, 0};
-constexpr Cor CEU = {27, 31, 59};        // fundo do rosto
-constexpr Cor BRANCO = {242, 238, 230};  // círculo que respira
-constexpr Cor ROSA = {240, 120, 150};    // bochecha
-
-// Converte para RGB565 com os dois bytes trocados (a tela recebe o byte alto primeiro).
-inline uint16_t para565(const Cor& c) {
-    uint16_t v = (uint16_t(c.r) >> 3) << 11 | (uint16_t(c.g) >> 2) << 5 | (uint16_t(c.b) >> 3);
-    return uint16_t((v >> 8) | (v << 8));
-}
-
-inline Cor misturar(const Cor& fundo, const Cor& frente, float a) {
-    return {fundo.r + (frente.r - fundo.r) * a, fundo.g + (frente.g - fundo.g) * a,
-            fundo.b + (frente.b - fundo.b) * a};
-}
-
-// Quanto do pixel (x, y) está dentro do círculo: 0 fora, 1 dentro, fração na borda.
-// É isso que deixa a borda lisa em vez de serrilhada.
-inline float cobertura_circulo(float x, float y, float cx, float cy, float r) {
-    float d = std::sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
-    float c = r + 0.5f - d;
-    return c < 0.f ? 0.f : (c > 1.f ? 1.f : c);
-}
-
-void desenhar(uint16_t* quadro, int w, int h, float t) {
-    const float cx = (w - 1) * 0.5f, cy = (h - 1) * 0.5f;
-    const float r_tela = w * 0.5f;                                   // a "tela redonda"
-    const float r_resp = w * (0.17f + 0.03f * std::sin(t * 2.0f));  // respira a ~0,3 Hz
-    const float bx = cx + w * 0.40f, by = cy + w * 0.22f, br = w * 0.16f;  // bochecha na borda
-
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
-            float mascara = cobertura_circulo(x, y, cx, cy, r_tela);
-            if (mascara <= 0.f) {
-                quadro[y * w + x] = para565(PRETO);
-                continue;
-            }
-            Cor c = CEU;
-            c = misturar(c, ROSA, cobertura_circulo(x, y, bx, by, br));
-            c = misturar(c, BRANCO, cobertura_circulo(x, y, cx, cy, r_resp));
-            c = misturar(PRETO, c, mascara);  // recorte redondo com borda lisa
-            quadro[y * w + x] = para565(c);
-        }
-    }
-}
 
 }  // namespace
 
@@ -76,28 +26,43 @@ extern "C" void app_main(void) {
     placa::iniciar();
 
     const int w = placa::largura(), h = placa::altura();
-    // Etapa 1: o quadro fica na RAM interna (115 KB) para ir direto para a tela.
-    // Nas próximas etapas ele passa para a PSRAM, com pedaços pequenos em trânsito.
-    auto* quadro = static_cast<uint16_t*>(
+    // O quadro de desenho (cores + rascunho + recorte, ~450 KB) fica na PSRAM.
+    // O quadro que vai para a tela (115 KB, RGB565) fica na RAM interna, para o DMA.
+    void* memoria = heap_caps_malloc(desenho::Quadro::bytes_necessarios(w, h), MALLOC_CAP_SPIRAM);
+    auto* envio = static_cast<uint16_t*>(
         heap_caps_malloc(w * h * sizeof(uint16_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
-    if (quadro == nullptr) {
-        ESP_LOGE(TAG, "Sem memoria para o quadro");
+    if (memoria == nullptr || envio == nullptr) {
+        ESP_LOGE(TAG, "Sem memoria para os quadros");
         return;
     }
+    desenho::Quadro quadro(w, h, memoria);
+    quadro.definir_escala(w / 412.f);  // o editor desenha num quadrado de 412
 
     int quadros = 0;
-    int64_t inicio = esp_timer_get_time(), ultimo_aviso = inicio;
+    int64_t t_desenho = 0, t_conversao = 0, t_envio = 0;
+    int64_t ultimo_aviso = esp_timer_get_time();
     while (true) {
-        float t = (esp_timer_get_time() - inicio) / 1e6f;
-        desenhar(quadro, w, h, t);
-        placa::enviar_quadro(quadro);
+        int64_t t0 = esp_timer_get_time();
+        quadro.limpar({0, 0, 0});
+        desenho::desenhar_lista(quadro, rosto_teste::LISTA);
+        quadro.cantos_redondos();
+        int64_t t1 = esp_timer_get_time();
+        quadro.para_rgb565(envio);
+        int64_t t2 = esp_timer_get_time();
+        placa::enviar_quadro(envio);
+        int64_t t3 = esp_timer_get_time();
+        t_desenho += t1 - t0;
+        t_conversao += t2 - t1;
+        t_envio += t3 - t2;
         quadros++;
 
-        int64_t agora = esp_timer_get_time();
-        if (agora - ultimo_aviso >= 1000000) {
-            ESP_LOGI(TAG, "%d quadros por segundo", quadros);
+        if (t3 - ultimo_aviso >= 1000000) {
+            ESP_LOGI(TAG, "%d quadros por segundo | por quadro: desenho %.1f ms, conversao %.1f ms, envio %.1f ms",
+                     quadros, t_desenho / 1000.f / quadros, t_conversao / 1000.f / quadros,
+                     t_envio / 1000.f / quadros);
             quadros = 0;
-            ultimo_aviso = agora;
+            t_desenho = t_conversao = t_envio = 0;
+            ultimo_aviso = t3;
         }
         vTaskDelay(1);  // deixa as outras tarefas respirarem
     }
