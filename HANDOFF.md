@@ -6,9 +6,20 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** 0.3.0 (etapa 3), **aprovada** pelo Raphael na placa em 09/12/2026 (respira, pisca, olhar passeia, troca de pose suave; 30 a 31 quadros por segundo). 0.2.0 e 0.1.0 também aprovadas. Faltam ele juntar as branches na `main` e criar as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
-- **Git local:** nada enviado ao GitHub. `main` = etapa 1 aprovada (commit `b129ee5`). Etapa 2 na branch `etapa-2-renderizador` (falta o Raphael juntar na `main` e criar as tags `v0.1.0` e `v0.2.0`). Etapa 3 na branch `etapa-3-bichinho`, feita a partir da etapa 2.
+- **Versão:** 0.4.0 (etapa 4), **em teste** na placa (comandos seriais testados e certos em 09/12/2026; falta o Raphael testar o sensor de toque e o botão BOOT). 0.3.0, 0.2.0 e 0.1.0 aprovadas. Faltam ele juntar as branches na `main` e criar as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
+- **Git local:** nada enviado ao GitHub. `main` = etapa 1 aprovada (commit `b129ee5`). Etapa 2 na branch `etapa-2-renderizador` (falta o Raphael juntar na `main` e criar as tags `v0.1.0` e `v0.2.0`). Etapa 3 na branch `etapa-3-bichinho`, feita a partir da etapa 2. Etapa 4 na branch `etapa-4-comportamento`, feita a partir da etapa 3.
 - **Repositório da Nebulosa:** exportador na branch local `toy/exportador` (editor 0.13.0, commit `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
+
+### Etapa 4 (0.4.0), em teste: comportamento
+
+- **Regras** em `firmware/comportamento/` (C++ puro, roda igual no PC): eventos `cutucada`, `carinho`, `chamado`, `tonto`, `barulho`, com reação = pose por um tempo e depois volta ao rosto de base. Vindas do `React()` da v1 (`astral_pet.h`), sem castigo, e das cutucadas de `docs/ux/toy.md`.
+- **Cutucadas:** 1ª = curioso 2 s olhando para baixo; depois fecha o olho; passou do limite da personalidade (4 no bichinho de teste) = bravo 4 s; mais 3 = bravo 8 s e vira o olhar. A irritação só baixa depois de 2 s sem cutucar.
+- **Botões:** sensor de toque (GPIO 13, aceso = tocado) e BOOT (GPIO 0). Toque rápido = cutucada; segurar 0,6 s = carinho. BOOT: apertar = chamado; 7 apertos em 3 s = tonto (descansa 20 s); segurar = carinho. 5 carinhos em 40 s = "chega".
+- **Vida sozinho:** a cada 40 a 90 s uma pequena ação (olhar, piscar); 3 h sem ninguém = saudade; quando volta alguém, festa. Humor começa em 80; rosto de base feliz com humor 85 ou mais, saudade quando está com saudade, senão neutro. O humor ainda não é guardado na memória (some ao desligar).
+- **Até a etapa 6:** não existe pose tonto; usa assustado no lugar.
+- **Comandos no monitor** (`idf.py -p COM8 monitor`): `cutucar`, `carinho`, `chamar`, `tonto`, `barulho`, `sozinho` (finge 3 h sozinho), `estado`, `pose <nome>` (fixa uma pose), `pose auto` (volta ao comportamento), `ajuda`. O BOOT não troca mais de pose.
+- **Teste no PC** (`teste_comportamento.cpp`, roda pelo `rodar.ps1`): **passou** em 09/12/2026.
+- **Na placa (09/12/2026):** compilado sem erros e gravado. Todos os comandos acima mandados pela USB deram a reação certa; sem reiniciar; 31 quadros por segundo (animar 2,9 ms, desenhar 23,8 ms). **Não testado ainda:** o sensor de toque e o botão BOOT de verdade (o toque foi programado como aceso = tocado; se ficar ao contrário, é uma linha em `placas/dev240/placa.cpp`).
 
 ### Etapa 3 (0.3.0), aprovada: o seu bichinho
 

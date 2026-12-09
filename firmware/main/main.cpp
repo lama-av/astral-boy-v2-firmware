@@ -1,11 +1,11 @@
-// Astral Boy v2 — Etapa 3: o seu bichinho
-// Portão: o bichinho exportado do editor (main/bichinho_teste.h) vivo na tela a 30 quadros por
-// segundo: molas, piscar, olhar que passeia, respiração. O comando `pose <nome>` no monitor
-// serial troca a pose (`pose` sozinho lista as poses). O botão BOOT passa para a próxima pose.
-//
-// Cada quadro: o animador anda, monta o rosto numa lista de desenho, e a tela é desenhada em
-// faixas de FAIXA linhas na RAM interna. Enquanto uma faixa vai para a tela (DMA), a próxima
-// já está sendo desenhada.
+// Astral Boy v2 — Etapa 4: comportamento
+// Portão: cada gesto ou comando dispara a reação certa no rosto.
+//   Sensor de toque: toque rápido = cutucada (surpresa, depois fecha o olho, depois bravo);
+//                    segurar = carinho (e ronrona se continuar segurando).
+//   Botão BOOT: apertar = chamado (olha para você); 7 apertos em 3 s = tonto; segurar = carinho.
+//   Monitor serial: `ajuda` lista os comandos (cutucar, carinho, chamar, tonto, barulho,
+//                   sozinho, estado, pose <nome>, pose auto).
+// O rosto, o animador e o desenho em faixas são os da etapa 3.
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -13,6 +13,7 @@
 
 #include "animador.h"
 #include "bichinho_teste.h"
+#include "comportamento.h"
 #include "desenho.h"
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
@@ -31,25 +32,40 @@ constexpr int FAIXA = 40;                    // linhas por faixa
 constexpr int64_t QUADRO_US = 1000000 / 30;  // 30 quadros por segundo
 
 const nebulosa::Bichinho& B = bichinho_teste::BICHINHO;
+using comportamento::Comportamento;
+using comportamento::Evento;
 
-void listar_poses(const nebulosa::Animador& anim) {
+void avisar(const char* texto) { ESP_LOGI("bicho", "%s", texto); }
+
+void listar_poses() {
     char linha[256];
     int n = 0;
     for (int i = 0; i < B.n_poses && n < int(sizeof(linha)) - 24; i++)
         n += std::snprintf(linha + n, sizeof(linha) - n, "%s%s", i ? ", " : "", B.poses[i].id);
-    ESP_LOGI(TAG, "Poses: %s (agora: %s). Troque com: pose <nome>", linha, B.poses[anim.pose()].id);
+    ESP_LOGI(TAG, "Poses: %s", linha);
+}
+
+void ajuda() {
+    ESP_LOGI(TAG, "Comandos: cutucar | carinho | chamar | tonto | barulho | sozinho | estado | "
+                  "pose <nome> (fixa) | pose auto | ajuda");
+    listar_poses();
+}
+
+void estado(const Comportamento& c, const nebulosa::Animador& anim) {
+    ESP_LOGI(TAG, "Estado: rosto %s | humor %.0f de 100 | saudade %s | irritacao %.1f | %s", B.poses[anim.pose()].id,
+             c.humor(), c.com_saudade() ? "sim" : "nao", c.irritacao(), c.pose_fixa() ? "pose fixa" : "automatico");
 }
 
 // Junta o que chega do monitor serial em linhas e executa os comandos.
-void ler_comandos(nebulosa::Animador& anim) {
+void ler_comandos(Comportamento& c, nebulosa::Animador& anim, double agora) {
     static char linha[48];
     static int n = 0;
     char buf[32];
     const int r = placa::ler_serial(buf, sizeof(buf));
     for (int i = 0; i < r; i++) {
-        const char c = buf[i];
-        if (c != '\r' && c != '\n') {
-            if (n < int(sizeof(linha)) - 1) linha[n++] = c;
+        const char ch = buf[i];
+        if (ch != '\r' && ch != '\n') {
+            if (n < int(sizeof(linha)) - 1) linha[n++] = ch;
             continue;
         }
         if (n == 0) continue;
@@ -57,23 +73,42 @@ void ler_comandos(nebulosa::Animador& anim) {
         n = 0;
         char* cmd = linha;
         while (*cmd == ' ') cmd++;
+        ESP_LOGI(TAG, "> %s", cmd);
         if (std::strncmp(cmd, "pose", 4) == 0 && (cmd[4] == 0 || cmd[4] == ' ')) {
             char* nome = cmd + 4;
             while (*nome == ' ') nome++;
             if (*nome == 0) {
-                listar_poses(anim);
-                continue;
-            }
-            const int p = anim.achar_pose(nome);
-            if (p < 0) {
-                ESP_LOGW(TAG, "Nao conheco a pose '%s'", nome);
-                listar_poses(anim);
+                listar_poses();
+            } else if (std::strcmp(nome, "auto") == 0) {
+                c.fixar_pose(-1);
+                ESP_LOGI(TAG, "Pose automatica (comportamento ligado)");
+            } else if (int p = anim.achar_pose(nome); p >= 0) {
+                c.fixar_pose(p);
+                ESP_LOGI(TAG, "Pose fixa: %s (%s). Para voltar: pose auto", B.poses[p].id, B.poses[p].nome);
             } else {
-                anim.escolher_pose(p);
-                ESP_LOGI(TAG, "Pose: %s (%s)", B.poses[p].id, B.poses[p].nome);
+                ESP_LOGW(TAG, "Nao conheco a pose '%s'", nome);
+                listar_poses();
             }
+        } else if (std::strcmp(cmd, "cutucar") == 0) {
+            c.evento(Evento::Cutucada, agora);
+        } else if (std::strcmp(cmd, "carinho") == 0) {
+            c.evento(Evento::Carinho, agora);
+        } else if (std::strcmp(cmd, "chamar") == 0) {
+            c.evento(Evento::Chamado, agora);
+        } else if (std::strcmp(cmd, "tonto") == 0) {
+            c.evento(Evento::Tonto, agora);
+        } else if (std::strcmp(cmd, "barulho") == 0) {
+            c.evento(Evento::Barulho, agora);
+        } else if (std::strcmp(cmd, "sozinho") == 0) {
+            c.fingir_sozinho(Comportamento::SOZINHO_ATE_SAUDADE, agora);
+            ESP_LOGI(TAG, "Fingindo 3 h sem ninguem");
+        } else if (std::strcmp(cmd, "estado") == 0) {
+            estado(c, anim);
+        } else if (std::strcmp(cmd, "ajuda") == 0) {
+            ajuda();
         } else {
-            ESP_LOGW(TAG, "Comando desconhecido '%s'. Use: pose <nome>", cmd);
+            ESP_LOGW(TAG, "Comando desconhecido '%s'", cmd);
+            ajuda();
         }
     }
 }
@@ -101,28 +136,21 @@ extern "C" void app_main(void) {
     auto* cena = new (cena_mem) nebulosa::Cena();
     const desenho::Cantos cantos(w, h);  // cantos pretos calculados uma vez
     auto* anim = new (anim_mem) nebulosa::Animador(B, esp_random());
+    static Comportamento comp(*anim, B, avisar, esp_random());
     ESP_LOGI(TAG, "Bichinho %s: %d formas, %d poses", B.codigo, B.n_formas, B.n_poses);
-    listar_poses(*anim);
+    ajuda();
 
     int quadros = 0, faixa_envio = 0;
     int64_t t_animar = 0, t_desenho = 0, t_espera = 0, t_cantos = 0, t_conversao = 0;
-    int64_t ultimo = esp_timer_get_time(), ultimo_aviso = ultimo;
+    const int64_t inicio = esp_timer_get_time();
+    int64_t ultimo = inicio, ultimo_aviso = ultimo;
     bool avisou_estouro = false;
-    bool boot_antes = false;
-    int64_t boot_desde = 0;
     while (true) {
         const int64_t t0 = esp_timer_get_time();
-        ler_comandos(*anim);
-        // botão BOOT: cada apertada (firme por 30 ms) passa para a próxima pose
-        const bool boot = placa::botao_boot();
-        if (boot && !boot_antes) boot_desde = t0;
-        if (boot && boot_desde >= 0 && t0 - boot_desde >= 30000) {
-            const int p = (anim->pose() + 1) % B.n_poses;
-            anim->escolher_pose(p);
-            ESP_LOGI(TAG, "Pose: %s (%s) pelo botao BOOT", B.poses[p].id, B.poses[p].nome);
-            boot_desde = -1;  // só uma vez por apertada
-        }
-        boot_antes = boot;
+        const double agora = double(t0 - inicio) / 1e6;
+        ler_comandos(comp, *anim, agora);
+        comp.entradas(placa::toque(), placa::botao_boot(), agora);
+        comp.passo(agora);
         anim->passo(float(t0 - ultimo) / 1e6f);
         ultimo = t0;
         anim->montar(*cena);

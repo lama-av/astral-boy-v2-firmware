@@ -2,6 +2,15 @@
 
 Mais recente primeiro.
 
+## 0.4.0 — em teste (etapa 4)
+
+- Comportamento (`firmware/comportamento/`): cutucada, carinho, chamado, tonto e barulho, cada um com sua reação; vida sozinho, saudade depois de 3 h, humor de 0 a 100.
+- Sensor de toque (GPIO 13) e botão BOOT ligados aos gestos: toque rápido = cutucada, segurar = carinho; BOOT = chamado, 7 apertos em 3 s = tonto.
+- Comandos no monitor: `cutucar`, `carinho`, `chamar`, `tonto`, `barulho`, `sozinho`, `estado`, `pose <nome>`, `pose auto`, `ajuda`.
+- Animador ganhou `olhar_para` (o bichinho olha para um ponto por um tempo).
+- Teste no PC `teste_comportamento.cpp`: passou.
+- Compilado com o ESP-IDF v6.1 e gravado na dev240: todos os comandos com a reação certa, 31 quadros por segundo. Toque e BOOT de verdade ainda não testados.
+
 ## 0.3.0 — aprovada em 2026-12-09 (etapa 3)
 
 - Aprovada pelo Raphael na placa: respira, pisca, olhar passeia, troca de pose suave pelo BOOT.

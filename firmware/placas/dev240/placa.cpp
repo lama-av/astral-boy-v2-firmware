@@ -28,7 +28,7 @@ constexpr gpio_num_t PINO_LUZ = GPIO_NUM_16;
 // ---- Pinos que entram nas próximas etapas (anotados aqui para não esquecer) ----
 // Microfone INMP441: WS 11, SCK 10, DIN 12
 // Amplificador MAX98357A: DOUT 8, BCLK 17, LRCK 18 (por enquanto presos em 0: ver iniciar())
-// Toque TTP223: 13 | Botão BOOT: 0 | Divisor da bateria: 9
+// Toque TTP223: 13 e Botão BOOT: 0 (em uso desde a etapa 4) | Divisor da bateria: 9
 // MPU6050 (I2C): SDA 14, SCL 21
 
 constexpr int LARGURA = 240;
@@ -74,6 +74,14 @@ void iniciar() {
     boot.mode = GPIO_MODE_INPUT;
     boot.pull_up_en = GPIO_PULLUP_ENABLE;
     ESP_ERROR_CHECK(gpio_config(&boot));
+
+    // Sensor de toque TTP223 (pino 13): 1 = encostando (modo padrão do módulo). O pull-down
+    // segura o 0 se o módulo estiver desligado.
+    gpio_config_t tq = {};
+    tq.pin_bit_mask = 1ULL << GPIO_NUM_13;
+    tq.mode = GPIO_MODE_INPUT;
+    tq.pull_down_en = GPIO_PULLDOWN_ENABLE;
+    ESP_ERROR_CHECK(gpio_config(&tq));
 
     // Amplificador mudo até a etapa do som: com os pinos soltos, ele capta o ruído dos fios
     // da tela e chia no alto-falante. Presos em 0, ele fica sem relógio e se cala.
@@ -153,6 +161,8 @@ void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
 }
 
 bool botao_boot() { return gpio_get_level(GPIO_NUM_0) == 0; }
+
+bool toque() { return gpio_get_level(GPIO_NUM_13) == 1; }
 
 int ler_serial(char* destino, int max) {
     int n = 0;

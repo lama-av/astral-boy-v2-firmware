@@ -1,0 +1,119 @@
+// Comportamento do bichinho (etapa 4): transforma o que acontece (toque, botão BOOT, barulho,
+// tempo sozinho) em reações no rosto. "Ele não responde, ele reage" (docs/ux/toy.md).
+//
+// Regras: as de React() da v1 (astral_pet.h, lama-av/astral-boy) que não são punição, mais a
+// cutucada de docs/ux/toy.md. Ficaram de fora da v1: fome, energia, saúde e desmaio (a v2 nunca
+// pune), pomodoro, conversa com IA, clima e internet.
+//
+// C++ puro, sem nada de placa: roda igual na placa e no PC (testes/pc/teste_comportamento.cpp).
+#pragma once
+#include <cstdint>
+
+#include "animador.h"
+#include "especie.h"
+
+namespace comportamento {
+
+// Coisas que acontecem. Os gestos dos botões viram estes eventos em entradas(); os comandos
+// seriais e, nas próximas etapas, os ouvidos e o acelerômetro chamam evento() direto.
+enum class Evento {
+    Cutucada,  // toque rápido no sensor de toque
+    Carinho,   // segurar o toque (ou o BOOT)
+    Chamado,   // apertar o BOOT
+    Tonto,     // apertar o BOOT sem parar
+    Barulho,   // barulho alto de repente
+};
+
+const char* nome(Evento e);
+
+class Comportamento {
+public:
+    // `aviso` recebe cada reação em texto (para o monitor serial); pode ser nullptr.
+    using Aviso = void (*)(const char* texto);
+    Comportamento(nebulosa::Animador& anim, const nebulosa::Bichinho& b, Aviso aviso = nullptr,
+                  uint32_t semente = 7);
+
+    // Estado dos botões neste quadro (true = apertado). Reconhece cutucada, carinho, chamado
+    // e tonto. `agora` em segundos desde que ligou.
+    void entradas(bool toque, bool boot, double agora);
+
+    // Um evento direto (comandos seriais, ouvidos, acelerômetro).
+    void evento(Evento e, double agora);
+
+    // Relógios: fim da reação, irritação passando, saudade, vida própria. Chamar todo quadro,
+    // antes do animador andar.
+    void passo(double agora);
+
+    // Pose fixa (comando `pose <nome>`): o comportamento para até `pose auto` (-1).
+    void fixar_pose(int pose);
+    bool pose_fixa() const { return fixa_ >= 0; }
+
+    // Para testar a saudade sem esperar 3 h: finge que ninguém aparece há `segundos`.
+    void fingir_sozinho(double segundos, double agora);
+
+    float humor() const { return humor_; }
+    bool com_saudade() const { return saudade_; }
+    float irritacao() const { return irritacao_; }
+    const char* rosto() const;  // id da pose que ele quer mostrar agora
+
+    // Números das regras (públicos para o teste no PC conferir).
+    static constexpr double SOZINHO_ATE_SAUDADE = 3 * 3600.0;  // v1: 3 h sem ninguém
+    static constexpr float SEGURAR = 0.6f;  // soltar antes disso = cutucada; segurar = carinho
+    static constexpr int TONTO_APERTOS = 7;       // v1: 7 apertos em 3 s
+    static constexpr double TONTO_JANELA = 3.0;
+    static constexpr double TONTO_DESCANSO = 20.0;  // v1: no máximo a cada 20 s
+    static constexpr int CARINHO_DEMAIS = 5;      // v1: 5 carinhos em 40 s = "chega!"
+    static constexpr double CARINHO_JANELA = 40.0;
+
+private:
+    void reagir(int pose, double segundos, double agora, const char* texto);
+    int pose_ou(const char* id, const char* reserva) const;
+    void interagiu(double agora);
+    bool boas_vindas(double agora);  // dono voltou depois da saudade
+    void avisar(const char* fmt, ...) const;
+    float sortear();
+
+    nebulosa::Animador& anim_;
+    const nebulosa::Bichinho& b_;
+    Aviso aviso_;
+    uint32_t sorteio_;
+
+    // poses usadas (procuradas pelo id uma vez)
+    int p_neutro_, p_feliz_, p_assustado_, p_sono_, p_curioso_, p_bravo_, p_carinho_, p_saudade_, p_tonto_;
+
+    int fixa_ = -1;
+    int reacao_ = -1;          // pose da reação do momento
+    double reacao_ate_ = 0;
+    double ultimo_passo_ = -1;
+
+    float humor_ = 80;         // 0 a 100, como na v1 (começa em 80)
+    bool saudade_ = false;
+    double ultima_interacao_ = 0;
+
+    // cutucada
+    float irritacao_ = 0;
+    int limiar_bravo_;         // cutucadas até ficar bravo (personalidade)
+    float calma_por_s_;        // quanto a irritação cai por segundo (personalidade)
+
+    // carinho
+    int carinhos_ = 0;
+    double janela_carinho_ = -1e9;
+    bool beijinho_ = false;
+
+    // BOOT sem parar
+    int apertos_ = 0;
+    double janela_apertos_ = -1e9;
+    double ultimo_tonto_ = -1e9;
+
+    // vida própria
+    double prox_vida_ = 60;
+
+    // botões
+    struct Botao {
+        bool antes = false;
+        double desde = 0;
+        bool segurou = false;
+    } toque_, boot_;
+};
+
+}  // namespace comportamento

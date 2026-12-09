@@ -57,6 +57,18 @@ int Animador::achar_pose(const char* id) const {
     return -1;
 }
 
+void Animador::piscar_agora(float duracao) {
+    piscar_.inicio = tempo_;
+    piscar_.dur = duracao > 0.f ? duracao : .17f / std::sqrt(b_.pers.tempo);
+    if (piscar_.prox < tempo_ + piscar_.dur + .3f) piscar_.prox = tempo_ + piscar_.dur + .3f;
+}
+
+void Animador::olhar_para(float x, float y, float segundos) {
+    olhar_.x = x;
+    olhar_.y = y;
+    olhar_.ate = tempo_ + segundos;
+}
+
 void Animador::escolher_pose(int i) {
     if (i >= 0 && i < b_.n_poses) pose_ = i;
 }
@@ -142,8 +154,13 @@ void Animador::passo(float dt) {
     if (r == 0.f) sacada_.x = sacada_.y = 0;
     const float wx = (std::sin(t * .37f + fase_[0]) * .6f + std::sin(t * 1.13f + fase_[1]) * .4f) * r * .25f,
                 wy = std::sin(t * .51f + fase_[2]) * r * .15f;
-    T[GAZE_X] += sacada_.x + wx;
-    T[GAZE_Y] += sacada_.y + wy;
+    if (t < olhar_.ate) {  // como o gaze do editor (seguir o mouse): troca o olhar
+        T[GAZE_X] = olhar_.x;
+        T[GAZE_Y] = olhar_.y;
+    } else {
+        T[GAZE_X] += sacada_.x + wx;
+        T[GAZE_Y] += sacada_.y + wy;
+    }
     const float k0 = 170 * P.tempo * P.tempo;
     for (int k = 0; k < N_EIXOS; k++) {
         Mola& s = mola_[k];

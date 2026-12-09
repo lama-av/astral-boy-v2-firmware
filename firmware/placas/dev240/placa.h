@@ -25,6 +25,9 @@ void esperar_envio();
 // Botão BOOT: true enquanto está apertado.
 bool botao_boot();
 
+// Sensor de toque (TTP223): true enquanto alguém encosta.
+bool toque();
+
 // Lê o que chegou pelo monitor serial (entrada COM ou USB nativa), sem esperar.
 // Devolve quantos bytes foram escritos em `destino` (0 se não chegou nada).
 int ler_serial(char* destino, int max);
