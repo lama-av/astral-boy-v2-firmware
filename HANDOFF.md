@@ -17,7 +17,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Na placa (09/12/2026):** compilado sem erros nem avisos e gravado. O bichinho nasce do código ao ligar (o padrão `AB-3F9C-21E7-P`, equilibrado, PETG) em 5 ms. Comando novo `nascer`: `nascer` mostra o bichinho; `nascer <código> [arquétipo] [edição]` troca na hora; `nascer novo` sorteia um DNA. Testado: ranzinza resina (épico, ciclope), curioso resina (lendário, terceiro olho), dois sorteados e um código com verificador errado (recusado, o bichinho continua). 30 a 31 quadros por segundo; o do terceiro olho 29 a 30. O programa ocupa 66% da partição de 1 MB (dá para aumentar a partição: a flash tem 16 MB).
 - **Ainda não congelado:** nada do `G1` nem do `Ed1` foi congelado; o código só traduz o sorteio de hoje. Se a espécie mudar, é só rodar a ferramenta de novo.
 - **Falta, e depende do Raphael (pelo roteiro, antes de congelar):**
-  1. Contar o que não funciona bem no terceiro olho, para consertar na Nebulosa.
+  1. ~~Terceiro olho~~: o Raphael decidiu em 09/12/2026 deixar como está (não vai ser consertado antes de congelar).
   2. Os 12 DNAs dos amigos da jornada (decidido em 09/12/2026 que todo signo tem amigo): desenhar os 12 na Nebulosa; o sorteio da venda vai pular esses DNAs.
   3. Congelar o `G1` (não tem volta: regra 5). Só com o ok dele.
   4. Desenhar as poses tonto, dançando, comendo e faminto no editor (até lá: tonto usa assustado, dançando usa feliz).
@@ -87,8 +87,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 ## Pendências do Raphael (sem pressa)
 
 - Decidir se cada signo da jornada dá um amigo ou só uma badge; se forem amigos, desenhar os 12 na Nebulosa (antes da etapa 6)
-- Contar o que não funciona bem no terceiro olho, para consertar antes de congelar o G1 (agora é o que trava a etapa 6)
-- Desenhar as poses tonto, dançando, comendo e faminto no editor
+- Desenhar as poses tonto, dançando, comendo e faminto e os 12 amigos no editor (o Raphael disse em 09/12/2026 que não vai desenhar agora)
 
 ## Processo
 
