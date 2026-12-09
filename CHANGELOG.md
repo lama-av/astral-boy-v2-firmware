@@ -13,6 +13,7 @@ Mais recente primeiro.
 - Relógio do sistema a 1000 Hz (`sdkconfig.defaults`), para acertar o tempo entre quadros.
 - Pilha da tarefa principal em 16 KB (com 3,5 KB a placa reiniciava a cada segundo).
 - Mais rápido: cantos pretos calculados uma vez (`desenho::Cantos`), olho procedural pulado sob forma inteira, efeito tremido/ruído sem um seno por ponto, traço pula pixel já coberto.
+- Botão BOOT passa para a próxima pose.
 - Amplificador mudo (pinos 8, 17 e 18 presos em 0) até a etapa do som: parou o chiado.
 - Compilado com o ESP-IDF v6.1 sem erros nem avisos e gravado na dev240: 30 a 31 quadros por segundo em todas as poses; `pose` funcionando pela USB.
 

@@ -1,7 +1,7 @@
 // Astral Boy v2 — Etapa 3: o seu bichinho
 // Portão: o bichinho exportado do editor (main/bichinho_teste.h) vivo na tela a 30 quadros por
 // segundo: molas, piscar, olhar que passeia, respiração. O comando `pose <nome>` no monitor
-// serial troca a pose (`pose` sozinho lista as poses).
+// serial troca a pose (`pose` sozinho lista as poses). O botão BOOT passa para a próxima pose.
 //
 // Cada quadro: o animador anda, monta o rosto numa lista de desenho, e a tela é desenhada em
 // faixas de FAIXA linhas na RAM interna. Enquanto uma faixa vai para a tela (DMA), a próxima
@@ -108,9 +108,21 @@ extern "C" void app_main(void) {
     int64_t t_animar = 0, t_desenho = 0, t_espera = 0, t_cantos = 0, t_conversao = 0;
     int64_t ultimo = esp_timer_get_time(), ultimo_aviso = ultimo;
     bool avisou_estouro = false;
+    bool boot_antes = false;
+    int64_t boot_desde = 0;
     while (true) {
         const int64_t t0 = esp_timer_get_time();
         ler_comandos(*anim);
+        // botão BOOT: cada apertada (firme por 30 ms) passa para a próxima pose
+        const bool boot = placa::botao_boot();
+        if (boot && !boot_antes) boot_desde = t0;
+        if (boot && boot_desde >= 0 && t0 - boot_desde >= 30000) {
+            const int p = (anim->pose() + 1) % B.n_poses;
+            anim->escolher_pose(p);
+            ESP_LOGI(TAG, "Pose: %s (%s) pelo botao BOOT", B.poses[p].id, B.poses[p].nome);
+            boot_desde = -1;  // só uma vez por apertada
+        }
+        boot_antes = boot;
         anim->passo(float(t0 - ultimo) / 1e6f);
         ultimo = t0;
         anim->montar(*cena);

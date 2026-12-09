@@ -8,7 +8,9 @@ O que deve aparecer: o bichinho AB-3F9C-21E7-P vivo, a 30 quadros por segundo: r
 
 No monitor: `Astral Boy v2 - versao 0.3.0` ao ligar, a lista de poses e, a cada segundo, `NN quadros por segundo | por quadro: animar X ms, desenhar Y ms (cantos C, conversao V), esperar a tela Z ms | pose P`. O alto-falante fica mudo nesta etapa.
 
-Para trocar de pose, digite no monitor e aperte Enter: `pose feliz` (ou `assustado`, `sono`, `curioso`, `bravo`, `carinho`, `saudade`, `astral`, `neutro`). `pose` sozinho lista as poses. O rosto vai até a pose pelas molas, e as formas (olho de sono, boca em anel) se transformam devagar.
+Para trocar de pose, digite no monitor e aperte Enter: `pose feliz` (ou `assustado`, `sono`, `curioso`, `bravo`, `carinho`, `saudade`, `astral`, `neutro`). `pose` sozinho lista as poses. Sem digitar: cada apertada no botão **BOOT** passa para a próxima pose.
+
+Para digitar no monitor: no terminal do VS Code com o ESP-IDF, rode `idf.py -p COM8 monitor`, digite o comando e aperte Enter (as letras podem não aparecer enquanto digita). Ctrl + ] sai do monitor. O rosto vai até a pose pelas molas, e as formas (olho de sono, boca em anel) se transformam devagar.
 
 ### Teste no PC (sem placa)
 

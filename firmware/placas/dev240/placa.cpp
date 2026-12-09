@@ -68,6 +68,13 @@ void iniciar() {
     ESP_ERROR_CHECK(gpio_config(&luz));
     gpio_set_level(PINO_LUZ, 0);
 
+    // Botão BOOT (pino 0): solto = 1, apertado = 0
+    gpio_config_t boot = {};
+    boot.pin_bit_mask = 1ULL << GPIO_NUM_0;
+    boot.mode = GPIO_MODE_INPUT;
+    boot.pull_up_en = GPIO_PULLUP_ENABLE;
+    ESP_ERROR_CHECK(gpio_config(&boot));
+
     // Amplificador mudo até a etapa do som: com os pinos soltos, ele capta o ruído dos fios
     // da tela e chia no alto-falante. Presos em 0, ele fica sem relógio e se cala.
     gpio_config_t amp = {};
@@ -144,6 +151,8 @@ void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
     ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(painel, 0, y0, LARGURA, y0 + altura, pixels));
     envio_pendente = true;
 }
+
+bool botao_boot() { return gpio_get_level(GPIO_NUM_0) == 0; }
 
 int ler_serial(char* destino, int max) {
     int n = 0;
