@@ -2,13 +2,24 @@
 
 Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
-**Última atualização:** 09/12/2026
+**Última atualização:** 10/12/2026
 
 ## Onde paramos
 
-- **Versão:** 0.7.1, **em teste**: as 4 poses que faltavam na etapa 6 (tonto, dançando, comendo, faminto), feitas na Nebulosa 0.15.0 e exportadas. 0.7.0 (etapa 7, **parte 1: MPU6050**), **parte 1 aprovada pelo Raphael na placa em 09/12/2026**: inclinar, chacoalhar e a física conferidos com a mão; eixos calibrados. A etapa 7 só fecha com VCNL4040, DRV2605L e LED, que ainda não chegaram (ver "Etapa 7" abaixo). 0.6.0 (etapa 6, parte 1: sorteio na placa) em teste. A etapa 6 ainda não fecha: faltam as decisões do Raphael (ver "Etapa 6" abaixo). 0.5.0 e 0.4.0 em teste (falta o Raphael testar palma, música, toque e BOOT). 0.3.0, 0.2.0 e 0.1.0 aprovadas. Faltam ele juntar as branches na `main` e criar as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
+- **Versão:** `2.0.0-etapa.7.2`, **em teste**: feature de teste "bichinho novo ao ligar" (ver abaixo). Numeração nova da Bíblia de 09/12/2026: `0.N.x` antigo = `2.0.0-etapa.N.x` (`docs/PROCESSO.md`). As tags que faltam ganham o nome novo: `v2.0.0-etapa.1`, `v2.0.0-etapa.2`, `v2.0.0-etapa.3`.
+- **Bíblia de 09/12 aplicada (10/12/2026):** mudanças em `docs/origem/handoff-biblia-0912.md`, registradas em `docs/DECISOES.md` e no ADR-005 (`docs/adr/`). Escopo agora em camadas v2.0, v2.1 e v2.2 (`docs/ROADMAP.md`). O pacote da bíblia chegou montado sobre uma cópia antiga do repositório (etapa 1) e desfazia o progresso e o firmware; ele está guardado como chegou na branch local `biblia-0912-pacote` (commit `c17f32c`), e na `etapa-7-movimento` entraram só as mudanças da bíblia, juntadas com o progresso.
+- **Antes:** 0.7.1 (= `2.0.0-etapa.7.1`), em teste: as 4 poses que faltavam na etapa 6 (tonto, dançando, comendo, faminto), feitas na Nebulosa 0.15.0 e exportadas. 0.7.0 (etapa 7, **parte 1: MPU6050**), **parte 1 aprovada pelo Raphael na placa em 09/12/2026**: inclinar, chacoalhar e a física conferidos com a mão; eixos calibrados. A etapa 7 só fecha com VCNL4040, DRV2605L e LED, que ainda não chegaram (ver "Etapa 7" abaixo). 0.6.0 (etapa 6, parte 1: sorteio na placa) em teste. A etapa 6 ainda não fecha: faltam as decisões do Raphael (ver "Etapa 6" abaixo). 0.5.0 e 0.4.0 em teste (falta o Raphael testar palma, música, toque e BOOT). 0.3.0, 0.2.0 e 0.1.0 aprovadas. Faltam ele juntar as branches na `main` e criar as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
 - **Git local:** nada enviado ao GitHub. `main` = etapa 1 aprovada (commit `b129ee5`). Etapa 2 na branch `etapa-2-renderizador` (falta o Raphael juntar na `main` e criar as tags `v0.1.0` e `v0.2.0`). Etapa 3 na branch `etapa-3-bichinho`, feita a partir da etapa 2. Etapa 4 na branch `etapa-4-comportamento`, feita a partir da etapa 3. Etapa 5 na branch `etapa-5-ouvidos`, feita a partir da etapa 4. Etapa 6 na branch `etapa-6-sorteio`, feita a partir da etapa 5. Etapa 7 na branch `etapa-7-movimento`, feita a partir da etapa 6.
 - **Repositório da Nebulosa:** exportadores na branch local `toy/exportador` (editor 0.15.0, commit `ffe7440`; 0.14.0 era `0f927a9`; 0.13.0 era `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
+
+### Feature de teste (2.0.0-etapa.7.2): bichinho novo ao ligar
+
+- **O que faz:** ao ligar, por 3 s o rosto fica curioso (pose fixa) e o monitor diz "Aperte o BOOT nos proximos 3 s". Apertar o BOOT nesse tempo = nasce um bichinho sorteado com o mesmo arquétipo e edição, que olha para você ("chamado") e toca o jingle; o aperto não vira chamado de novo ao soltar. Sem apertar, a janela fecha e fica o bichinho que estava.
+- **Memória:** o bichinho atual (código, arquétipo e edição) fica guardado na área `nvs` do chip (gaveta `teste`). Ao ligar, volta o último; na primeira vez, o padrão `AB-3F9C-21E7-P`. Toda troca pelo `nascer` também fica guardada. `nascer padrao` volta ao padrão.
+- **Sorteio:** o código sai de um hash (FNV-1a de 64 bits) do MAC do chip mais 64 bits aleatórios do hardware, como a Bíblia manda para os ovos (o MAC em toda semente). O `nascer novo` usa o mesmo sorteio.
+- **Para tirar:** `TESTE_NASCER_NO_BOOT = false` em `main/main.cpp`. No lançamento sai, porque o bichinho de cada toy é o nativo (`hash(MAC + edição)`).
+- **Testado (10/12/2026):** compilado com o ESP-IDF v6.1 e gravado na dev240. Pelo monitor: liga na `2.0.0-etapa.7.2`, a janela abre e fecha sozinha em 3 s, `nascer novo` deu `AB-BFBA-A9EE-C`, e depois de reiniciar ele voltou ("Voltou o ultimo bichinho guardado"); `nascer padrao` volta ao padrão; 31 a 32 quadros por segundo. Deixei a placa no padrão.
+- **Não testado:** o aperto de verdade no BOOT dentro da janela (precisa da mão do Raphael). Os testes no PC não cobrem o `main.cpp`, por isso não foram rodados de novo.
 
 ### Etapa 7 (0.7.0), parte 1 aprovada: movimento (MPU6050)
 
@@ -96,12 +107,13 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Documentação de front-end
 
-`docs/FRONTEND.md` e `docs/ux/` consolidam a UX de todos os docs de origem, com o que mudou depois. Decisões de UX em aberto: `docs/ux/README.md` (medalhas ligadas a recursos cortados, quando a jornada entra, amigos ou badges nos signos).
+`docs/FRONTEND.md` e `docs/ux/` consolidam a UX de todos os docs de origem, com o que mudou depois (inclusive a Bíblia de 09/12). Decisões de UX em aberto: `docs/ux/README.md` (raridade e quantidade de ovos, Ninho, nomes das telas, ruído do touch na borda).
 
 ## Pendências do Raphael (sem pressa)
 
-- Decidir se cada signo da jornada dá um amigo ou só uma badge; se forem amigos, desenhar os 12 na Nebulosa (antes da etapa 6)
-- Desenhar as poses tonto, dançando, comendo e faminto e os 12 amigos no editor (o Raphael disse em 09/12/2026 que não vai desenhar agora)
+- Desenhar na Nebulosa os 12 amigos especiais da jornada, um por signo (adiado em 10/12/2026: só antes de congelar o `G1`, no lançamento)
+- Testar o BOOT (apertar uma vez = chamado) para fechar as etapas 4 e 5, e o bichinho novo ao ligar
+- Refinar no editor, se quiser, as poses tonto, dançando, comendo e faminto
 
 ## Processo
 
@@ -109,7 +121,7 @@ Tarefas, versões, testes e repositórios: `docs/PROCESSO.md`. Web app vai para 
 
 ## Hardware na mesa
 
-Protoboard dev240 montada: ESP32-S3 N16R8, tela ST7789 240 × 240, microfone INMP441, MAX98357A, bateria com divisor no GPIO 9, toque TTP223 no GPIO 13. MPU6050 à mão, falta ligar (SDA 14, SCL 21). Waveshare 1.46C, VCNL4040, DRV2605L, motor 1027 e LED SK6812 ainda não chegaram.
+Protoboard dev240 montada: ESP32-S3 N16R8, tela ST7789 240 × 240, microfone INMP441, MAX98357A, bateria com divisor no GPIO 9, MPU6050 ligado (SDA 14, SCL 21). O TTP223 saiu do projeto (Bíblia, 09/12/2026); se ainda estiver na protoboard no GPIO 13, continua lido como toque. Waveshare 1.46C, VCNL4040, DRV2605L, motor 1027 e LED SK6812 ainda não chegaram.
 
 ## Repositório
 
@@ -123,7 +135,7 @@ https://github.com/lama-av/astral-boy-v2-firmware (criado em 08/12/2026, vazio a
 | Bíblia do Produto | https://claude.ai/artifact/5tTppkA7oX84gx5czZ8Cjq |
 | UX do toy | https://claude.ai/artifact/ASBAKG9FcDbnTfzJdiJyPV |
 | Encontros por ESP-NOW | https://claude.ai/artifact/3rkuKsC78kSoNGHghaxtBS |
-| Modo rave | https://claude.ai/artifact/UE9u3xHhem6rjbf75MnQNF |
+| Modo rave (cortado, só histórico) | https://claude.ai/artifact/UE9u3xHhem6rjbf75MnQNF |
 | Web App: arquitetura e sistema | https://claude.ai/artifact/JuoXzWhZCPr11mx47wFi7C |
 | Nebulosa: arquitetura e DNA (ADR-001) | https://claude.ai/artifact/M76XWwdjbPJG9VSeup7UG2 |
 

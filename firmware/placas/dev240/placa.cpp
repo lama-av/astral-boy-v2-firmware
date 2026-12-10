@@ -91,7 +91,8 @@ void iniciar_som() {
     ESP_LOGI(TAG, "Som ligado: microfone %d Hz, alto-falante %d Hz", placa::TAXA_MICROFONE,
              placa::TAXA_ALTO_FALANTE);
 }
-// Toque TTP223: 13 e Botão BOOT: 0 (em uso desde a etapa 4) | Divisor da bateria: 9
+// Toque TTP223: 13 (saiu do projeto na Bíblia de 09/12/2026; continua lido enquanto estiver na
+// protoboard, e sem ele o pino fica em 0) | Botão BOOT: 0 (em uso desde a etapa 4) | Bateria: 9
 
 // MPU6050 (I2C): SDA 14, SCL 21, endereço 0x68 (ou 0x69 se o AD0 estiver ligado no 3,3 V)
 constexpr gpio_num_t PINO_SDA = GPIO_NUM_14;

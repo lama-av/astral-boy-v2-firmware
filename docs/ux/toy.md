@@ -20,10 +20,11 @@ Frase-guia: **ele não responde, ele reage.** O que é ferramenta sai; o que é 
 | Presença | VCNL4040, proximidade | Acorda e olha; fica tímido se chegar muito perto; segue a mão com os olhos |
 | Visão | VCNL4040, luz | Escureceu = boceja e dorme; luz forte de repente = aperta os olhos; amanhecer = acorda devagar |
 | Equilíbrio | IMU | Física dos olhos; chacoalhar demais = tonto; de cabeça para baixo = estranha; encostar em outro = brincadeira |
-| Audição | Microfone | Barulho alto = susto; música com batida = rave; silêncio longo = sonolento; assobio = olha em volta |
-| Tempo | Relógio | Rotina do dia e marcos; virar o aparelho mostra a hora por 3 s |
+| Audição | Microfone | Barulho alto = susto; música com batida = dança; silêncio longo = sonolento; assobio = olha em volta |
+| Tempo | Relógio | Rotina do dia e marcos; deslizar da borda de cima ou virar o aparelho mostra a hora por 3 s |
 | Energia | Bateria | Carregando = "come"; bateria baixa = fome |
-| Outros | Rádio ESP-NOW | Encontros, brincadeiras, laços |
+| Passos | IMU | Jornada dos 12 signos e ovos chocando (v2.1) |
+| Outros | Rádio ESP-NOW | Encontros, brincadeiras, laços, faróis de evento |
 
 ## Estados emocionais
 
@@ -38,7 +39,7 @@ Frase-guia: **ele não responde, ele reage.** O que é ferramenta sai; o que é 
 | Eclipse (emburrado) | Cabeça para baixo, ignorado muito tempo | Olhos semicerrados de lado, boca para baixo | Frio e fraco | — |
 | Faminto | Bateria baixa | Olhos caídos e pidões | Esfria | Um suspiro raro |
 | Comendo | Plugado | Olhos fechados de satisfação, boca mastigando | Pulso quente | "Nham" na primeira vez do dia |
-| Dançando → rave | Música estável | Olhos fechados curtindo; depois abre o rave | Na batida | — |
+| Dançando | Música estável | Olhos fechados curtindo, balança no ritmo | Na batida | — |
 | Saudade | Muitas horas sem interação | Olhos marejados, lágrima | Azulado | — |
 | Ronronando | Carinho contínuo | Olhos fechando de prazer | Pulso quente e lento | Vibração ronronante |
 
@@ -48,7 +49,7 @@ Poses que já existem na Nebulosa: neutro, feliz, assustado, sono, curioso, brav
 
 | Gesto | Como o toy reconhece | Reação |
 | --- | --- | --- |
-| Carinho | Deslizes rápidos e repetidos no meio da tela (para baixo ou de baixo para cima) | Feliz, depois ronronando |
+| Carinho | Deslizes no meio da tela, ou dedo parado (nunca tem outro sentido) | Feliz, depois ronronando |
 | Seguir o dedo | Dedo apoiado e arrastado devagar | Os olhos acompanham o dedo pela tela |
 | 1ª cutucada | Toque rápido | Surpresa: olha para o ponto tocado, sem piscar |
 | 2ª e 3ª cutucadas (em poucos segundos) | Toques rápidos seguidos | Fecha os olhos num susto curto, como quem leva um toque na cara |
@@ -70,63 +71,82 @@ O "fechar o olho" da cutucada é uma pose curta por cima da animação, como o p
 
 Marcos de 7, 30 e 100 dias têm animação especial e entram no diário. Nunca: morrer, adoecer, regredir de fase, perder um amigo.
 
-## Navegação e telas
+## Navegação e telas (Bíblia, 09/12/2026)
 
-Tudo começa e termina no rosto; nenhuma tela fica a mais de dois toques dele. Segurar 2 s volta um nível; 8 s sem toque volta ao rosto. Ver a tabela de telas em `../FRONTEND.md`.
+O meio da tela é sempre do bichinho. Instrumentos só aparecem quando a pessoa pede e voltam sozinhos ao rosto.
 
-| Destino | O que tem |
+| Gesto | O que faz |
 | --- | --- |
-| **Constelação** | Amigos (rosto, nome, laço, dia do encontro), presentes, selos de evento, medalhas; girar na borda passa os itens |
-| **Eu** | Nome, idade, fase, raridade, código de dono e QR, Liberar, Conectar ao Wi-Fi, encontros automáticos, espelho da Constelação, relatório de travamento, sensibilidade, volume, versão e créditos |
-| **Rave** | Pelo menu ou sozinho com música |
+| Deslizar no meio | Carinho |
+| Segurar e arrastar no meio | Olhos seguem o dedo |
+| Dedo parado | Carinho (ronrona); nunca tem outro sentido |
+| Cutucar várias vezes | Escala: olha, fecha os olhos, fica irritado |
+| Da borda de cima para baixo | Relógio por cima do rosto, some em 3 s (virar o aparelho também mostra) |
+| De uma lateral | Troca de tela: a atual encolhe até um pontinho e a escolhida cresce |
+| Da borda de baixo para cima | Troca de rosto entre os seus bichinhos coloridos |
+| 8 s sem tocar | Volta ao rosto |
 
-### Navegação pelas bordas (decidido em 08/12/2026)
+- **Telas laterais, em ordem:** Rosto, Constelação, Jornada, Ninho e Eu. Na v2.0, só Rosto, Constelação e Eu.
+- **Não existem:** menu radial, menu de cima, tela Rave.
+- **Vocabulário dos canais:** o Rosto só mostra emoção (sem texto, números ou ícones). Relógio e telas laterais são instrumentos.
+- **Qualquer coisa em no máximo dois gestos** a partir do rosto.
+- **Estados automáticos** (dormir, dança, marco, medalha) interrompem só o rosto, nunca uma tela aberta pelo dono.
+- **Teste pendente:** medir na 1.46C se o touch tem ruído perto da borda do case; um deslize de borda não pode disparar sozinho.
+- Na dev240, sem touch, os gestos vêm do monitor serial (`borda cima`, `borda esquerda`...).
+- Wireframe das 13 telas: aba UX do toy da Bíblia.
 
-O meio da tela é sempre do bichinho: deslizar ali é carinho, em qualquer direção. Os menus só abrem com um deslize que **começa na borda** da tela redonda (um anel de uns 20 px na Waveshare).
-
-| Deslize que começa na borda | Abre |
+| Tela | O que tem |
 | --- | --- |
-| De cima para baixo | Menu em sobreposição translúcida por cima do rosto (ajustes rápidos, Conectar Wi-Fi, encontros automáticos) |
-| Da esquerda ou da direita | Troca de tela entre as telas irmãs: Rosto, Constelação, Relógio, Viagem pelo espaço (passos) e Eu (sobre o bichinho) |
-| De baixo para cima | Reservado para uma função importante no futuro |
-
-**Transição entre telas:** enquanto o dedo arrasta a partir da lateral, a tela atual encolhe até virar um ponto numa fileira de pontinhos de navegação. O dedo escolhe o lado; ao soltar (ou ao passar do meio do caminho), o pontinho escolhido cresce até ocupar a tela inteira. Soltar antes do meio volta para onde estava.
-
-Na dev240, que não tem touch, os deslizes vêm do monitor serial (`borda cima`, `borda esquerda`...) até a Waveshare chegar.
-
+| **Constelação** | A coleção: grade de rostinhos redondos. Coloridos = os seus bichinhos (nativo, ovos chocados, filhos); cinza = rostos encontrados e amigos especiais da jornada. Tocar abre o card (nome, arquétipo, raridade, quando se conheceram, reencontros; nos seus, origem e pais). Seu: sair ou trocar o rosto ativo. Cinza: só sair |
+| **Jornada** (v2.1) | Mapa dos 12 signos (ver abaixo) |
+| **Ninho** (v2.1) | Ovo chocando no centro com anel de progresso; guardados embaixo ou em pilha (em aberto); tocar num guardado troca qual choca |
+| **Eu** | Nome, idade, fase, raridade, código de dono e QR, Conectar ao Wi-Fi, encontros automáticos, espelho, relatório de travamento, sensibilidade, volume, versão e créditos (conteúdo final em aberto). **Sem botão Liberar** |
 
 ## Encontros e brincadeira
 
-- **Encontro:** automático, a qualquer distância que o rádio alcance; nada na hora. Ao pegar o aparelho depois, ele olha para cima ("conheci alguém") e a Constelação ganha uma estrela.
+- **Encontro:** automático, a qualquer distância que o rádio alcance; nada na hora. Os toys trocam um *cartão estelar* só com o DNA do rosto ativo; o outro entra como carta cinza na Constelação, redesenhada pela Nebulosa, que dá para ver e nunca para usar como rosto. Ao pegar o aparelho depois, ele olha para cima ("conheci alguém").
 - **Reencontro:** sobe o contador e o laço (conhecido, amigo, melhor amigo).
 - **Brincadeira:** encostar ou chegar muito perto; o rosto do amigo entra pela borda do lado do encosto. Pega-pega, espelho, dança junto, troca de lugar. Afastar no meio = tchau.
 - **Bateria baixa:** encontros automáticos pausam; o encosto continua.
 - **Poupar bateria:** desligar encontros automáticos no Eu; o encosto ainda registra o encontro.
+- **Farol de evento:** um Astral Boy no estande emite e assina com a chave do evento; quem passa ganha a estrela do evento e uma pose especial naquele dia (v2.2).
 
-## Jornada do zodíaco (09/12/2026)
+## Bichinhos: nativo, ovos e filhos
 
-Os passos do dia levam o bichinho por um mapa do céu, como um RPG que roda sozinho.
+| Tipo | Como nasce | Semente do DNA | Vai para outra pessoa? |
+| --- | --- | --- | --- |
+| Nativo | No primeiro ligar | `hash(MAC + edição)`, impresso no card | Nunca |
+| Ovo (v2.1) | Fases da jornada | `hash64(MAC + edição + nº do ovo + 64 bits aleatórios do hardware)` | Por troca |
+| Filho (v2.2) | Cruzamento por toque, os dois donos aceitam; cada aparelho gera o seu (2 por par de pais) | Cada gene de um dos pais por `hash64(DNA A + DNA B + MAC + aleatório)`, mutação rara | Por troca |
+
+- O MAC em toda semente garante que dois aparelhos nunca geram o mesmo DNA, sem depender do servidor. O toy guarda só a origem e os pais de cada bichinho; um rosto ocupa cerca de 32 bytes.
+- **Troca (v2.2) é transferência, não cópia,** com os dois aparelhos encostados e os dois donos confirmando: oferta (bichinho bloqueado, número de troca) → aceite (recibo com o mesmo número) → quem enviou só apaga ao receber o recibo. Energia caiu no meio: fica pendente até reencontrar ou o ninho conferir no servidor. Oferta e recibo assinados com chave criada dentro do aparelho.
+
+
+
+## Jornada do zodíaco e ovos (v2.1; Bíblia, 09/12/2026)
 
 | Peça | Como funciona |
 | --- | --- |
-| Mapa | Roda com os 12 signos em volta da borda redonda; gira para escolher, toca para dar zoom. O centro mostra a coleção de amigos especiais |
-| Mundo | Cada signo é um mundo; a constelação vira uma trilha estilo Mario World, com o bichinho andando de estrela em estrela |
-| Fase comum | Cada estrela pede uma quantidade de passos, sem prazo; bateu, passa |
-| Estrela final | Desafio com prazo (ex.: 200 passos em 1 hora), começado quando o dono quiser; falhar não tira nada |
-| Amigo especial | Vencer a estrela final libera um encontro pronto e travado, que entra dourado nos rostos conhecidos; nunca vira skin. São 12 amigos fixos da edição (os mesmos para todo mundo), desenhados pelo Raphael na Nebulosa, um por signo, com a personalidade do signo |
-| Prêmios | Cada signo: o amigo e o signo aceso na roda (a "insígnia"). Completar os 12: além do amigo de Peixes, um efeito único sobre o rosto (aura) |
-| Dificuldade | Começa com centenas de passos em Áries e sobe até cerca de 10 mil em Peixes |
-| Reação | Animado durante o desafio, comemora ao vencer, tranquilo ao falhar |
+| Mapa | Estilo Super Mario World. Abre no signo atual; tocar fora afasta para a roda dos 12 signos; tocar num signo entra nele |
+| Mundo | Cada signo é desenhado como a sua constelação; cada estrela é uma fase e um marcador anda pela trilha; a trilha andada fica colorida |
+| Metas | Fase 1.1 pede 10 passos e dá o primeiro ovo, que choca com 30 passos. Sobe devagar até cerca de 10 mil passos no 12º signo (curva sai de um simulador) |
+| Estrela final | Desafio com prazo que dá bônus e **nunca falha**: no prazo, o amigo especial chega com brilho; fora do prazo, chega igual ao completar a estrela |
+| Amigo especial | 12 fixos da edição, desenhados pelo Raphael na Nebulosa e reservados no G1; entram como carta cinza e nunca viram rosto |
+| Signo 12 | Efeito único no rosto |
+| Ovos | Guarda vários, choca um por vez (escolhido no Ninho); passos contam para o ovo e a jornada ao mesmo tempo. Chocou: entra colorido na Constelação |
+| No rosto | Anel fininho na borda acompanha o ovo (sempre visível ou só andando: em aberto) |
+| Depois do 12º | Proposta: nova volta com metas fixas, um ovo por fase, raro um pouco mais provável a cada volta |
 
-A roda é visualmente diferente dos rostos conhecidos (céu solto), para as duas telas não se confundirem. Sem moedas nem loja.
+**Regras:** nada chama a pessoa (nenhum som, luz ou vibração avisa de meta, ovo ou prazo); nada se perde por ficar parado (ovos, fases e laços não regridem). Sem moedas nem loja.
 
-## Rave
+## Rave: cortada da v2
 
-Mini sintetizador de vídeo baseado no Artificial Life do VSERPI, nas cores do rosto, em faixas chapadas e onda quadrada. Abre sozinho com 4 a 8 s de batida estável ou pelo menu; também funciona sem música, como instrumento (bater no aparelho 4 vezes acerta o BPM). LFOs presos ao BPM detectado (70 a 180). Inclinar, girar, arrastar o dedo e sacudir mexem na imagem. Sai com o dedo parado 2 s (um anel enche a borda), tela para baixo ou 5 s sem batida. A passagem rosto ⇄ rave é a única coreografia fixa: o rosto se desfaz em faixas a partir do ponto entre os olhos e volta do mesmo jeito. Sem limitador de flashes: precisa de aviso de fotossensibilidade.
+O rosto sumia e era o recurso mais caro (desempenho, bateria, aviso de fotossensibilidade). A música fica com o estado Dançando. Histórico na aba "Modo rave (fora da v2)" da Bíblia; pode virar um projeto próprio de sintetizador de vídeo.
 
 ## Comodidades
 
-- **Relógio ao olhar:** virar o aparelho mostra a hora por 3 s, com ele "segurando" os números. Único recurso de relógio.
+- **Relógio:** deslizar da borda de cima ou virar o aparelho mostra a hora por 3 s, por cima do rosto. Único recurso de relógio.
 - **Silencioso rápido:** de cabeça para baixo por 2 s silencia som e vibração.
 - **Modo chaveiro:** escuro e sem proximidade = tela apaga; só um chacoalhão forte e proposital acorda.
 - **Bateria visível:** fome quando baixa; "barriga enchendo" no carregador.
@@ -134,16 +154,16 @@ Mini sintetizador de vídeo baseado no Artificial Life do VSERPI, nas cores do r
 
 ## Engajamento
 
-Surpresa (3 a 5 respostas possíveis por gesto, sorteadas com peso pela personalidade; reações raras de 1 em 50), progresso (fases e marcos) e social (Encontros). Sem notificações insistentes: ele só vibra em resposta a algo que a pessoa fez ou em marcos. Previstos para depois do lançamento: medalhas e viagem pelo espaço contada em passos (detalhes no doc de origem).
+Surpresa (3 a 5 respostas possíveis por gesto, sorteadas com peso pela personalidade; reações raras de 1 em 50), progresso (fases e marcos) e social (Encontros). Sem notificações insistentes: ele só vibra em resposta a algo que a pessoa fez ou em marcos. Jornada e ovos chegam na v2.1; cruzamento, troca e selos na v2.2.
 
 ## Riscos de UX
 
 | Risco | Cuidado |
 | --- | --- |
+| Deslize de borda disparando sozinho | Medir ruído do touch perto da borda da 1.46C antes de fechar os gestos |
 | Toques sem querer na bolsa | Carinho exige mais de meio segundo; tela bloqueia no modo chaveiro |
 | Chacoalhar no bolso | Movimento contínuo de caminhada é ignorado |
 | Novidade passa em 2 semanas | Fases, atualizações no ninho e encontros |
 | Pessoa sem amigos com Astral Boy | Eventos e farol nas feiras |
-| Flashes do rave | Aviso na caixa e no manual |
 
 **Para validar:** dar o toy a 5 pessoas por uma semana e anotar o que fazem sem ser ensinadas, quantas vezes por dia o pegam e o que mostram aos outros.

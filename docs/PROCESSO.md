@@ -23,7 +23,7 @@ Como o trabalho anda neste repositório. Vale para o Raphael, para colaboradores
 
 | O quê | Formato | Exemplo | Regra |
 | --- | --- | --- | --- |
-| Firmware | `0.ETAPA.CORRECAO` até o lançamento; depois `1.x.y`. Fica em `PROJECT_VER` (`firmware/CMakeLists.txt`) e aparece no monitor ao ligar | `0.1.0` = etapa 1 aprovada; `0.1.1` = correção dela | Uma tag no GitHub por versão aprovada |
+| Firmware | `2.0.0-etapa.N` até o lançamento (correção: `2.0.0-etapa.N.1`); lançamento = `2.0.0`; jornada = `2.1.0`; entre pessoas = `2.2.0`. Fica em `PROJECT_VER` (`firmware/CMakeLists.txt`) e aparece no monitor ao ligar. As versões antigas `0.N.x` valem como `2.0.0-etapa.N.x` (ex.: `0.7.1` = `2.0.0-etapa.7.1`) | `2.0.0-etapa.1` = etapa 1 | Uma tag no GitHub por versão aprovada. O 2 vem da v2 (a v1 foi o XiaoZhi) |
 | Sorteio | `G1` | — | Congela no lançamento; nunca muda depois |
 | Pacote da espécie | `Ed1` | — | Congela no lançamento da edição |
 | Contratos (C1–C6) | `v1`, `v2` | — | Campo novo só no fim, com a versão subindo |

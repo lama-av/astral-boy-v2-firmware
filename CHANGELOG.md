@@ -2,6 +2,20 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.7.2 — em teste (feature de teste: bichinho novo ao ligar)
+
+- Ao ligar, 3 s com o rosto curioso: apertar o BOOT faz nascer um bichinho sorteado (MAC + 64 bits aleatórios do hardware), que olha para você e toca o jingle. Sem apertar, volta o último bichinho.
+- O bichinho atual fica guardado na memória do chip (`nvs`); toda troca pelo `nascer` também. Comando novo `nascer padrao`; `nascer novo` usa o mesmo sorteio com o MAC.
+- Liga e desliga com `TESTE_NASCER_NO_BOOT` em `main/main.cpp`; sai antes do lançamento (lá vale o nativo).
+- Numeração nova da Bíblia: `PROJECT_VER` = `2.0.0-etapa.7.2` (`0.N.x` antigo = `2.0.0-etapa.N.x`).
+- Compilado com o ESP-IDF v6.1 e gravado na dev240: janela, sorteio, memória depois de reiniciar e `nascer padrao` conferidos pelo monitor; 31 a 32 quadros por segundo. O aperto de verdade no BOOT ainda não foi testado.
+
+## 2026-12-10 — Bíblia de 09/12 aplicada
+
+- Novos: `docs/origem/handoff-biblia-0912.md` e `docs/adr/ADR-005-conta-e-procedencia.md`. Atualizados: `CLAUDE.md` (regras 8 e 9, versão nova), `README.md`, `docs/DECISOES.md`, `docs/ARQUITETURA.md`, `docs/FRONTEND.md`, `docs/ux/`, `docs/PROCESSO.md` (versão `2.0.0-etapa.N`) e `docs/ROADMAP.md` (camadas v2.0, v2.1, v2.2).
+- O pacote veio montado sobre uma cópia antiga (etapa 1) e voltava o firmware e o progresso; foi guardado como chegou na branch `biblia-0912-pacote` e juntado à mão, mantendo o progresso.
+- TTP223 fora do projeto: o pino 13 continua lido enquanto o módulo estiver na protoboard.
+
 ## 0.7.1 — em teste (etapa 6: as 4 poses que faltavam)
 
 - Poses tonto, dançando, comendo e faminto, feitas na Nebulosa 0.15.0 (`SPECIES0`, só ajustes de eixos) e exportadas para `pacote_teste.h` e `bichinho_teste.h`.

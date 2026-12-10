@@ -24,9 +24,10 @@ Um trabalho só: fazer o bichinho existir também no celular, sem atrito e sem t
 | Momento | Como desenhar |
 | --- | --- |
 | Primeiro toque no adesivo | Abre em até 2 s; o rosto surge de uma silhueta; sem pop-ups |
-| Registro | Pelo QR da tela do toy, sem digitar; comemoração com rosto feliz e estrelas |
+| Registro | Entra com Google ou link no e-mail e lê o QR da tela do toy (código de dono), sem digitar; comemoração com rosto feliz e estrelas |
 | Dar o nome | Logo depois da comemoração: o primeiro gesto de posse |
-| Revenda | Liberar em Meus bichinhos; comprador registra na hora |
+| Revenda | Liberar em Meus bichinhos, logado; o comprador reivindica com o código da tela |
+| Perdeu o toy | Marca "perdido"; ovos e filhos podem ir para um toy novo da mesma conta |
 | Primeiro selo | Animação de carimbo e figurinha especial |
 
 ## Fluxo
@@ -44,7 +45,8 @@ Toda entrada leva à página do bichinho ou ao ovo. Da página saem card, figuri
 | Card holográfico | Formato de carta TCG no tamanho de Stories; brilho pelo giroscópio (iPhone pede permissão uma vez) |
 | Figurinhas | Grade de expressões geradas na hora; baixar uma ou todas |
 | Constelação | Amigos, selos e medalhas vindos do toy pelo Wi-Fi (se o dono ativou) |
-| Meus bichinhos | Lista; trocar nome; Liberar com confirmação clara |
+| Meus bichinhos | Lista; trocar nome; Liberar com confirmação clara; marcar perdido |
+| Procedência | Origem, criado por, pais, dono atual por apelido (se quiser), número de donos; nomes antigos nunca |
 | Evento | Carimbo animado; o selo aparece na página e na borda do card |
 | Atualizar (computador) | Rosto do bichinho conectado, botão Atualizar, barra de progresso |
 

@@ -4,7 +4,7 @@ Versões consolidadas e atualizadas dos documentos de UX. Quando um doc de orige
 
 | Arquivo | Cobre |
 | --- | --- |
-| `toy.md` | Tela do toy: princípios, sentidos, estados emocionais, ciclo de vida, telas, Encontros, rave |
+| `toy.md` | Tela do toy: princípios, sentidos, estados emocionais, ciclo de vida, telas, Encontros, bichinhos, jornada |
 | `web-app.md` | Web app: estratégia, fluxo, telas, tom de voz, métricas |
 | `../FRONTEND.md` | Arquitetura de todas as interfaces |
 
@@ -33,13 +33,19 @@ Para guardar uma cópia literal de um doc aqui, use o menu Exportar do doc (Mark
 | Pomodoro, timer, horóscopo, calendário lunar, lua | Ainda aparecem em wireframes antigos | Cortados (05/12) |
 | Navegação | Menu em roda ou céu em cima / Eu embaixo | Deslizes a partir das bordas (08/12): ver `toy.md` |
 | Estrela viajante | Proposta de corte | Cortada (08/12) |
+| Navegação, Constelação, jornada, conta, Liberar, rave, TTP223, NFC | — | Ver `../origem/handoff-biblia-0912.md` e `../DECISOES.md` (09/12) |
 | Minijogos | Aparecem na lista de medalhas e em telas antigas | Viraram brincadeiras espontâneas (05/12) |
 
 ## Decisões de UX em aberto
 
 | Tema | Pergunta | Proposta |
 | --- | --- | --- |
-| Rave | Entra no lançamento? Aviso de fotossensibilidade? | Decidido: só é trabalhado depois de toda a base rodando na placa |
 | Medalhas ligadas a recursos cortados (Foco/pomodoro, Lunar) | Trocar por quê? | Rever a lista quando chegar na etapa de medalhas |
 | Viagem pelo espaço (passos) | Virou a Jornada do zodíaco (09/12, ver `toy.md`); entra no lançamento ou por atualização? | Por atualização, depois do lançamento |
-| Prêmio de cada signo da jornada | 12 amigos fixos ou só badges? | Proposta atual: amigos; decidir antes da etapa 6 |
+| Raridade dos ovos | Comum, raro e lendário? | Proposta: 1×, 3× e 6× os passos |
+| Ovos guardados e limite por aparelho | Quantos? | Proposta: até 9 ovos; limite de bichinhos medido na placa |
+| Jornada depois do 12º | Recomeça? | Proposta: sim, com metas fixas |
+| Ninho e anel no rosto | Arranjo B ou pilha? Anel sempre visível? | Em aberto |
+| Nomes das telas Jornada e Ninho | — | Em aberto |
+| Telas laterais | Dão a volta nas pontas? Conteúdo do Eu? | Em aberto |
+| Touch perto da borda | Ruído na 1.46C? | Medir na etapa 8 |

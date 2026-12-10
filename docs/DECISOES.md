@@ -2,6 +2,39 @@
 
 Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? Escreva a nova linha e marque a antiga como substituída, sem apagar.
 
+## 2026-12-10
+
+| Tema | Decisão |
+| --- | --- |
+| 12 amigos da jornada | Adiados: desenhar só antes de congelar o `G1` |
+| Congelar o `G1` | Só no lançamento (recomendação seguida pelo Raphael) |
+| Poses tonto, dançando, comendo e faminto | Feitas por ajuste de eixos no `SPECIES0` (Nebulosa 0.15.0), a pedido do Raphael |
+| Bichinho novo ao ligar | Feature de teste na dev240 (BOOT nos 3 s depois de ligar); sai antes do lançamento |
+
+## 2026-12-09 (Bíblia; fonte: `handoff-biblia-0912.md`, aba Conselho de Design)
+
+| Tema | Decisão |
+| --- | --- |
+| Conta (substitui "sem e-mail" de 06/12) | O toy funciona sem conta. Login com Google ou link no e-mail pelo Firebase Authentication; sem Apple. Worker só confere o token. ADR-005 |
+| Liberar (substitui a opção D de 08/12) | Só no site, logado. O toy não tem botão Liberar |
+| Toy perdido | Marcar "perdido" no site; ninguém reivindica nem troca os bichinhos dele; ovos e filhos vão para um toy novo da mesma conta pelo ninho; o nativo fica preso ao toy |
+| Procedência | Página viva: origem, criado por, pais, dono atual por apelido (opcional), número de donos. Histórico nunca apagado no servidor (revisa o ADR-002). ADR-005 |
+| Bichinhos | Nativo (`hash(MAC + edição)`, nunca trocado), ovos (jornada) e filhos (cruzamento, 2 por par). O toy guarda só origem e pais |
+| Constelação | É a coleção: grade de rostinhos; coloridos = seus, cinza = encontrados e amigos especiais |
+| Encontro | Troca um cartão estelar só com o DNA do rosto ativo; o outro vira carta cinza, nunca rosto |
+| Troca | Transferência em 3 passos (oferta, aceite, efeito), assinada com chave criada no aparelho; só na v2.2 |
+| Navegação (substitui a de 08/12) | Cima = relógio; laterais = Rosto, Constelação, Jornada, Ninho, Eu; baixo = trocar rosto; 8 s volta ao rosto. Sem menu radial nem menu de cima |
+| Jornada (substitui as linhas de jornada de 09/12 abaixo) | Mapa estilo Mario World; fase 1.1 = 10 passos e o primeiro ovo (choca com 30); até ~10 mil passos no 12º; estrela final com prazo que só dá bônus e nunca falha; amigo especial entra cinza; 12º dá efeito no rosto. Nada chama a pessoa; nada regride |
+| Amigos ou badges | Resolvido: amigos (substitui a linha "em aberto") |
+| Rave | Cortada da v2; a música fica com o estado Dançando |
+| TTP223 | Fora; carinho na tela inteira |
+| NFC | Só NTAG213 com espelho de UID, link `astralboy.com.br/b?id=`; sem NTAG424 nem Worker de checagem |
+| Selos de evento | Farol por rádio assinado com chave do evento; sobe na fila do ninho |
+| Registro | Fila no toy (certidões, trocas, faróis), enviada por HTTPS no ninho |
+| Escopo | v2.0 lançamento; v2.1 jornada, ovos, Ninho; v2.2 cruzamento, troca, selos, espelho, figurinhas |
+| Versão do firmware | `2.0.0-etapa.N` até o lançamento; lançamento = `2.0.0`; depois `2.1.0`, `2.2.0` |
+| Bateria | LiPo 1000 mAh (40 × 30 × 8 mm), MX1.25 |
+
 ## 2026-12-08
 
 | Tema | Decisão |
@@ -15,10 +48,10 @@ Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? E
 | Repositório | `lama-av/astral-boy`, com a v1 numa branch; pasta local `ASTRAL BOY COMPANION` |
 | Atualização | Pelo Wi-Fi, sozinho, enquanto carrega no ninho; USB como reserva (substitui "só pela USB") |
 | O que sai do toy pelo Wi-Fi | Certidão de nascimento (código AB, edição, sorteio, versão, data); pedido de Liberar; espelho da Constelação só se o dono ativar; relatório de travamento só se o dono ativar (desligado de fábrica, ligado nas peças de teste). Nada de voz, nunca |
-| Celular perdido | O próprio toy pede o Liberar ao servidor, assinado (opção D) |
+| Celular perdido | O próprio toy pede o Liberar (substituída em 09/12: entra com a mesma conta em outro celular) |
 | Repositório (substitui a linha acima) | Repositório novo para a v2 (opção A: firmware, web, worker, tools, contracts e docs juntos, abertos em janelas separadas do VS Code). `lama-av/astral-boy-v2-firmware` (nome atual); `lama-av/astral-boy` fica intocado como documentação da v1 |
 | Nebulosa | Continua no repositório próprio; o firmware e o site usam uma versão marcada (tag) dela |
-| Modo rave | Fica por último: só depois de toda a base rodando na placa |
+| Modo rave | Fica por último (substituída em 09/12: cortada) |
 | Marco de 100 dias | Mantido (sem lua) |
 | Viagem pelo espaço (contador de passos) | Mantida no projeto |
 | Navegação | Deslizes que começam na borda: cima abre menu translúcido; laterais trocam de tela (Rosto, Constelação, Relógio, Viagem, Eu) com transição de pontinhos; baixo reservado; meio da tela é carinho |
@@ -31,7 +64,7 @@ Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? E
 | Tema | Decisão |
 | --- | --- |
 | Hospedagem | Um Worker da Cloudflare com arquivos estáticos (site + API) e D1, plano grátis |
-| Login | Sem e-mail: o celular que registrou é o dono |
+| Login | Sem e-mail (substituída em 09/12: conta Firebase) |
 | Código de dono | Fixo, com botão Liberar no site (sem gesto de renovação no toy) |
 | Livro de fabricação | Não (ADR-003, opção A); o censo vem da certidão enviada pelo toy |
 | Endereço | Grátis da Cloudflare (`*.workers.dev`); escolher o nome da conta antes de gravar os adesivos |

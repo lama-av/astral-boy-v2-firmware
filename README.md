@@ -20,7 +20,7 @@ O motor de rostos (Nebulosa) vive num repositório próprio: [lama-av/Nebulosa-m
 - **Gravar o firmware:** `firmware/README.md`
 - **Entender o sistema:** `docs/ARQUITETURA.md` (back-end e firmware) e `docs/FRONTEND.md` (interfaces)
 - **UX e UI:** `docs/ux/`
-- **Por que cada coisa é assim:** `docs/DECISOES.md`
+- **Por que cada coisa é assim:** `docs/DECISOES.md` e `docs/adr/`
 - **O que vem depois:** `docs/ROADMAP.md`
 - **Onde paramos:** `HANDOFF.md`
 - **Como o trabalho anda (tarefas, versões, testes):** `docs/PROCESSO.md`

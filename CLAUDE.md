@@ -15,12 +15,14 @@ Raphael Magalhães (LAMA), artista 2D e 3D, pouca experiência com código. Expl
 5. **O rosto de um bichinho nunca muda depois que nasce.** Mesmo DNA + mesma edição = mesmo rosto, na placa, no site e em qualquer versão futura. Sorteio `G1` e pacote `Ed1` congelam no lançamento.
 6. **Nada de código de placa fora de `firmware/placas/<placa>/`.** O resto do firmware só conhece a interface `placa.h`.
 7. **Não apagar, mover ou renomear arquivos de `docs/`** sem o Raphael pedir.
+8. **Não mexer no motor (Nebulosa) nem no SPECIES0** sem autorização dele.
+9. **O toy não tem botão Liberar** e guarda só a origem e os pais de cada bichinho.
 
 ## Versão
 
-- Antes de começar, leia a seção Versões de `docs/PROCESSO.md` e a linha **Versão** do `HANDOFF.md`, e diga ao Raphael em qual versão está trabalhando (ex.: "trabalhando na 0.2.0, etapa 2").
+- Antes de começar, leia a seção Versões de `docs/PROCESSO.md` e a linha **Versão** do `HANDOFF.md`, e diga ao Raphael em qual versão está trabalhando (ex.: "trabalhando na 2.0.0-etapa.2").
 - A versão mora num lugar só: `PROJECT_VER` em `firmware/CMakeLists.txt`. O toy mostra ela no monitor serial ao ligar.
-- Entrega nova de uma etapa: suba `PROJECT_VER` para `0.ETAPA.0`. Correção de uma etapa já entregue: suba o último número. Escreva a versão no título da entrega no `CHANGELOG.md` e na linha Versão do `HANDOFF.md`, com o estado (em teste ou aprovada).
+- Entrega nova de uma etapa: `PROJECT_VER` = `2.0.0-etapa.N`. Correção de uma etapa já entregue: acrescente `.1`, `.2`... Depois do lançamento: `2.0.x`, `2.1.0`, `2.2.0`. Escreva a versão no título da entrega no `CHANGELOG.md` e na linha Versão do `HANDOFF.md`, com o estado (em teste ou aprovada).
 - A tag no GitHub só é criada pelo Raphael, depois que ele aprova na placa.
 
 ## A cada entrega
