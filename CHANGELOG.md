@@ -11,7 +11,7 @@ Mais recente primeiro.
 - As peças do rosto só se soltam chacoalhando de verdade (vai e volta: 3 viradas fortes em 1 s). Antes, inclinar rápido já desmontava o rosto.
 - Tela: o quadro inteiro é desenhado na PSRAM e enviado de uma vez a 80 MHz (antes eram faixas a 40 MHz, enviadas enquanto o resto era desenhado). Isso tira o "rasgo" da imagem ao chacoalhar. Continuam 29 a 31 quadros por segundo.
 - Eixos do sensor na dev240 medidos e gravados: `EIXOS_MOVIMENTO = {2, -1, 3}`.
-- Chacoalhar um pouco mais sensível (0,55 g por "vai").
+- Chacoalhar um pouco mais sensível (0,55 g por "vai") e mais nítido: tranco 9× (era 6×), peças soltas com menos arrasto, soltas até 0,6 s depois de parar.
 - Inclinar agora vale enquanto o toy estiver inclinado. Os olhos vão para o lado de baixo e ficam lá, e na física olhos, boca, pupilas e bochechas "pesam" para esse lado, presos pelas molas (`INCLINA_FISICA` = 3 em `main.cpp`). Em pé, girar para o lado vale para sempre; deitado, ele se acostuma com a posição em ~15 s. O tranco só puxa os olhos por ~0,5 s.
 - Comportamento ganhou os eventos `Queda` e `Virado`, o olhar do movimento e o silencioso.
 - Comandos: `movimento`, `calibrar`, `cair`, `virar`, `sacudir`.

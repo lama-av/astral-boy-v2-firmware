@@ -30,6 +30,10 @@ class Fisica {
 public:
     static constexpr float GRAV = 1800;   // editor: GRAV
     static constexpr float BORDA = 201;   // editor: BORDER
+    // Arrasto das peças soltas (o editor usa 0,8; 1,2; 0,6). Menor = o chacoalhar fica mais nítido.
+    static constexpr float ARRASTO_SOLTO = .35f;
+    static constexpr float ARRASTO_PUPILA_SOLTA = .6f;
+    static constexpr float ARRASTO_BOCHECHA_SOLTA = .35f;
 
     explicit Fisica(const Bichinho& b) : b_(b) {}
 

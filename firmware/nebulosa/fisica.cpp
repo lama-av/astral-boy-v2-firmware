@@ -26,7 +26,7 @@ void Fisica::passo(float dt, const float v[N_EIXOS], float tempo) {
     const bool livre = livre_;
     if (livre) ultimo_livre_ = tempo;
     const float ramp = limitar((tempo - ultimo_livre_) / .9f, 0, 1);
-    const float k = livre ? 0 : 30 + 150 * ramp, c = livre ? 0 : 2 * std::sqrt(k) * .95f, drag = livre ? .8f : 3;
+    const float k = livre ? 0 : 30 + 150 * ramp, c = livre ? 0 : 2 * std::sqrt(k) * .95f, drag = livre ? ARRASTO_SOLTO : 3;
     const float inert = livre ? 1 : .12f, rest = .45f + .35f * b_.pers.mola;
     // Solto, a gravidade toda puxa (editor: GRAV_ON). Preso, só a inclinação (as molas seguram).
     const float gx = livre ? gx_ : ix_, gy = livre ? gy_ : iy_;
@@ -110,8 +110,9 @@ void Fisica::passo(float dt, const float v[N_EIXOS], float tempo) {
         const float pr = limitar(v[PUPIL], .08f, .95f) * menor(v[EYE_W], v[EYE_H]) * sc;
         const float lim = maior(0, menor(v[EYE_W] * sc, v[EYE_H] * sc * limitar(v[OPEN], .2f, 1)) - pr) * .95f;
         const float kp = livre ? 0 : 40 + 160 * ramp, cp = livre ? 0 : 2 * std::sqrt(kp) * .9f, ip = livre ? 1 : .25f;
-        p.vx += (-kp * p.x - cp * p.vx - 1.2f * p.vx + gx - alx * ip) * dt;
-        p.vy += (-kp * p.y - cp * p.vy - 1.2f * p.vy + gy - aly * ip) * dt;
+        const float dp = livre ? ARRASTO_PUPILA_SOLTA : 1.2f;
+        p.vx += (-kp * p.x - cp * p.vx - dp * p.vx + gx - alx * ip) * dt;
+        p.vy += (-kp * p.y - cp * p.vy - dp * p.vy + gy - aly * ip) * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         const float d = std::hypot(p.x, p.y);
@@ -139,7 +140,7 @@ void Fisica::passo(float dt, const float v[N_EIXOS], float tempo) {
         while (dth > PI) dth -= TAU;
         while (dth < -PI) dth += TAU;
         const float kc = livre ? 0 : (30 + 150 * ramp) * .6f;
-        s.w += (Ft / dd - kc * dth - (livre ? .6f : 2 * std::sqrt(kc + 1) * .9f) * s.w) * dt;
+        s.w += (Ft / dd - kc * dth - (livre ? ARRASTO_BOCHECHA_SOLTA : 2 * std::sqrt(kc + 1) * .9f) * s.w) * dt;
         s.th += s.w * dt;
     }
     if (livre) {  // uma não passa pela outra

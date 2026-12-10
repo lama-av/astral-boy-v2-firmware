@@ -160,7 +160,7 @@ void ajuda() {
 // ---- Física do rosto ----
 // O tranco de verdade (em g) vezes este ganho vira força no rosto. 1 seria a mesma escala da
 // gravidade do editor (1 g = 1800); o "Chacoalhar" do editor é bem mais forte que uma mão.
-constexpr float GANHO_TRANCO = 6.f;
+constexpr float GANHO_TRANCO = 9.f;
 constexpr float INCLINA_FISICA = 3.f;  // inclinado 1 g: o rosto pesa ~30 (de 412) para o lado de baixo
 bool tem_movimento = false;
 bool gravidade_sempre = false;
@@ -212,7 +212,7 @@ void forcas_da_fisica(double agora, float dt) {
     ax += dax, ay += day;
 
     // As peças se soltam só chacoalhando de verdade (vai e volta), não ao inclinar.
-    if (chacoalhando || agora < d.ate) solto_ate = agora + .4;  // editor: até 0,4 s depois
+    if (chacoalhando || agora < d.ate) solto_ate = agora + .6;  // editor: até 0,4 s depois
     anim->sentir(gx, gy, ax, ay, gravidade_sempre || agora < solto_ate, ix, iy);
 }
 
