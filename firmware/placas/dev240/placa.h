@@ -51,7 +51,8 @@ bool iniciar_movimento();
 bool ler_movimento(float acel[3], float giro[3]);
 // Como o sensor está montado: para cada eixo da tela (x direita, y cima, z saindo da tela),
 // qual eixo do sensor (1, 2 ou 3) e o sinal. O comando `calibrar` descobre e mostra.
-constexpr int8_t EIXOS_MOVIMENTO[3] = {1, 2, 3};
+// Medido em 09/12/2026 (em pe: sensor x = -0,96 g; deitado: sensor z = +0,94 g).
+constexpr int8_t EIXOS_MOVIMENTO[3] = {2, -1, 3};
 
 // Lê o que chegou pelo monitor serial (entrada COM ou USB nativa), sem esperar.
 // Devolve quantos bytes foram escritos em `destino` (0 se não chegou nada).
