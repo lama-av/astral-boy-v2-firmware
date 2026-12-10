@@ -137,7 +137,7 @@ int main() {
             m.aperta_boot(.1);
             m.anda(.15);
         }
-        confere(m.rosto() == "assustado", "7 apertos em 3 s: tonto (assustado ate a pose tonto existir)", m.rosto());
+        confere(m.rosto() == "tonto", "7 apertos em 3 s: tonto", m.rosto());
         m.anda(8);
         for (int i = 0; i < 7; i++) {
             m.aperta_boot(.1);

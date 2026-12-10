@@ -335,7 +335,7 @@ void teste_comportamento() {
     }
     const std::string rosto = B.poses[anim.pose()].id;
     confere(c.dancando(agora) && anim.dancando(), "musica: dancando", rosto);
-    confere(rosto == "feliz", "rosto feliz enquanto danca (a pose dancando chega na etapa 6)", rosto);
+    confere(rosto == "dancando", "rosto dancando enquanto danca", rosto);
     confere(c.humor() > humor0, "musica alegra", fmt("humor %.1f -> %.1f", humor0, c.humor()));
     anda(4);
     confere(!c.dancando(agora) && !anim.dancando(), "3 s sem musica: para de dancar");

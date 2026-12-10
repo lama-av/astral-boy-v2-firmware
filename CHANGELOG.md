@@ -2,6 +2,13 @@
 
 Mais recente primeiro.
 
+## 0.7.1 — em teste (etapa 6: as 4 poses que faltavam)
+
+- Poses tonto, dançando, comendo e faminto, feitas na Nebulosa 0.15.0 (`SPECIES0`, só ajustes de eixos) e exportadas para `pacote_teste.h` e `bichinho_teste.h`.
+- O teste dourado continua 1.003 de 1.003 iguais; os rostos não mudaram, só entraram as 4 poses.
+- Sacudir ou 7 apertos no BOOT agora mostram a pose tonto (antes: assustado); dançar mostra a pose dançando (antes: feliz). Comendo e faminto ficam no comando `pose` até existir o sistema de comida.
+- Compilado com o ESP-IDF v6.1 e gravado na dev240: 13 poses, 31 a 32 quadros por segundo. Ainda não vistas pelo Raphael na tela.
+
 ## 0.7.0 — parte 1 aprovada (etapa 7, parte 1: MPU6050)
 
 - Movimento (`firmware/movimento/`): olhos que escorregam ao inclinar; sacudir = tonto; queda = susto; batidinha = cutucada; de cabeça para baixo por 2 s = emburrado e silencioso rápido (liga/desliga o som). Caminhar e correr não contam.

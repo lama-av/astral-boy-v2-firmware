@@ -39,8 +39,8 @@ Comportamento::Comportamento(nebulosa::Animador& anim, const nebulosa::Bichinho&
     p_bravo_ = pose_ou("bravo", "neutro");
     p_carinho_ = pose_ou("carinho", "feliz");
     p_saudade_ = pose_ou("saudade", "neutro");
-    p_tonto_ = pose_ou("tonto", "assustado");  // a pose tonto chega na etapa 6
-    p_danca_ = pose_ou("dancando", "feliz");   // a pose dançando também
+    p_tonto_ = pose_ou("tonto", "assustado");  // espécies sem a pose tonto usam assustado
+    p_danca_ = pose_ou("dancando", "feliz");   // e sem dançando, feliz
     // Personalidade: o inquieto irrita com menos cutucadas e se acalma mais devagar.
     const float r = limitar(b.pers.restless, 0, 1);
     limiar_bravo_ = 4 + int(std::floor(2 * (.5f - r) + .5f));  // 3 a 5; o padrão (0,31) dá 4

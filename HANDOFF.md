@@ -6,9 +6,9 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** 0.7.0 (etapa 7, **parte 1: MPU6050**), **parte 1 aprovada pelo Raphael na placa em 09/12/2026**: inclinar, chacoalhar e a física conferidos com a mão; eixos calibrados. A etapa 7 só fecha com VCNL4040, DRV2605L e LED, que ainda não chegaram (ver "Etapa 7" abaixo). 0.6.0 (etapa 6, parte 1: sorteio na placa) em teste. A etapa 6 ainda não fecha: faltam as decisões do Raphael (ver "Etapa 6" abaixo). 0.5.0 e 0.4.0 em teste (falta o Raphael testar palma, música, toque e BOOT). 0.3.0, 0.2.0 e 0.1.0 aprovadas. Faltam ele juntar as branches na `main` e criar as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
+- **Versão:** 0.7.1, **em teste**: as 4 poses que faltavam na etapa 6 (tonto, dançando, comendo, faminto), feitas na Nebulosa 0.15.0 e exportadas. 0.7.0 (etapa 7, **parte 1: MPU6050**), **parte 1 aprovada pelo Raphael na placa em 09/12/2026**: inclinar, chacoalhar e a física conferidos com a mão; eixos calibrados. A etapa 7 só fecha com VCNL4040, DRV2605L e LED, que ainda não chegaram (ver "Etapa 7" abaixo). 0.6.0 (etapa 6, parte 1: sorteio na placa) em teste. A etapa 6 ainda não fecha: faltam as decisões do Raphael (ver "Etapa 6" abaixo). 0.5.0 e 0.4.0 em teste (falta o Raphael testar palma, música, toque e BOOT). 0.3.0, 0.2.0 e 0.1.0 aprovadas. Faltam ele juntar as branches na `main` e criar as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
 - **Git local:** nada enviado ao GitHub. `main` = etapa 1 aprovada (commit `b129ee5`). Etapa 2 na branch `etapa-2-renderizador` (falta o Raphael juntar na `main` e criar as tags `v0.1.0` e `v0.2.0`). Etapa 3 na branch `etapa-3-bichinho`, feita a partir da etapa 2. Etapa 4 na branch `etapa-4-comportamento`, feita a partir da etapa 3. Etapa 5 na branch `etapa-5-ouvidos`, feita a partir da etapa 4. Etapa 6 na branch `etapa-6-sorteio`, feita a partir da etapa 5. Etapa 7 na branch `etapa-7-movimento`, feita a partir da etapa 6.
-- **Repositório da Nebulosa:** exportadores na branch local `toy/exportador` (editor 0.14.0, commit `0f927a9`; 0.13.0 era `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
+- **Repositório da Nebulosa:** exportadores na branch local `toy/exportador` (editor 0.15.0, commit `ffe7440`; 0.14.0 era `0f927a9`; 0.13.0 era `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
 
 ### Etapa 7 (0.7.0), parte 1 aprovada: movimento (MPU6050)
 
@@ -32,9 +32,9 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Ainda não congelado:** nada do `G1` nem do `Ed1` foi congelado; o código só traduz o sorteio de hoje. Se a espécie mudar, é só rodar a ferramenta de novo.
 - **Falta, e depende do Raphael (pelo roteiro, antes de congelar):**
   1. ~~Terceiro olho~~: o Raphael decidiu em 09/12/2026 deixar como está (não vai ser consertado antes de congelar).
-  2. Os 12 DNAs dos amigos da jornada (decidido em 09/12/2026 que todo signo tem amigo): desenhar os 12 na Nebulosa; o sorteio da venda vai pular esses DNAs.
-  3. Congelar o `G1` (não tem volta: regra 5). Só com o ok dele.
-  4. Desenhar as poses tonto, dançando, comendo e faminto no editor (até lá: tonto usa assustado, dançando usa feliz).
+  2. Os 12 DNAs dos amigos da jornada (decidido em 09/12/2026 que todo signo tem amigo): desenhar os 12 na Nebulosa; o sorteio da venda vai pular esses DNAs. **Adiado pelo Raphael em 10/12/2026:** não precisa agora, só antes de congelar o `G1`.
+  3. Congelar o `G1` (não tem volta: regra 5). **Decidido em 10/12/2026: só no lançamento**, como recomendado.
+  4. ~~Poses tonto, dançando, comendo e faminto~~: feitas em 10/12/2026 (0.7.1) a pedido do Raphael, só com ajustes de eixos (sem forma desenhada nova), no `SPECIES0` da Nebulosa 0.15.0. Exportadas para `pacote_teste.h` e `bichinho_teste.h`; prints em `firmware/docs/etapa3/`. O teste dourado continua 1.003 de 1.003, e o rosto de todos os bichinhos não mudou (só entraram as 4 poses no fim de cada linha). Tonto e dançando já aparecem nas reações; comendo e faminto só pelo comando `pose`, até existir o sistema de comida. O Raphael pode refinar o desenho delas no editor e exportar de novo.
 - **De onde vem o código na loja:** ainda é o padrão fixo. O arquétipo e a edição entram como parâmetro; o código do bichinho de verdade (MAC + edição, com a chave da edição) fica para quando o back-end e a bancada existirem.
 
 ### Etapa 5 (0.5.0), em teste: ouvidos e sons

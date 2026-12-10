@@ -1,5 +1,5 @@
-// GERADO pelo editor Nebulosa v0.13.0 (menu ⋯ > Exportar bichinho para o toy). Não edite à mão.
-// Bichinho AB-3F9C-21E7-P · equilibrado · petg · nível incomum · exportado em 2026-12-09
+// GERADO pelo editor Nebulosa v0.15.0 (menu ⋯ > Exportar bichinho para o toy). Não edite à mão.
+// Bichinho AB-3F9C-21E7-P · equilibrado · petg · nível incomum · exportado em 2026-12-10
 // Formato 1: ver firmware/nebulosa/especie.h.
 #pragma once
 #include "especie.h"
@@ -50,6 +50,10 @@ inline constexpr nebulosa::Pose POSES[] = {
     {"carinho", "Ronronando", {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.04f, 0.f, 0.f, 1.5f, 0.f, 0.f, 0.f, 0.f, 0.f, -0.55f, 1.f, 0.f, 0.f, 0.5f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {6, 1, 2, 3}},
     {"saudade", "Saudade", {0.f, 0.f, 0.f, 0.f, 0.f, -0.15f, -0.25f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.15f, 0.f, 0.f, 0.35f, 0.f, -0.5f, -0.5f, 0.f, 0.f, -0.2f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {0, 1, 2, 3}},
     {"astral", "Astral", {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, -0.1f, 0.f, 0.08f, 0.f, 0.f, 0.5f, 0.3f, 0.f, 0.f, -0.5f, 0.f, -0.1f, 0.f, 0.f, 1.f, 0.f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {0, 1, 2, 3}},
+    {"tonto", "Tonto", {0.f, 0.08f, 0.f, 0.f, 0.f, 0.f, -0.15f, 0.f, 0.12f, 10.f, 0.6f, 3.f, -0.4f, 0.f, 0.f, 0.f, 0.f, 0.35f, -0.25f, 0.f, 0.f, -0.15f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {0, 1, 2, 3}},
+    {"dancando", "Dançando", {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.35f, 0.1f, 0.f, 0.f, 1.5f, 0.1f, 0.f, 0.f, -0.2f, 0.f, 0.35f, 0.9f, 0.f, 0.f, 0.35f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {0, 1, 2, 3}},
+    {"comendo", "Comendo", {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, -0.2f, 0.25f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.3f, 0.15f, 0.55f, 0.35f, 0.f, 0.f, 0.25f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {0, 1, 2, 3}},
+    {"faminto", "Faminto", {0.f, 0.f, 0.f, 0.f, 0.f, -0.18f, -0.15f, 0.f, -0.1f, 0.f, 0.f, 0.f, 0.3f, 0.f, 0.f, 0.45f, -0.1f, 0.15f, -0.45f, 0.f, 0.f, -0.25f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {0, 1, 2, 3}},
 };
 
 inline constexpr nebulosa::Bichinho BICHINHO = {
@@ -63,7 +67,7 @@ inline constexpr nebulosa::Bichinho BICHINHO = {
     0,
     {0, 1, 2, 3},
     FORMAS, 7,
-    POSES, 9,
+    POSES, 13,
 };
 
 }  // namespace bichinho_teste

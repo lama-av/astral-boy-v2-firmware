@@ -1,5 +1,5 @@
-// GERADO pelo editor Nebulosa v0.13.0 (exportarPacoteToy). Não edite à mão.
-// Pacote da espécie (versão 3, genoma 1) para o sorteio G1 na placa, exportado em 2026-12-09.
+// GERADO pelo editor Nebulosa v0.15.0 (exportarPacoteToy). Não edite à mão.
+// Pacote da espécie (versão 3, genoma 1) para o sorteio G1 na placa, exportado em 2026-12-10.
 // Formato 1: ver firmware/nebulosa/sorteio.h.
 #pragma once
 #include "sorteio.h"
@@ -944,6 +944,10 @@ inline constexpr nebulosa::PosePacote POSES[] = {
     {"carinho", "Ronronando", {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.04f, 0.f, 0.f, 1.5f, 0.f, 0.f, 0.f, 0.f, 0.f, -0.55f, 1.f, 0.f, 0.f, 0.5f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {1, -1, -1, -1}},
     {"saudade", "Saudade", {0.f, 0.f, 0.f, 0.f, 0.f, -0.15f, -0.25f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.15f, 0.f, 0.f, 0.35f, 0.f, -0.5f, -0.5f, 0.f, 0.f, -0.2f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {-1, -1, -1, -1}},
     {"astral", "Astral", {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, -0.1f, 0.f, 0.08f, 0.f, 0.f, 0.5f, 0.3f, 0.f, 0.f, -0.5f, 0.f, -0.1f, 0.f, 0.f, 1.f, 0.f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {-1, -1, -1, -1}},
+    {"tonto", "Tonto", {0.f, 0.08f, 0.f, 0.f, 0.f, 0.f, -0.15f, 0.f, 0.12f, 10.f, 0.6f, 3.f, -0.4f, 0.f, 0.f, 0.f, 0.f, 0.35f, -0.25f, 0.f, 0.f, -0.15f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {-1, -1, -1, -1}},
+    {"dancando", "Dançando", {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.35f, 0.1f, 0.f, 0.f, 1.5f, 0.1f, 0.f, 0.f, -0.2f, 0.f, 0.35f, 0.9f, 0.f, 0.f, 0.35f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {-1, -1, -1, -1}},
+    {"comendo", "Comendo", {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, -0.2f, 0.25f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.3f, 0.15f, 0.55f, 0.35f, 0.f, 0.f, 0.25f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {-1, -1, -1, -1}},
+    {"faminto", "Faminto", {0.f, 0.f, 0.f, 0.f, 0.f, -0.18f, -0.15f, 0.f, -0.1f, 0.f, 0.f, 0.f, 0.3f, 0.f, 0.f, 0.45f, -0.1f, 0.15f, -0.45f, 0.f, 0.f, -0.25f}, {0.f, 0.f, 0.f, 0.f, 0.f}, {-1, -1, -1, -1}},
 };
 
 inline constexpr nebulosa::Pacote PACOTE = {
@@ -955,7 +959,7 @@ inline constexpr nebulosa::Pacote PACOTE = {
     {{100., 100.}, {22., 35.}, {5., 12.}, {1.2, 4.}, {0.25, 1.2}},
     {55., 45.}, {35., 50.},
     FORMAS, 174,
-    POSES, 9,
+    POSES, 13,
 };
 
 }  // namespace pacote_teste
