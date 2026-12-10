@@ -19,7 +19,7 @@ namespace comportamento {
 // seriais e, nas próximas etapas, os ouvidos e o acelerômetro chamam evento() direto.
 enum class Evento {
     Cutucada,  // toque rápido no sensor de toque
-    Carinho,   // segurar o toque (ou o BOOT)
+    Carinho,   // segurar o toque (o BOOT não faz carinho)
     Chamado,   // apertar o BOOT
     Tonto,     // apertar o BOOT sem parar
     Barulho,   // barulho alto de repente

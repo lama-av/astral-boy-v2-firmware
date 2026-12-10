@@ -20,7 +20,8 @@
 // Da etapa 4:
 //   Sensor de toque: toque rápido = cutucada (surpresa, depois fecha o olho, depois bravo);
 //                    segurar = carinho (e ronrona se continuar segurando).
-//   Botão BOOT: apertar = chamado (olha para você); 7 apertos em 3 s = tonto; segurar = carinho.
+//   Botão BOOT: apertar = chamado (olha para você); 7 apertos em 3 s = tonto; segurar 5 s =
+//               bichinho novo (feature de teste; o carinho é só do toque).
 //   Monitor serial: `ajuda` lista os comandos (cutucar, carinho, chamar, tonto, barulho,
 //                   sozinho, estado, pose <nome>, pose auto; e da etapa 5: dancar,
 //                   som <nome>, ouvidos, testar ouvidos; e da etapa 6: nascer).

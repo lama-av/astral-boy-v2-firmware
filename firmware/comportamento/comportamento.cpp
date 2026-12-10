@@ -258,7 +258,9 @@ void Comportamento::entradas(bool toque, bool boot, double agora) {
     if (!toque && toque_.antes && !toque_.segurou) evento(Evento::Cutucada, agora);
     toque_.antes = toque;
 
-    // BOOT: apertar = chamado; 7 apertos em 3 s = tonto; segurar = carinho (v1).
+    // BOOT: apertar = chamado; 7 apertos em 3 s = tonto. Segurar não é carinho (o carinho é só do
+    // toque): segurar 5 s faz nascer um bichinho novo, e isso mora no main.cpp (feature de teste).
+    // Segurar e soltar não vira chamado.
     if (boot && !boot_.antes) {
         boot_.desde = agora;
         boot_.segurou = false;
@@ -271,10 +273,7 @@ void Comportamento::entradas(bool toque, bool boot, double agora) {
             evento(Evento::Tonto, agora);
         }
     }
-    if (boot && !boot_.segurou && agora - boot_.desde >= SEGURAR) {
-        boot_.segurou = true;
-        evento(Evento::Carinho, agora);
-    }
+    if (boot && !boot_.segurou && agora - boot_.desde >= SEGURAR) boot_.segurou = true;
     if (!boot && boot_.antes && !boot_.segurou && apertos_ == 1) evento(Evento::Chamado, agora);
     boot_.antes = boot;
 }

@@ -2,7 +2,12 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.7.3 — em teste (bichinho novo segurando o BOOT)
+## 2.0.0-etapa.7.4 — em teste (BOOT sem carinho)
+
+- Segurar o BOOT não faz mais carinho: só o bichinho novo aos 5 s. O carinho fica só no toque. Soltar depois de segurar não vira chamado.
+- Teste no PC atualizado (`teste_comportamento.cpp`): passou. Compilado e gravado na dev240.
+
+## 2.0.0-etapa.7.3 — testada pelo Raphael (bichinho novo segurando o BOOT)
 
 - Segurar o BOOT por 5 s, a qualquer hora, faz nascer um bichinho sorteado (antes disso é o carinho de sempre). Saiu a janela de 3 s ao ligar da 7.2.
 - Compilado e gravado na dev240; memória, `nascer novo` e `nascer padrao` conferidos pelo monitor. Segurar o BOOT de verdade ainda não testado.

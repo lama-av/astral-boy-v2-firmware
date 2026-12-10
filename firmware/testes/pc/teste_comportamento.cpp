@@ -145,8 +145,12 @@ int main() {
         }
         confere(m.rosto() != "assustado", "tonto no maximo a cada 20 s", m.rosto());
         m.anda(25);
+        const std::string antes = m.rosto();
         m.aperta_boot(1);
-        confere(m.rosto() == "feliz" || m.rosto() == "carinho", "segurar o BOOT: carinho", m.rosto());
+        m.anda(.1);
+        // segurar o BOOT não é carinho (só o toque) nem chamado ao soltar; segurar 5 s faz nascer
+        // um bichinho novo, mas isso fica no main.cpp (feature de teste da placa)
+        confere(m.rosto() == antes && m.rosto() != "carinho", "segurar o BOOT: nem carinho nem chamado", m.rosto());
     }
     {
         std::printf("barulho (v1)\n");
