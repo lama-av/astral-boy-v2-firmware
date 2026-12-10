@@ -17,13 +17,14 @@ O toy fala com o mundo por pontes: o **rádio** (outros Astral Boys), a **tela**
 
 ```
 firmware/
-  main/            app_main
-  placas/dev240/   tela ST7789, depois toque, MPU6050, áudio da protoboard
+  main/            app_main, sensores, áudio, pacote da espécie exportado do editor
+  placas/dev240/   tela ST7789, BOOT, microfone, alto-falante, MPU6050 da protoboard
   placas/ws146c/   (futuro) tela SPD2010 redonda, touch, QMI8658, PCF85063
-  nebulosa/        (etapa 2+) motor de rostos em C++
-  servicos/        (etapa 4+) ouvidos e sons da v1, eventos, console serial, memória
-  app/             (etapa 4+) comportamento, estados, coleção
-  dados/           (etapa 3+) especie.json exportado do editor
+  nebulosa/        motor de rostos em C++: desenho, sorteio, rosto, animador, física
+  comportamento/   eventos, reações, humor (depois: estados, coleção)
+  ouvidos/ sons/   ouvidos e sons da v1
+  movimento/       gestos do acelerômetro
+  (depois)         rádio, fila do ninho, memória da coleção
 ```
 
 - **Interface da placa (`placa.h`):** o único lugar que conhece chips e pinos. Portar para a Waveshare = escrever `placas/ws146c`.

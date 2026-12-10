@@ -14,7 +14,7 @@ O que deve aparecer: o bichinho AB-3F9C-21E7-P vivo, a 30 quadros por segundo: r
 
 No monitor: `Astral Boy v2 - versao 0.3.0` ao ligar, a lista de poses e, a cada segundo, `NN quadros por segundo | por quadro: animar X ms, desenhar Y ms (cantos C, conversao V), esperar a tela Z ms | pose P`. O alto-falante fica mudo nesta etapa.
 
-Para trocar de pose, digite no monitor e aperte Enter: `pose feliz` (ou `assustado`, `sono`, `curioso`, `bravo`, `carinho`, `saudade`, `astral`, `neutro`). `pose` sozinho lista as poses. Sem digitar: cada apertada no botão **BOOT** passa para a próxima pose.
+Para trocar de pose, digite no monitor e aperte Enter: `pose feliz` (ou `assustado`, `sono`, `curioso`, `bravo`, `carinho`, `saudade`, `astral`, `neutro`). `pose` sozinho lista as poses. (Até a etapa 3 o BOOT trocava de pose; desde a etapa 4 ele é o "chamado".)
 
 Para digitar no monitor: no terminal do VS Code com o ESP-IDF, rode `idf.py -p COM8 monitor`, digite o comando e aperte Enter (as letras podem não aparecer enquanto digita). Ctrl + ] sai do monitor. O rosto vai até a pose pelas molas, e as formas (olho de sono, boca em anel) se transformam devagar.
 
@@ -65,10 +65,14 @@ O que deve aparecer: um círculo azul-escuro do tamanho da tela, com os quatro c
 
 ```
 firmware/
-  main/            app_main, o bichinho exportado (bichinho_teste.h) e o rosto da etapa 2 (rosto_teste.h)
-  nebulosa/        desenhador, formato do bichinho, rosto e animador (C++ puro, roda no PC)
-  placas/dev240/   tudo que é da placa de teste: pinos, tela; depois toque, MPU6050, áudio
-  testes/pc/       testes no PC (desenhador e bichinho), com as referências do editor
+  main/            app_main, sensores, áudio, o pacote da espécie (pacote_teste.h) e o bichinho exportado
+  nebulosa/        desenhador, sorteio, rosto, animador e física (C++ puro, roda no PC)
+  comportamento/   eventos, reações, humor, saudade
+  ouvidos/         susto e música (volume e batida, na hora; nada gravado)
+  sons/            jingle, susto, carinho, música da dança
+  movimento/       acelerômetro: olhar, inclinar, chacoalhar, queda, virado
+  placas/dev240/   tudo que é da placa de teste: tela, BOOT, microfone, alto-falante, MPU6050, serial
+  testes/pc/       testes no PC, com as referências do editor (rodar.ps1)
   docs/            imagens de referência
 ```
 
