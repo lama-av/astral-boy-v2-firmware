@@ -2,9 +2,9 @@
 
 Firmware novo em ESP-IDF, sem o XiaoZhi (ADR-004). Começa na placa de teste **dev240** (ESP32-S3 N16R8 + tela ST7789 de 240 × 240 na protoboard) e depois ganha a pasta `placas/ws146c` para a Waveshare 1.46C.
 
-## Feature de teste (2.0.0-etapa.7.4): bichinho novo segurando o BOOT
+## Feature de teste (2.0.0-etapa.7.5): o BOOT só faz bichinho novo
 
-A qualquer hora, segure o **BOOT** por 5 s (segurar o BOOT não faz carinho: o carinho é só do toque); aos 5 s nasce um bichinho novo, sorteado (ele olha para você e toca a musiquinha). O bichinho fica guardado na memória do chip e volta ao ligar. Não segure o BOOT enquanto aperta o RESET: assim a placa entra no modo de gravação.
+O **BOOT** tem uma função só: segure por 0,6 s (o mesmo tempo do carinho no toque), a qualquer hora, e nasce um bichinho novo, sorteado (ele olha para você e toca a musiquinha). O bichinho fica guardado na memória do chip e volta ao ligar. Não segure o BOOT enquanto aperta o RESET: assim a placa entra no modo de gravação.
 
 No monitor: `nascer novo` sorteia, `nascer padrao` volta ao `AB-3F9C-21E7-P`; toda troca fica guardada. Para tirar a função: `TESTE_NASCER_NO_BOOT = false` em `main/main.cpp` (no lançamento, o bichinho de cada toy é o nativo, do MAC + edição).
 
@@ -83,7 +83,7 @@ firmware/
 | Tela ST7789 (SPI) | CLK 4 · MOSI 5 · CS 6 · DC 7 · RST 15 · luz de fundo 16 |
 | Microfone INMP441 | WS 11 · SCK 10 · DIN 12 |
 | Amplificador MAX98357A | DOUT 8 · BCLK 17 · LRCK 18 |
-| Toque TTP223 (saiu do projeto em 09/12/2026; lido enquanto estiver na protoboard) | 13 |
+| Toque TTP223 (fora do produto final; na protoboard faz todas as interações) | 13 |
 | Botão BOOT | 0 |
 | Divisor da bateria | 9 |
 | MPU6050 (I2C) | SDA 14 · SCL 21 (o 9 está com o divisor da bateria) |

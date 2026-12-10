@@ -9,7 +9,7 @@ Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? E
 | 12 amigos da jornada | Adiados: desenhar só antes de congelar o `G1` |
 | Congelar o `G1` | Só no lançamento (recomendação seguida pelo Raphael) |
 | Poses tonto, dançando, comendo e faminto | Feitas por ajuste de eixos no `SPECIES0` (Nebulosa 0.15.0), a pedido do Raphael |
-| BOOT sem carinho | Segurar o BOOT só faz o bichinho novo (5 s); o carinho fica só no toque |
+| BOOT na dev240 | Só faz bichinho novo, segurando 0,6 s (o tempo do carinho). Todas as outras interações pelo módulo de toque; chamado e tonto saem do BOOT |
 | Bichinho novo (teste) | Feature de teste na dev240: segurar o BOOT 5 s a qualquer hora (substitui a janela de 3 s ao ligar, do mesmo dia); sai antes do lançamento |
 
 ## 2026-12-09 (Bíblia; fonte: `handoff-biblia-0912.md`, aba Conselho de Design)

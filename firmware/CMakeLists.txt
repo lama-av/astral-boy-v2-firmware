@@ -13,7 +13,7 @@ set(EXTRA_COMPONENT_DIRS
 
 # VersÃ£o do firmware (2.0.0-etapa.N atÃ© o lanÃ§amento; correÃ§Ã£o: .1, .2...). Ãšnica fonte; ver docs/PROCESSO.md.
 # 0.7.1 = 2.0.0-etapa.7.1 na numeraÃ§Ã£o nova (BÃ­blia de 09/12/2026).
-set(PROJECT_VER "2.0.0-etapa.7.4")
+set(PROJECT_VER "2.0.0-etapa.7.5")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(astral_boy_v2)

@@ -2,7 +2,13 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.7.4 — em teste (BOOT sem carinho)
+## 2.0.0-etapa.7.5 — em teste (BOOT só para bichinho novo)
+
+- O BOOT tem uma função só: segurar 0,6 s (o tempo do carinho) faz nascer um bichinho novo. Todas as outras interações são pelo módulo de toque.
+- Chamado e tonto saíram do BOOT: ficam nos comandos `chamar` e `tonto`, e tonto também sacudindo. `Comportamento::entradas` agora recebe só o toque.
+- Teste no PC atualizado: passou. Compilado e gravado na dev240.
+
+## 2.0.0-etapa.7.4 — substituída pela 7.5 (BOOT sem carinho)
 
 - Segurar o BOOT não faz mais carinho: só o bichinho novo aos 5 s. O carinho fica só no toque. Soltar depois de segurar não vira chamado.
 - Teste no PC atualizado (`teste_comportamento.cpp`): passou. Compilado e gravado na dev240.

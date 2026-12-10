@@ -61,7 +61,7 @@ O reconhecedor de gestos vive em `servicos/` e transforma toque, IMU e proximida
 | Passos | IMU | Jornada e ovo (v2.1) |
 | Palma, música, silêncio | Microfone | Susto, dança, sono |
 
-Na dev240, o botão BOOT faz o papel do touch e o monitor serial simula o resto (o TTP223 saiu do projeto).
+Na dev240, o módulo de toque (TTP223, só na protoboard) faz o papel do touch, o BOOT só faz nascer um bichinho novo (teste) e o monitor serial simula o resto.
 
 ### Saída: quatro canais, cada um com uma função
 

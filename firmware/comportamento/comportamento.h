@@ -15,13 +15,14 @@
 
 namespace comportamento {
 
-// Coisas que acontecem. Os gestos dos botões viram estes eventos em entradas(); os comandos
-// seriais e, nas próximas etapas, os ouvidos e o acelerômetro chamam evento() direto.
+// Coisas que acontecem. Os gestos do toque viram estes eventos em entradas(); os comandos
+// seriais, os ouvidos e o acelerômetro chamam evento() direto. O BOOT não entra aqui: na dev240
+// ele só faz nascer um bichinho novo (feature de teste, em main.cpp).
 enum class Evento {
     Cutucada,  // toque rápido no sensor de toque
-    Carinho,   // segurar o toque (o BOOT não faz carinho)
-    Chamado,   // apertar o BOOT
-    Tonto,     // apertar o BOOT sem parar
+    Carinho,   // segurar o toque
+    Chamado,   // ele olha para você (comando `chamar`; o BOOT não chama mais)
+    Tonto,     // sacudir demais (acelerômetro) ou comando `tonto`
     Barulho,   // barulho alto de repente
     Queda,     // acelerômetro: caiu (queda livre)
     Virado,    // acelerômetro: de cabeça para baixo por 2 s (emburra e liga/desliga o silêncio)
@@ -36,9 +37,9 @@ public:
     Comportamento(nebulosa::Animador& anim, const nebulosa::Bichinho& b, Aviso aviso = nullptr,
                   uint32_t semente = 7);
 
-    // Estado dos botões neste quadro (true = apertado). Reconhece cutucada, carinho, chamado
-    // e tonto. `agora` em segundos desde que ligou.
-    void entradas(bool toque, bool boot, double agora);
+    // Estado do toque neste quadro (true = encostando). Reconhece cutucada e carinho.
+    // `agora` em segundos desde que ligou.
+    void entradas(bool toque, double agora);
 
     // Um evento direto (comandos seriais, ouvidos, acelerômetro).
     void evento(Evento e, double agora);
@@ -80,9 +81,6 @@ public:
     // Números das regras (públicos para o teste no PC conferir).
     static constexpr double SOZINHO_ATE_SAUDADE = 3 * 3600.0;  // v1: 3 h sem ninguém
     static constexpr float SEGURAR = 0.6f;  // soltar antes disso = cutucada; segurar = carinho
-    static constexpr int TONTO_APERTOS = 7;       // v1: 7 apertos em 3 s
-    static constexpr double TONTO_JANELA = 3.0;
-    static constexpr double TONTO_DESCANSO = 20.0;  // v1: no máximo a cada 20 s
     static constexpr int CARINHO_DEMAIS = 5;      // v1: 5 carinhos em 40 s = "chega!"
     static constexpr double CARINHO_JANELA = 40.0;
 
@@ -126,11 +124,6 @@ private:
     double janela_carinho_ = -1e9;
     bool beijinho_ = false;
 
-    // BOOT sem parar
-    int apertos_ = 0;
-    double janela_apertos_ = -1e9;
-    double ultimo_tonto_ = -1e9;
-
     // vida própria
     double prox_vida_ = 60;
 
@@ -140,12 +133,12 @@ private:
     double danca_batida_ = 0;
     double ultimo_bonus_musica_ = -1e9;
 
-    // botões
+    // toque
     struct Botao {
         bool antes = false;
         double desde = 0;
         bool segurou = false;
-    } toque_, boot_;
+    } toque_;
 };
 
 }  // namespace comportamento

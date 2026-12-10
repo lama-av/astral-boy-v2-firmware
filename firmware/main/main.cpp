@@ -1,6 +1,7 @@
 // Astral Boy v2 — Etapa 7: movimento
-// Feature de teste (2.0.0-etapa.7.3): segurar o BOOT por 5 s faz nascer um bichinho novo; ao
-// ligar, volta o último (guardado na memória). Ver TESTE_NASCER_NO_BOOT.
+// Feature de teste (2.0.0-etapa.7.5): o BOOT só faz nascer um bichinho novo (segurar 0,6 s, o
+// tempo do carinho); todo o resto é pelo toque. Ao ligar, volta o último (guardado na memória).
+// Ver TESTE_NASCER_NO_BOOT.
 // O acelerômetro (MPU6050) dá vida ao corpo do bichinho:
 //   inclinar ou dar um tranco = os olhos escorregam para o lado de baixo e voltam ao meio;
 //   sacudir demais = tonto; cair = susto; de cabeça para baixo por 2 s = emburra e liga/desliga o
@@ -20,8 +21,8 @@
 // Da etapa 4:
 //   Sensor de toque: toque rápido = cutucada (surpresa, depois fecha o olho, depois bravo);
 //                    segurar = carinho (e ronrona se continuar segurando).
-//   Botão BOOT: apertar = chamado (olha para você); 7 apertos em 3 s = tonto; segurar 5 s =
-//               bichinho novo (feature de teste; o carinho é só do toque).
+//   Botão BOOT: só faz nascer um bichinho novo (segurar 0,6 s; feature de teste). Chamado e tonto
+//               ficam nos comandos `chamar` e `tonto` (e tonto também sacudindo).
 //   Monitor serial: `ajuda` lista os comandos (cutucar, carinho, chamar, tonto, barulho,
 //                   sozinho, estado, pose <nome>, pose auto; e da etapa 5: dancar,
 //                   som <nome>, ouvidos, testar ouvidos; e da etapa 6: nascer).
@@ -87,13 +88,13 @@ void contar_bichinho() {
 }
 
 // ---- Feature de teste: bichinho novo segurando o BOOT ----
-// Segurar o BOOT por SEGURAR_NASCER segundos, a qualquer hora, faz nascer um bichinho sorteado
-// (antes disso o segurar é o carinho de sempre). O bichinho atual fica guardado na memória do
-// chip (área "nvs") e volta ao ligar.
+// Segurar o BOOT por SEGURAR_NASCER segundos (o mesmo tempo do carinho no toque), a qualquer
+// hora, faz nascer um bichinho sorteado. O BOOT não faz mais nada: as interações são pelo toque.
+// O bichinho atual fica guardado na memória do chip (área "nvs") e volta ao ligar.
 // Qualquer troca pelo `nascer` também fica guardada. Só para teste: no lançamento o bichinho
 // de cada toy é o nativo (hash do MAC + edição) e isto sai.
 constexpr bool TESTE_NASCER_NO_BOOT = true;
-constexpr double SEGURAR_NASCER = 5.0;
+constexpr double SEGURAR_NASCER = Comportamento::SEGURAR;
 constexpr const char* MEMORIA_TESTE = "teste";  // nome da gaveta na memória
 
 void guardar_bichinho(const nebulosa::Nascido& n) {
@@ -215,7 +216,7 @@ void ajuda() {
     ESP_LOGI(TAG, "Som: dancar | som jingle|susto|carinho|danca | ouvidos (numeros a cada 10 s) | "
                   "testar ouvidos (ele escuta a propria musica)");
     ESP_LOGI(TAG, "Bichinho: nascer (mostra) | nascer <codigo> [arquetipo] [edicao] | nascer novo | nascer padrao%s",
-             TESTE_NASCER_NO_BOOT ? " | segurar o BOOT 5 s = bichinho novo" : "");
+             TESTE_NASCER_NO_BOOT ? " | segurar o BOOT = bichinho novo" : "");
     ESP_LOGI(TAG, "Movimento: movimento (numeros do sensor) | calibrar | cair | virar | sacudir | chacoalhar | "
                   "gravidade");
     listar_poses();
@@ -462,11 +463,11 @@ extern "C" void app_main(void) {
     bool avisou_estouro = false;
     // Feature de teste: segurar o BOOT por SEGURAR_NASCER s = bichinho novo (ver TESTE_NASCER_NO_BOOT).
     double boot_desde = -1;   // quando o BOOT foi apertado (-1 = solto)
-    bool boot_preso = false;  // o aperto que fez nascer não vira mais nada até soltar
+    bool boot_preso = false;  // já fez nascer neste aperto: espera soltar
     while (true) {
         const int64_t t0 = esp_timer_get_time();
         const double agora = audio::agora();  // o mesmo relógio dos ouvidos
-        bool boot = placa::botao_boot();
+        const bool boot = placa::botao_boot();
         if (!boot) boot_desde = -1;
         else if (boot_desde < 0) boot_desde = agora;
         if (TESTE_NASCER_NO_BOOT && boot && !boot_preso && agora - boot_desde >= SEGURAR_NASCER) {
@@ -480,8 +481,7 @@ extern "C" void app_main(void) {
             }
             boot_preso = true;
         }
-        if (boot_preso && !boot) boot_preso = false;
-        if (boot_preso) boot = false;
+        if (!boot) boot_preso = false;
         ler_comandos(agora);
         for (audio::Ouvido o; audio::proximo(o);) {
             if (o.tipo == ouvidos::Ouviu::Susto)
@@ -495,7 +495,7 @@ extern "C" void app_main(void) {
             sensores::olhar(ox, oy);
             comp->olhos_movimento(ox, oy);
         }
-        comp->entradas(placa::toque(), boot, agora);
+        comp->entradas(placa::toque(), agora);
         comp->passo(agora);
         forcas_da_fisica(agora, std::fmin(.05f, float(t0 - ultimo) / 1e6f));
         anim->passo(float(t0 - ultimo) / 1e6f);

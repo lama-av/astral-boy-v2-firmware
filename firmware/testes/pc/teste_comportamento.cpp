@@ -25,13 +25,13 @@ struct Mundo {
     nebulosa::Animador anim{B, 99};
     Comportamento c{anim, B, avisar, 5};
     double agora = 0;
-    bool toque = false, boot = false;
+    bool toque = false;
     // anda `seg` segundos com os botões como estão
     void anda(double seg) {
         const int n = int(std::lround(seg * 30));
         for (int i = 0; i < n; i++) {
             agora += 1.0 / 30;
-            c.entradas(toque, boot, agora);
+            c.entradas(toque, agora);
             c.passo(agora);
             anim.passo(1.f / 30);
         }
@@ -40,12 +40,6 @@ struct Mundo {
         toque = true;
         anda(seg);
         toque = false;
-        anda(1.0 / 30);
-    }
-    void aperta_boot(double seg) {
-        boot = true;
-        anda(seg);
-        boot = false;
         anda(1.0 / 30);
     }
     std::string rosto() const { return B.poses[anim.pose()].id; }
@@ -127,30 +121,18 @@ int main() {
         confere(m.c.irritacao() == 0, "carinho apaga a irritacao");
     }
     {
-        std::printf("botao BOOT (v1)\n");
+        // O BOOT saiu do comportamento: na dev240 ele só faz nascer um bichinho novo (main.cpp).
+        // Chamado e tonto continuam como eventos (comandos `chamar` e `tonto`, e sacudir).
+        std::printf("chamado e tonto (sem o BOOT)\n");
         Mundo m;
         m.anda(1);
-        m.aperta_boot(.1);
-        confere(m.rosto() == "feliz", "apertar: chamado (olha e sorri)", m.rosto());
-        m.anda(4);
-        for (int i = 0; i < 7; i++) {
-            m.aperta_boot(.1);
-            m.anda(.15);
-        }
-        confere(m.rosto() == "tonto", "7 apertos em 3 s: tonto", m.rosto());
-        m.anda(8);
-        for (int i = 0; i < 7; i++) {
-            m.aperta_boot(.1);
-            m.anda(.15);
-        }
-        confere(m.rosto() != "assustado", "tonto no maximo a cada 20 s", m.rosto());
-        m.anda(25);
-        const std::string antes = m.rosto();
-        m.aperta_boot(1);
+        m.c.evento(Evento::Chamado, m.agora);
         m.anda(.1);
-        // segurar o BOOT não é carinho (só o toque) nem chamado ao soltar; segurar 5 s faz nascer
-        // um bichinho novo, mas isso fica no main.cpp (feature de teste da placa)
-        confere(m.rosto() == antes && m.rosto() != "carinho", "segurar o BOOT: nem carinho nem chamado", m.rosto());
+        confere(m.rosto() == "feliz", "chamado: olha e sorri", m.rosto());
+        m.anda(4);
+        m.c.evento(Evento::Tonto, m.agora);
+        m.anda(.1);
+        confere(m.rosto() == "tonto", "tonto", m.rosto());
     }
     {
         std::printf("barulho (v1)\n");

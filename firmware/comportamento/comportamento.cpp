@@ -161,7 +161,7 @@ void Comportamento::evento(Evento e, double agora) {
             }
             break;
         }
-        case Evento::Chamado: {  // apertar o BOOT: ele olha para você
+        case Evento::Chamado: {  // comando `chamar`: ele olha para você
             if (boas_vindas(agora)) break;
             anim_.olhar_para(0, .1f, 2.5f);
             if (humor_ < 30)
@@ -170,10 +170,9 @@ void Comportamento::evento(Evento e, double agora) {
                 reagir(p_feliz_, 2.5, agora, "Oi!");
             break;
         }
-        case Evento::Tonto: {  // v1 OnButtonPress(): muitos apertos seguidos
+        case Evento::Tonto: {  // sacudir demais (na v1: muitos apertos no botão)
             interagiu(agora);
             saudade_ = false;
-            ultimo_tonto_ = agora;
             humor_ = limitar(humor_ - 2, 0, 100);
             reagir(p_tonto_, 6, agora, "Para, para... to tonto!");
             break;
@@ -238,7 +237,7 @@ void Comportamento::dancar(double agora) {
     avisar("Reacao: dancando a musica dele (%.0f s)", segundos);
 }
 
-void Comportamento::entradas(bool toque, bool boot, double agora) {
+void Comportamento::entradas(bool toque, double agora) {
     // Sensor de toque: soltar antes de SEGURAR = cutucada; segurar = carinho.
     if (toque && !toque_.antes) {
         toque_.desde = agora;
@@ -257,25 +256,6 @@ void Comportamento::entradas(bool toque, bool boot, double agora) {
     }
     if (!toque && toque_.antes && !toque_.segurou) evento(Evento::Cutucada, agora);
     toque_.antes = toque;
-
-    // BOOT: apertar = chamado; 7 apertos em 3 s = tonto. Segurar não é carinho (o carinho é só do
-    // toque): segurar 5 s faz nascer um bichinho novo, e isso mora no main.cpp (feature de teste).
-    // Segurar e soltar não vira chamado.
-    if (boot && !boot_.antes) {
-        boot_.desde = agora;
-        boot_.segurou = false;
-        if (agora - janela_apertos_ > TONTO_JANELA) {
-            janela_apertos_ = agora;
-            apertos_ = 0;
-        }
-        if (++apertos_ >= TONTO_APERTOS && agora - ultimo_tonto_ > TONTO_DESCANSO) {
-            apertos_ = 0;
-            evento(Evento::Tonto, agora);
-        }
-    }
-    if (boot && !boot_.segurou && agora - boot_.desde >= SEGURAR) boot_.segurou = true;
-    if (!boot && boot_.antes && !boot_.segurou && apertos_ == 1) evento(Evento::Chamado, agora);
-    boot_.antes = boot;
 }
 
 void Comportamento::passo(double agora) {
