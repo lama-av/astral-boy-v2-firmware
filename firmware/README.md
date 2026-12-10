@@ -2,9 +2,9 @@
 
 Firmware novo em ESP-IDF, sem o XiaoZhi (ADR-004). Começa na placa de teste **dev240** (ESP32-S3 N16R8 + tela ST7789 de 240 × 240 na protoboard) e depois ganha a pasta `placas/ws146c` para a Waveshare 1.46C.
 
-## Feature de teste (2.0.0-etapa.7.2): bichinho novo ao ligar
+## Feature de teste (2.0.0-etapa.7.3): bichinho novo segurando o BOOT
 
-Ao ligar (ou depois do botão RESET), espere a tela acender: por 3 s o rosto fica curioso. Aperte o **BOOT** nesse tempo e nasce um bichinho novo, sorteado (ele olha para você e toca a musiquinha). Sem apertar, volta o último bichinho, que fica guardado na memória do chip. Não segure o BOOT enquanto aperta o RESET: assim a placa entra no modo de gravação.
+A qualquer hora, segure o **BOOT** por 5 s: antes disso é o carinho de sempre; aos 5 s nasce um bichinho novo, sorteado (ele olha para você e toca a musiquinha). O bichinho fica guardado na memória do chip e volta ao ligar. Não segure o BOOT enquanto aperta o RESET: assim a placa entra no modo de gravação.
 
 No monitor: `nascer novo` sorteia, `nascer padrao` volta ao `AB-3F9C-21E7-P`; toda troca fica guardada. Para tirar a função: `TESTE_NASCER_NO_BOOT = false` em `main/main.cpp` (no lançamento, o bichinho de cada toy é o nativo, do MAC + edição).
 

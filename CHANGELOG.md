@@ -2,7 +2,12 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.7.2 — em teste (feature de teste: bichinho novo ao ligar)
+## 2.0.0-etapa.7.3 — em teste (bichinho novo segurando o BOOT)
+
+- Segurar o BOOT por 5 s, a qualquer hora, faz nascer um bichinho sorteado (antes disso é o carinho de sempre). Saiu a janela de 3 s ao ligar da 7.2.
+- Compilado e gravado na dev240; memória, `nascer novo` e `nascer padrao` conferidos pelo monitor. Segurar o BOOT de verdade ainda não testado.
+
+## 2.0.0-etapa.7.2 — substituída pela 7.3 (feature de teste: bichinho novo ao ligar)
 
 - Ao ligar, 3 s com o rosto curioso: apertar o BOOT faz nascer um bichinho sorteado (MAC + 64 bits aleatórios do hardware), que olha para você e toca o jingle. Sem apertar, volta o último bichinho.
 - O bichinho atual fica guardado na memória do chip (`nvs`); toda troca pelo `nascer` também. Comando novo `nascer padrao`; `nascer novo` usa o mesmo sorteio com o MAC.

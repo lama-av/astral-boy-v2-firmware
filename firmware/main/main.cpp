@@ -1,6 +1,6 @@
 // Astral Boy v2 — Etapa 7: movimento
-// Feature de teste (2.0.0-etapa.7.2): ao ligar, apertar o BOOT nos primeiros 3 s faz nascer um
-// bichinho novo; sem apertar, volta o último (guardado na memória). Ver TESTE_NASCER_NO_BOOT.
+// Feature de teste (2.0.0-etapa.7.3): segurar o BOOT por 5 s faz nascer um bichinho novo; ao
+// ligar, volta o último (guardado na memória). Ver TESTE_NASCER_NO_BOOT.
 // O acelerômetro (MPU6050) dá vida ao corpo do bichinho:
 //   inclinar ou dar um tranco = os olhos escorregam para o lado de baixo e voltam ao meio;
 //   sacudir demais = tonto; cair = susto; de cabeça para baixo por 2 s = emburra e liga/desliga o
@@ -85,13 +85,14 @@ void contar_bichinho() {
              nebulosa::nome_edicao(n.edicao), nebulosa::nome_nivel(n.nivel), B->n_formas, B->n_poses);
 }
 
-// ---- Feature de teste: bichinho novo ao ligar ----
-// Ao ligar, por JANELA_NASCER segundos o rosto fica curioso: apertar o BOOT nesse tempo faz
-// nascer um bichinho sorteado. Sem apertar, volta o último bichinho (guardado na memória do
-// chip, área "nvs"). Qualquer troca pelo `nascer` também fica guardada. Só para teste: no
-// lançamento o bichinho de cada toy é o nativo (hash do MAC + edição) e isto sai.
+// ---- Feature de teste: bichinho novo segurando o BOOT ----
+// Segurar o BOOT por SEGURAR_NASCER segundos, a qualquer hora, faz nascer um bichinho sorteado
+// (antes disso o segurar é o carinho de sempre). O bichinho atual fica guardado na memória do
+// chip (área "nvs") e volta ao ligar.
+// Qualquer troca pelo `nascer` também fica guardada. Só para teste: no lançamento o bichinho
+// de cada toy é o nativo (hash do MAC + edição) e isto sai.
 constexpr bool TESTE_NASCER_NO_BOOT = true;
-constexpr double JANELA_NASCER = 3.0;
+constexpr double SEGURAR_NASCER = 5.0;
 constexpr const char* MEMORIA_TESTE = "teste";  // nome da gaveta na memória
 
 void guardar_bichinho(const nebulosa::Nascido& n) {
@@ -213,7 +214,7 @@ void ajuda() {
     ESP_LOGI(TAG, "Som: dancar | som jingle|susto|carinho|danca | ouvidos (numeros a cada 10 s) | "
                   "testar ouvidos (ele escuta a propria musica)");
     ESP_LOGI(TAG, "Bichinho: nascer (mostra) | nascer <codigo> [arquetipo] [edicao] | nascer novo | nascer padrao%s",
-             TESTE_NASCER_NO_BOOT ? " | ao ligar, BOOT nos primeiros 3 s = bichinho novo" : "");
+             TESTE_NASCER_NO_BOOT ? " | segurar o BOOT 5 s = bichinho novo" : "");
     ESP_LOGI(TAG, "Movimento: movimento (numeros do sensor) | calibrar | cair | virar | sacudir | chacoalhar | "
                   "gravidade");
     listar_poses();
@@ -458,36 +459,25 @@ extern "C" void app_main(void) {
     const int64_t inicio = esp_timer_get_time();
     int64_t ultimo = inicio, ultimo_aviso = ultimo;
     bool avisou_estouro = false;
-    // Feature de teste: janela para nascer um bichinho novo (ver TESTE_NASCER_NO_BOOT).
-    double janela_nascer_ate = -1;
-    bool boot_preso = false;  // o aperto que fez nascer não vira "chamado" ao soltar
-    const int pose_espera = anim->achar_pose("curioso");
-    if (TESTE_NASCER_NO_BOOT) {
-        janela_nascer_ate = audio::agora() + JANELA_NASCER;
-        if (pose_espera >= 0) comp->fixar_pose(pose_espera);
-        ESP_LOGI(TAG, "Aperte o BOOT nos proximos %.0f s para nascer um bichinho novo", JANELA_NASCER);
-    }
+    // Feature de teste: segurar o BOOT por SEGURAR_NASCER s = bichinho novo (ver TESTE_NASCER_NO_BOOT).
+    double boot_desde = -1;   // quando o BOOT foi apertado (-1 = solto)
+    bool boot_preso = false;  // o aperto que fez nascer não vira mais nada até soltar
     while (true) {
         const int64_t t0 = esp_timer_get_time();
         const double agora = audio::agora();  // o mesmo relógio dos ouvidos
         bool boot = placa::botao_boot();
-        if (janela_nascer_ate > 0) {
-            if (boot) {
-                char codigo[16];
-                sortear_codigo(codigo);
-                const nebulosa::Nascido& velho = *nascidos[atual];
-                if (nascer(codigo, velho.arquetipo, velho.edicao)) {
-                    ESP_LOGI(TAG, "Nasceu um bichinho novo! (para voltar ao padrao: nascer padrao)");
-                    comp->evento(Evento::Chamado, agora);  // olha para você: "oi!"
-                    audio::tocar(sons::Som::Jingle);
-                }
-                janela_nascer_ate = -1;
-                boot_preso = true;
-            } else if (agora > janela_nascer_ate) {
-                janela_nascer_ate = -1;
-                comp->fixar_pose(-1);
-                ESP_LOGI(TAG, "Janela de nascer fechada: fica este bichinho");
+        if (!boot) boot_desde = -1;
+        else if (boot_desde < 0) boot_desde = agora;
+        if (TESTE_NASCER_NO_BOOT && boot && !boot_preso && agora - boot_desde >= SEGURAR_NASCER) {
+            char codigo[16];
+            sortear_codigo(codigo);
+            const nebulosa::Nascido& velho = *nascidos[atual];
+            if (nascer(codigo, velho.arquetipo, velho.edicao)) {
+                ESP_LOGI(TAG, "Nasceu um bichinho novo! (para voltar ao padrao: nascer padrao)");
+                comp->evento(Evento::Chamado, agora);  // olha para você: "oi!"
+                audio::tocar(sons::Som::Jingle);
             }
+            boot_preso = true;
         }
         if (boot_preso && !boot) boot_preso = false;
         if (boot_preso) boot = false;
