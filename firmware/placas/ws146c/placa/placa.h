@@ -52,7 +52,7 @@ bool iniciar_movimento();
 bool ler_movimento(float acel[3], float giro[3]);
 // Como o sensor está montado (QMI8658 na ws146c). Ainda não medido: o comando `calibrar` mostra
 // a linha certa quando o sensor for ligado.
-constexpr int8_t EIXOS_MOVIMENTO[3] = {1, 2, 3};
+constexpr int8_t EIXOS_MOVIMENTO[3] = {2, 1, -3};  // medido em 11/12/2026: em pé +x, tela para cima -z
 
 // Lê o que chegou pelo monitor serial (entrada COM ou USB nativa), sem esperar.
 // Devolve quantos bytes foram escritos em `destino` (0 se não chegou nada).
