@@ -506,7 +506,13 @@ extern "C" void app_main(void) {
         comp->entradas(placa::toque(), agora);
         comp->passo(agora);
         forcas_da_fisica(agora, std::fmin(.05f, float(t0 - ultimo) / 1e6f));
-        anim->passo(float(t0 - ultimo) / 1e6f);
+        {
+            // A física dos olhos foi afinada para ~30 quadros por segundo; com quadros lentos (14 na
+            // ws146c) a mola da pupila fica instável e ela some. Então anda em passos de até 1/60 s.
+            const float dt = float(t0 - ultimo) / 1e6f;
+            const int passos = std::max(1, int(std::ceil(dt * 60)));
+            for (int i = 0; i < passos; i++) anim->passo(dt / passos);
+        }
         ultimo = t0;
         anim->montar(*cena);
         if (cena->estourou() && !avisou_estouro) {
