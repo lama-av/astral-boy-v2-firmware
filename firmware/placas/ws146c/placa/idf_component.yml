@@ -1,3 +1,4 @@
 ## Drivers da Waveshare 1.46C, baixados pelo gerenciador de componentes do ESP-IDF.
 dependencies:
   espressif/esp_lcd_spd2010: "*"
+  espressif/esp_lcd_touch_spd2010: "*"

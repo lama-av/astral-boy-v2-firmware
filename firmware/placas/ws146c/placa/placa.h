@@ -26,8 +26,7 @@ void esperar_envio();
 // Botão BOOT: true enquanto está apertado.
 bool botao_boot();
 
-// Toque: true enquanto alguém encosta. Na ws146c vem do touch da tela (SPD2010); ainda não
-// ligado nesta parte da etapa 8 (devolve false).
+// Toque: true enquanto alguém encosta. Na ws146c vem do touch da tela (SPD2010), em qualquer ponto.
 bool toque();
 
 // ---- Som (etapa 5) ----

@@ -2,20 +2,25 @@
 // Pinos da tabela "Internal Hardware Connection" do wiki da 1.46B (mesma família; o firmware de
 // fábrica desta placa é a mesma demo: Display_SPD2010, PCM5101, PCF85063). O wiki da 1.46C dá 404.
 //
-// Etapa 8, parte 1: tela, BOOT e serial. Ainda não ligados (devolvem "sem nada"): touch da tela
-// (SPD2010, I2C), microfone, alto-falante (PCM5101) e sensor de movimento (QMI8658).
+// Etapa 8: tela (parte 1), touch da tela, microfone, alto-falante (PCM5101) e sensor de movimento
+// QMI8658 (parte 2). I2C conferido na placa em 11/12/2026: 0x20 TCA9554, 0x51 PCF85063, 0x53 touch
+// SPD2010, 0x6B QMI8658.
 #include "placa.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
+#include "driver/i2s_std.h"
 #include "driver/spi_master.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_spd2010.h"
+#include "esp_lcd_touch_spd2010.h"
+#include "esp_timer.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -45,8 +50,21 @@ constexpr int LINHAS_POR_ENVIO = 40;             // pedaço de cada envio por DM
 constexpr gpio_num_t PINO_SDA = GPIO_NUM_11;
 constexpr gpio_num_t PINO_SCL = GPIO_NUM_10;
 constexpr uint16_t ENDERECO_EXPANSOR = 0x20;  // TCA9554: EXIO1 = reset do touch, EXIO2 = reset da tela
-// Pinos de entrada e saída (I2S, toque) ficam para a parte 2: microfone WS 2, SCK 15, SD 39;
-// PCM5101 DIN 47, LRCK 38, BCK 48; touch INT 4.
+// Som: microfone (I2S 0, só recebe) WS 2, SCK 15, SD 39; PCM5101 (I2S 1, só envia) DIN 47,
+// LRCK 38, BCK 48.
+constexpr gpio_num_t PINO_MIC_WS = GPIO_NUM_2;
+constexpr gpio_num_t PINO_MIC_SCK = GPIO_NUM_15;
+constexpr gpio_num_t PINO_MIC_SD = GPIO_NUM_39;
+constexpr gpio_num_t PINO_AMP_DIN = GPIO_NUM_47;
+constexpr gpio_num_t PINO_AMP_LRCK = GPIO_NUM_38;
+constexpr gpio_num_t PINO_AMP_BCK = GPIO_NUM_48;
+// O microfone manda 24 bits no alto dos 32, no canal DIREITO (no esquerdo vem 0).
+// Conferir com o comando `ouvidos` (sala quieta deve ficar em ~600-1400).
+constexpr int DESLOCAMENTO_MIC = 11;  // medido em 11/12/2026: com 14, a sala ficava em ~87
+// Sensor de movimento QMI8658 no mesmo I2C.
+constexpr uint16_t ENDERECO_QMI = 0x6B;
+constexpr float ACEL_POR_G = 4096.f;   // ±8 g
+constexpr float GIRO_POR_GRAU = 64.f;  // ±512 graus/s
 
 esp_lcd_panel_handle_t painel = nullptr;
 SemaphoreHandle_t envio_pronto = nullptr;
@@ -54,6 +72,73 @@ bool envio_pendente = false;
 bool serial_usb = false;
 i2c_master_bus_handle_t barramento = nullptr;
 i2c_master_dev_handle_t expansor = nullptr;
+i2c_master_dev_handle_t qmi = nullptr;
+esp_lcd_touch_handle_t touch = nullptr;
+i2s_chan_handle_t microfone = nullptr;
+i2s_chan_handle_t alto_falante = nullptr;
+bool alto_falante_ligado = false;
+
+void iniciar_som() {
+    i2s_chan_config_t mic_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+    mic_cfg.dma_desc_num = 6;
+    mic_cfg.dma_frame_num = 160;
+    ESP_ERROR_CHECK(i2s_new_channel(&mic_cfg, nullptr, &microfone));
+    i2s_std_config_t mic = {};
+    mic.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(TAXA_MICROFONE);
+    mic.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_MONO);
+    mic.slot_cfg.slot_mask = I2S_STD_SLOT_RIGHT;
+    mic.gpio_cfg.mclk = I2S_GPIO_UNUSED;
+    mic.gpio_cfg.bclk = PINO_MIC_SCK;
+    mic.gpio_cfg.ws = PINO_MIC_WS;
+    mic.gpio_cfg.dout = I2S_GPIO_UNUSED;
+    mic.gpio_cfg.din = PINO_MIC_SD;
+    ESP_ERROR_CHECK(i2s_channel_init_std_mode(microfone, &mic));
+    ESP_ERROR_CHECK(i2s_channel_enable(microfone));
+
+    i2s_chan_config_t amp_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);
+    amp_cfg.dma_desc_num = 6;
+    amp_cfg.dma_frame_num = 240;
+    amp_cfg.auto_clear = true;
+    ESP_ERROR_CHECK(i2s_new_channel(&amp_cfg, &alto_falante, nullptr));
+    i2s_std_config_t amp = {};
+    amp.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(TAXA_ALTO_FALANTE);
+    amp.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
+    amp.slot_cfg.slot_mask = I2S_STD_SLOT_BOTH;
+    amp.gpio_cfg.mclk = I2S_GPIO_UNUSED;
+    amp.gpio_cfg.bclk = PINO_AMP_BCK;
+    amp.gpio_cfg.ws = PINO_AMP_LRCK;
+    amp.gpio_cfg.dout = PINO_AMP_DIN;
+    amp.gpio_cfg.din = I2S_GPIO_UNUSED;
+    ESP_ERROR_CHECK(i2s_channel_init_std_mode(alto_falante, &amp));
+    ESP_LOGI(TAG, "Som ligado: microfone %d Hz, alto-falante %d Hz", TAXA_MICROFONE, TAXA_ALTO_FALANTE);
+}
+
+void iniciar_touch() {
+    if (!barramento) return;
+    esp_lcd_panel_io_handle_t io = nullptr;
+    esp_lcd_panel_io_i2c_config_t io_cfg = {};
+    io_cfg.dev_addr = ESP_LCD_TOUCH_IO_I2C_SPD2010_ADDRESS;
+    io_cfg.control_phase_bytes = 1;
+    io_cfg.dc_bit_offset = 0;
+    io_cfg.lcd_cmd_bits = 0;
+    io_cfg.flags.disable_control_phase = 1;
+    io_cfg.scl_speed_hz = 100000;
+    if (esp_lcd_new_panel_io_i2c(barramento, &io_cfg, &io) != ESP_OK) {
+        ESP_LOGW(TAG, "Touch: nao deu para abrir o I2C");
+        return;
+    }
+    esp_lcd_touch_config_t cfg = {};
+    cfg.x_max = LARGURA;
+    cfg.y_max = ALTURA;
+    cfg.rst_gpio_num = GPIO_NUM_NC;  // o reset vem do expansor (EXIO1)
+    cfg.int_gpio_num = GPIO_NUM_NC;  // lido a cada quadro, sem interrupção
+    if (esp_lcd_touch_new_i2c_spd2010(io, &cfg, &touch) != ESP_OK) {
+        ESP_LOGW(TAG, "Touch SPD2010 nao iniciou");
+        touch = nullptr;
+        return;
+    }
+    ESP_LOGI(TAG, "Touch SPD2010 ligado (I2C 0x%02X)", ESP_LCD_TOUCH_IO_I2C_SPD2010_ADDRESS);
+}
 
 bool ao_terminar_envio(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void*) {
     BaseType_t acordar = pdFALSE;
@@ -129,6 +214,7 @@ void iniciar() {
 
     iniciar_i2c();
     reset_pelo_expansor();
+    iniciar_som();
 
     spi_bus_config_t bus = {};
     bus.sclk_io_num = PINO_CLK;
@@ -168,6 +254,8 @@ void iniciar() {
     gpio_set_level(PINO_LUZ, 1);
     ESP_LOGI(TAG, "Tela SPD2010 %dx%d ligada (QSPI %d MHz)", LARGURA, ALTURA, VELOCIDADE_HZ / 1000000);
 
+    iniciar_touch();
+
     usb_serial_jtag_driver_config_t usb = {};
     usb.rx_buffer_size = 256;
     usb.tx_buffer_size = 256;
@@ -195,23 +283,103 @@ void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
 
 bool botao_boot() { return gpio_get_level(GPIO_NUM_0) == 0; }
 
-bool toque() { return false; }  // parte 2: touch da tela
-
-// Som e movimento: parte 2. Até lá, o microfone devolve silêncio no ritmo certo e o
-// alto-falante só espera o tempo do som (as tarefas de áudio continuam rodando igual).
-int ler_microfone(int16_t* destino, int n) {
-    std::memset(destino, 0, n * sizeof(int16_t));
-    vTaskDelay(pdMS_TO_TICKS(n * 1000 / TAXA_MICROFONE));
-    return n;
+// Toque: o dedo em qualquer ponto da tela. O touch é lido no máximo a cada 25 ms (o I2C é
+// dividido com o sensor de movimento); entre leituras vale a última.
+bool toque() {
+    static bool ultimo = false;
+    static int64_t lido_em = 0;
+    if (!touch) return false;
+    const int64_t agora = esp_timer_get_time();
+    if (agora - lido_em < 25000) return ultimo;
+    lido_em = agora;
+    if (esp_lcd_touch_read_data(touch) != ESP_OK) return ultimo;
+    esp_lcd_touch_point_data_t p[1];
+    uint8_t n = 0;
+    esp_lcd_touch_get_data(touch, p, &n, 1);
+    ultimo = n > 0;
+    return ultimo;
 }
 
-void tocar(const int16_t*, int n) { vTaskDelay(pdMS_TO_TICKS(n * 1000 / TAXA_ALTO_FALANTE)); }
+int ler_microfone(int16_t* destino, int n) {
+    static int32_t bruto[256];
+    int feitas = 0;
+    while (feitas < n) {
+        const int pedir = n - feitas < 256 ? n - feitas : 256;
+        size_t lidos = 0;
+        if (i2s_channel_read(microfone, bruto, pedir * sizeof(int32_t), &lidos, portMAX_DELAY) != ESP_OK) break;
+        const int k = int(lidos / sizeof(int32_t));
+        for (int i = 0; i < k; i++) {
+            int32_t v = bruto[i] >> DESLOCAMENTO_MIC;
+            destino[feitas + i] = int16_t(v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
+        }
+        feitas += k;
+        if (k == 0) break;
+    }
+    return feitas;
+}
 
-void parar_som() {}
+void tocar(const int16_t* amostras, int n) {
+    if (!alto_falante_ligado) {
+        static const int16_t zeros[240] = {};
+        size_t z = 0;
+        while (i2s_channel_preload_data(alto_falante, zeros, sizeof(zeros), &z) == ESP_OK && z == sizeof(zeros)) {
+        }
+        ESP_ERROR_CHECK(i2s_channel_enable(alto_falante));
+        alto_falante_ligado = true;
+    }
+    size_t escritos = 0;
+    i2s_channel_write(alto_falante, amostras, n * sizeof(int16_t), &escritos, portMAX_DELAY);
+}
 
-bool iniciar_movimento() { return false; }
+void parar_som() {
+    if (!alto_falante_ligado) return;
+    i2s_channel_disable(alto_falante);
+    alto_falante_ligado = false;
+}
 
-bool ler_movimento(float*, float*) { return false; }
+namespace {
+bool escrever_qmi(uint8_t reg, uint8_t valor) {
+    const uint8_t b[2] = {reg, valor};
+    return i2c_master_transmit(qmi, b, 2, 20) == ESP_OK;
+}
+}  // namespace
+
+// QMI8658: ±8 g e ±512 graus/s, 125 leituras por segundo, filtro passa-baixa ligado.
+bool iniciar_movimento() {
+    if (!barramento) return false;
+    i2c_device_config_t dev = {};
+    dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
+    dev.device_address = ENDERECO_QMI;
+    dev.scl_speed_hz = 400000;
+    if (i2c_master_bus_add_device(barramento, &dev, &qmi) != ESP_OK) return false;
+    uint8_t reg = 0x00, quem = 0;  // WHO_AM_I = 0x05
+    i2c_master_transmit_receive(qmi, &reg, 1, &quem, 1, 20);
+    escrever_qmi(0x60, 0xB0);  // reinicia
+    vTaskDelay(pdMS_TO_TICKS(20));
+    bool ok = escrever_qmi(0x02, 0x40);  // endereço sobe sozinho na leitura, little-endian
+    ok &= escrever_qmi(0x03, 0x26);      // acelerômetro ±8 g, 125 Hz
+    ok &= escrever_qmi(0x04, 0x56);      // giroscópio ±512 graus/s, 125 Hz
+    ok &= escrever_qmi(0x06, 0x55);      // filtro passa-baixa nos dois
+    ok &= escrever_qmi(0x08, 0x03);      // liga acelerômetro e giroscópio
+    vTaskDelay(pdMS_TO_TICKS(30));
+    ESP_LOGI(TAG, "Movimento: QMI8658 em 0x%02X (quem sou eu = 0x%02X)%s", ENDERECO_QMI, quem,
+             ok && quem == 0x05 ? "" : " - resposta estranha");
+    return ok;
+}
+
+bool ler_movimento(float acel[3], float giro[3]) {
+    if (!qmi) return false;
+    uint8_t reg = 0x35, b[12];  // AX_L ... GZ_H
+    if (i2c_master_transmit_receive(qmi, &reg, 1, b, 12, 20) != ESP_OK) return false;
+    bool tudo_zero = true;
+    for (uint8_t x : b) tudo_zero &= x == 0;
+    if (tudo_zero) return false;
+    for (int k = 0; k < 3; k++) {
+        acel[k] = int16_t(b[2 * k] | (b[2 * k + 1] << 8)) / ACEL_POR_G;
+        giro[k] = int16_t(b[6 + 2 * k] | (b[6 + 2 * k + 1] << 8)) / GIRO_POR_GRAU;
+    }
+    return true;
+}
 
 int ler_serial(char* destino, int max) {
     if (!serial_usb) return 0;
