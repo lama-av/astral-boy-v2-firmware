@@ -2,6 +2,13 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.8 — em teste (Waveshare 1.46C)
+
+- Placa nova `placas/ws146c`: tela SPD2010 412 × 412 em QSPI, toque SPD2010, microfone, alto-falante PCM5101 e movimento QMI8658 (eixos medidos `{2, 1, -3}`). Cada placa agora mora em `firmware/placas/<placa>/placa/`; escolha com `-DPLACA=ws146c`.
+- Faixas da tela escolhidas conforme a memória livre (40, 24, 16 ou 8 linhas).
+- Física dos olhos em passos de até 1/60 s: a 14 quadros por segundo a pupila ficava instável e sumia.
+- Testado pelo Raphael na Waveshare: rosto, cores, BOOT, toque, sacudir, inclinar e pupila. Não resolvido: 12 a 15 quadros por segundo, rasgo na tela, microfone sensível. A dev240 só foi compilada depois da mudança de pastas.
+
 ## 2.0.0-etapa.7.5 — em teste (BOOT só para bichinho novo)
 
 - O BOOT tem uma função só: segurar 0,6 s (o tempo do carinho) faz nascer um bichinho novo. Todas as outras interações são pelo módulo de toque.
