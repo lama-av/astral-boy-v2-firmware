@@ -82,6 +82,7 @@ uint16_t* pedacos[2] = {nullptr, nullptr};
 const uint16_t* quadro_a_enviar = nullptr;
 int envio_y0 = 0, envio_altura = 0;
 bool envio_pendente = false;
+volatile bool desligando = false;  // o PWR pediu para desligar: a tarefa da tela para de mandar
 bool serial_usb = false;
 i2c_master_bus_handle_t barramento = nullptr;
 i2c_master_dev_handle_t expansor = nullptr;
@@ -164,6 +165,8 @@ bool ao_terminar_envio(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*
 // próprio botão mantém a energia enquanto apertado). Na USB a placa continua ligada.
 // Ao ligar pela bateria a pessoa já está segurando o PWR: só conta depois de soltar uma vez.
 constexpr int SEGURAR_DESLIGAR_MS = 3000;
+void tela_preta();
+void comando_tela(uint8_t cmd);
 
 void tarefa_pwr(void*) {
     bool armado = false;  // já soltou o botão desde que ligou
@@ -181,15 +184,47 @@ void tarefa_pwr(void*) {
         if (apertado_ms >= SEGURAR_DESLIGAR_MS) {
             ESP_LOGI(TAG, "Desligando (botao PWR segurado). Na USB a placa continua ligada.");
             gpio_set_level(PINO_LUZ, 0);
+            // A tela dorme direito antes de cortar a energia (desligar de repente deixa a imagem
+            // marcada no cristal): para de mandar quadros, tela preta, desliga e dorme.
+            desligando = true;
+            vTaskDelay(pdMS_TO_TICKS(100));  // o quadro que estava indo termina
+            tela_preta();
+            comando_tela(0x28);  // tela desligada
+            comando_tela(0x10);  // dormir
+            vTaskDelay(pdMS_TO_TICKS(150));
             gpio_set_level(PINO_TRAVA_BATERIA, 0);
             vTaskDelay(portMAX_DELAY);
         }
     }
 }
 
+void comando_tela(uint8_t cmd) { esp_lcd_panel_io_tx_param(io_tela, (0x02 << 24) | (cmd << 8), nullptr, 0); }
+
+// Pinta a tela inteira de preto (antes de acender a luz: senão aparece, apagado, o último quadro
+// que ficou na memória da tela, como um fantasma do bichinho anterior).
+void tela_preta() {
+    std::memset(pedacos[0], 0, size_t(LARGURA) * LINHAS_POR_ENVIO * sizeof(uint16_t));
+    const uint8_t janela[4] = {0, 0, (LARGURA - 1) >> 8, (LARGURA - 1) & 0xFF};
+    esp_lcd_panel_io_tx_param(io_tela, (0x02 << 24) | (0x2A << 8), janela, 4);
+    esp_lcd_panel_io_tx_param(io_tela, (0x02 << 24) | (0x2B << 8), janela, 4);
+    for (int y = 0; y < ALTURA; y += LINHAS_POR_ENVIO) {
+        const int n = ALTURA - y < LINHAS_POR_ENVIO ? ALTURA - y : LINHAS_POR_ENVIO;
+        xSemaphoreTake(pedaco_livre, portMAX_DELAY);
+        esp_lcd_panel_io_tx_color(io_tela, (0x32 << 24) | ((y == 0 ? 0x2C : 0x3C) << 8), pedacos[0],
+                                  size_t(LARGURA) * n * sizeof(uint16_t));
+    }
+    for (int i = 0; i < 2; i++) xSemaphoreTake(pedaco_livre, portMAX_DELAY);
+    xSemaphoreGive(pedaco_livre);
+    xSemaphoreGive(pedaco_livre);
+}
+
 void tarefa_tela(void*) {
     while (true) {
         xSemaphoreTake(comecar_envio, portMAX_DELAY);
+        if (desligando) {
+            xSemaphoreGive(envio_pronto);
+            vTaskDelay(portMAX_DELAY);
+        }
         const int fim = envio_y0 + envio_altura;
         // A janela vai uma vez por quadro (CASET/RASET); depois o 1º pedaço com RAMWR (0x2C) e os
         // outros com "continuar escrevendo" (0x3C), emendados. Mandar a janela a cada pedaço
@@ -347,6 +382,7 @@ void iniciar() {
     ESP_ERROR_CHECK(esp_lcd_panel_init(painel));
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(painel, true));
 
+    tela_preta();  // limpa o que ficou na memória da tela antes de acender a luz
     gpio_set_level(PINO_LUZ, 1);
     ESP_LOGI(TAG, "Tela SPD2010 %dx%d ligada (QSPI %d MHz)", LARGURA, ALTURA, VELOCIDADE_HZ / 1000000);
 
