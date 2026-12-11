@@ -45,6 +45,7 @@ constexpr gpio_num_t PINO_D2 = GPIO_NUM_42;
 constexpr gpio_num_t PINO_D3 = GPIO_NUM_41;
 constexpr gpio_num_t PINO_LUZ = GPIO_NUM_5;
 constexpr gpio_num_t PINO_TRAVA_BATERIA = GPIO_NUM_7;  // SYS_EN: 1 = bateria continua ligada
+constexpr gpio_num_t PINO_BOTAO_PWR = GPIO_NUM_6;      // o botão PWR, lido pelo chip
 constexpr int VELOCIDADE_HZ = 40 * 1000 * 1000;  // o driver sugere 20 MHz; a demo da Waveshare usa mais
 // O quadro fica na PSRAM, mas o DMA não lê de lá: com os dois núcleos desenhando, a PSRAM às vezes
 // fica ocupada, o envio ficava sem dados no meio ("DMA TX underflow") e a tela travava. A tarefa
@@ -158,6 +159,34 @@ bool ao_terminar_envio(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*
     return acordar == pdTRUE;
 }
 
+// Botão PWR (medido em 11/12/2026: apertado = 0, solto = 1). Segurar SEGURAR_DESLIGAR_MS desliga:
+// apaga a luz da tela e solta a trava da bateria; a placa apaga quando o dedo sai do botão (o
+// próprio botão mantém a energia enquanto apertado). Na USB a placa continua ligada.
+// Ao ligar pela bateria a pessoa já está segurando o PWR: só conta depois de soltar uma vez.
+constexpr int SEGURAR_DESLIGAR_MS = 3000;
+
+void tarefa_pwr(void*) {
+    bool armado = false;  // já soltou o botão desde que ligou
+    int apertado_ms = 0;
+    while (true) {
+        vTaskDelay(pdMS_TO_TICKS(20));
+        const bool apertado = gpio_get_level(PINO_BOTAO_PWR) == 0;
+        if (!apertado) {
+            armado = true;
+            apertado_ms = 0;
+            continue;
+        }
+        if (!armado) continue;
+        apertado_ms += 20;
+        if (apertado_ms >= SEGURAR_DESLIGAR_MS) {
+            ESP_LOGI(TAG, "Desligando (botao PWR segurado). Na USB a placa continua ligada.");
+            gpio_set_level(PINO_LUZ, 0);
+            gpio_set_level(PINO_TRAVA_BATERIA, 0);
+            vTaskDelay(portMAX_DELAY);
+        }
+    }
+}
+
 void tarefa_tela(void*) {
     while (true) {
         xSemaphoreTake(comecar_envio, portMAX_DELAY);
@@ -253,6 +282,11 @@ void iniciar() {
     gpio_reset_pin(PINO_TRAVA_BATERIA);
     gpio_set_direction(PINO_TRAVA_BATERIA, GPIO_MODE_OUTPUT);
     gpio_set_level(PINO_TRAVA_BATERIA, 1);
+    gpio_config_t pwr = {};
+    pwr.pin_bit_mask = 1ULL << PINO_BOTAO_PWR;
+    pwr.mode = GPIO_MODE_INPUT;
+    ESP_ERROR_CHECK(gpio_config(&pwr));
+    xTaskCreatePinnedToCore(tarefa_pwr, "pwr", 3072, nullptr, 2, nullptr, 0);
 
     envio_pronto = xSemaphoreCreateBinary();
     comecar_envio = xSemaphoreCreateBinary();
