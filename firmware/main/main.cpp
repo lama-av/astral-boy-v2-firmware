@@ -57,7 +57,7 @@
 namespace {
 
 const char* TAG = "astral";
-constexpr int FAIXA = 40;                    // linhas por faixa
+int FAIXA = 40;  // linhas por faixa (encolhe se a RAM interna não der, como na tela de 412)
 constexpr int64_t QUADRO_US = 1000000 / 30;  // 30 quadros por segundo
 
 using comportamento::Comportamento;
@@ -412,7 +412,15 @@ extern "C" void app_main(void) {
     // a tela recebe o quadro inteiro de uma vez enquanto o próximo é desenhado no outro. Mandar
     // faixa por faixa, enquanto desenha, deixava a tela meio quadro novo, meio velho por ~25 ms
     // (o "rasgo" quando o rosto mexe rápido).
-    void* memoria = heap_caps_malloc(desenho::Quadro::bytes_necessarios(w, FAIXA), MALLOC_CAP_INTERNAL);
+    void* memoria = nullptr;
+    for (int f : {40, 24, 16, 8}) {
+        memoria = heap_caps_malloc(desenho::Quadro::bytes_necessarios(w, f), MALLOC_CAP_INTERNAL);
+        if (memoria) {
+            FAIXA = f;
+            break;
+        }
+    }
+    ESP_LOGI(TAG, "Tela %d x %d, faixas de %d linhas", w, h, FAIXA);
     uint16_t* envio[2];
     for (auto& e : envio)
         e = static_cast<uint16_t*>(

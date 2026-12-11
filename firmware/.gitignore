@@ -3,3 +3,6 @@ managed_components/
 sdkconfig
 sdkconfig.old
 testes/pc/saida/
+build-ws146c/
+sdkconfig.ws146c
+sdkconfig.ws146c.old

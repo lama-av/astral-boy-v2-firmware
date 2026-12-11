@@ -1,0 +1,62 @@
+// Interface da placa: o resto do firmware só conhece estas funções.
+// Cada placa implementa este arquivo na sua pasta. Esta é a cópia da Waveshare 1.46C (ws146c);
+// as funções são as mesmas da dev240, só os números da placa mudam.
+#pragma once
+#include <cstdint>
+
+namespace placa {
+
+// Tamanho da tela em pixels (ws146c: 412 x 412, redonda).
+int largura();
+int altura();
+
+// Liga a tela e a luz de fundo. Chamar uma vez no começo.
+void iniciar();
+
+// Envia um quadro inteiro (cores RGB565, já na ordem de bytes da tela)
+// e espera terminar.
+void enviar_quadro(const uint16_t* pixels);
+
+// Envia as linhas y0 até y0 + altura e volta sem esperar (o envio segue por DMA enquanto o
+// programa desenha a próxima faixa). Antes de começar, espera a faixa anterior terminar.
+// Os pixels precisam ficar intactos até a próxima chamada ou até esperar_envio().
+void enviar_faixa(int y0, int altura, const uint16_t* pixels);
+void esperar_envio();
+
+// Botão BOOT: true enquanto está apertado.
+bool botao_boot();
+
+// Toque: true enquanto alguém encosta. Na ws146c vem do touch da tela (SPD2010); ainda não
+// ligado nesta parte da etapa 8 (devolve false).
+bool toque();
+
+// ---- Som (etapa 5) ----
+// Microfone: 16 000 amostras por segundo, mono. O som só é lido para medir volume e batida,
+// na hora; nunca é gravado nem enviado.
+constexpr int TAXA_MICROFONE = 16000;
+// Lê `n` amostras do microfone, esperando elas chegarem. Devolve quantas leu.
+int ler_microfone(int16_t* destino, int n);
+
+// Alto-falante: 24 000 amostras por segundo, mono.
+constexpr int TAXA_ALTO_FALANTE = 24000;
+// Toca `n` amostras. Liga o alto-falante se estiver desligado e espera ter lugar na fila
+// (é isso que dá o ritmo).
+void tocar(const int16_t* amostras, int n);
+// Desliga o alto-falante depois do último som (como a v1): sem relógio, o amplificador se
+// desliga e não chia, e o relógio parado não atrapalha o microfone.
+void parar_som();
+
+// ---- Movimento (etapa 7) ----
+// Acelerômetro e giroscópio. Liga o sensor; false se ele não respondeu.
+bool iniciar_movimento();
+// Uma leitura, nos eixos do próprio sensor: aceleração em g, giro em graus por segundo.
+bool ler_movimento(float acel[3], float giro[3]);
+// Como o sensor está montado (QMI8658 na ws146c). Ainda não medido: o comando `calibrar` mostra
+// a linha certa quando o sensor for ligado.
+constexpr int8_t EIXOS_MOVIMENTO[3] = {1, 2, 3};
+
+// Lê o que chegou pelo monitor serial (entrada COM ou USB nativa), sem esperar.
+// Devolve quantos bytes foram escritos em `destino` (0 se não chegou nada).
+int ler_serial(char* destino, int max);
+
+}  // namespace placa
