@@ -44,6 +44,7 @@ constexpr gpio_num_t PINO_D1 = GPIO_NUM_45;
 constexpr gpio_num_t PINO_D2 = GPIO_NUM_42;
 constexpr gpio_num_t PINO_D3 = GPIO_NUM_41;
 constexpr gpio_num_t PINO_LUZ = GPIO_NUM_5;
+constexpr gpio_num_t PINO_TRAVA_BATERIA = GPIO_NUM_7;  // SYS_EN: 1 = bateria continua ligada
 constexpr int VELOCIDADE_HZ = 40 * 1000 * 1000;  // o driver sugere 20 MHz; a demo da Waveshare usa mais
 // O quadro fica na PSRAM, mas o DMA não lê de lá: com os dois núcleos desenhando, a PSRAM às vezes
 // fica ocupada, o envio ficava sem dados no meio ("DMA TX underflow") e a tela travava. A tarefa
@@ -246,6 +247,13 @@ int largura() { return LARGURA; }
 int altura() { return ALTURA; }
 
 void iniciar() {
+    // Trava da bateria (SYS_EN, GPIO 7): o botão PWR só liga a bateria enquanto está apertado;
+    // o chip precisa segurar este pino em 1 logo ao ligar, senão a placa apaga ao soltar o botão.
+    // Fonte: FAQ da Waveshare (1.46). Na USB não faz diferença.
+    gpio_reset_pin(PINO_TRAVA_BATERIA);
+    gpio_set_direction(PINO_TRAVA_BATERIA, GPIO_MODE_OUTPUT);
+    gpio_set_level(PINO_TRAVA_BATERIA, 1);
+
     envio_pronto = xSemaphoreCreateBinary();
     comecar_envio = xSemaphoreCreateBinary();
     pedaco_livre = xSemaphoreCreateCounting(2, 2);
