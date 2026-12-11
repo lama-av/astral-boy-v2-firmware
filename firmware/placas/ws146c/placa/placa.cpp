@@ -20,6 +20,7 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_spd2010.h"
 #include "esp_lcd_touch_spd2010.h"
+#include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -43,8 +44,12 @@ constexpr gpio_num_t PINO_D1 = GPIO_NUM_45;
 constexpr gpio_num_t PINO_D2 = GPIO_NUM_42;
 constexpr gpio_num_t PINO_D3 = GPIO_NUM_41;
 constexpr gpio_num_t PINO_LUZ = GPIO_NUM_5;
-constexpr int VELOCIDADE_HZ = 20 * 1000 * 1000;  // o driver sugere 20 MHz; a demo da Waveshare usa mais
-constexpr int LINHAS_POR_ENVIO = 40;             // pedaço de cada envio por DMA (o driver divide o quadro)
+constexpr int VELOCIDADE_HZ = 40 * 1000 * 1000;  // o driver sugere 20 MHz; a demo da Waveshare usa mais
+// O quadro fica na PSRAM, mas o DMA não lê de lá: com os dois núcleos desenhando, a PSRAM às vezes
+// fica ocupada, o envio ficava sem dados no meio ("DMA TX underflow") e a tela travava. A tarefa
+// "tela" copia o quadro em pedaços de LINHAS_POR_ENVIO linhas para dois buffers na RAM interna
+// (enquanto um vai para a tela, o outro é enchido) e o DMA lê só deles.
+constexpr int LINHAS_POR_ENVIO = 10;
 
 // I2C (touch, QMI8658, PCF85063 e o expansor TCA9554 dividem o mesmo barramento)
 constexpr gpio_num_t PINO_SDA = GPIO_NUM_11;
@@ -67,7 +72,13 @@ constexpr float ACEL_POR_G = 4096.f;   // ±8 g
 constexpr float GIRO_POR_GRAU = 64.f;  // ±512 graus/s
 
 esp_lcd_panel_handle_t painel = nullptr;
-SemaphoreHandle_t envio_pronto = nullptr;
+esp_lcd_panel_io_handle_t io_tela = nullptr;
+SemaphoreHandle_t envio_pronto = nullptr;   // a tarefa terminou de mandar o quadro
+SemaphoreHandle_t comecar_envio = nullptr;  // há um quadro novo para mandar
+SemaphoreHandle_t pedaco_livre = nullptr;   // quantos dos 2 buffers internos estão livres
+uint16_t* pedacos[2] = {nullptr, nullptr};
+const uint16_t* quadro_a_enviar = nullptr;
+int envio_y0 = 0, envio_altura = 0;
 bool envio_pendente = false;
 bool serial_usb = false;
 i2c_master_bus_handle_t barramento = nullptr;
@@ -142,8 +153,45 @@ void iniciar_touch() {
 
 bool ao_terminar_envio(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void*) {
     BaseType_t acordar = pdFALSE;
-    xSemaphoreGiveFromISR(envio_pronto, &acordar);
+    xSemaphoreGiveFromISR(pedaco_livre, &acordar);
     return acordar == pdTRUE;
+}
+
+void tarefa_tela(void*) {
+    while (true) {
+        xSemaphoreTake(comecar_envio, portMAX_DELAY);
+        const int fim = envio_y0 + envio_altura;
+        // A janela vai uma vez por quadro (CASET/RASET); depois o 1º pedaço com RAMWR (0x2C) e os
+        // outros com "continuar escrevendo" (0x3C), emendados. Mandar a janela a cada pedaço
+        // fazia a tarefa esperar o pedaço anterior acabar, gastando o núcleo 1 à toa.
+        // No QSPI do SPD2010: comando = 0x02 << 24 | cmd << 8; cor = 0x32 << 24 | cmd << 8.
+        const uint8_t col[4] = {0, 0, (LARGURA - 1) >> 8, (LARGURA - 1) & 0xFF};
+        const uint8_t lin[4] = {uint8_t(envio_y0 >> 8), uint8_t(envio_y0 & 0xFF), uint8_t((fim - 1) >> 8),
+                                uint8_t((fim - 1) & 0xFF)};
+        esp_lcd_panel_io_tx_param(io_tela, (0x02 << 24) | (0x2A << 8), col, 4);
+        esp_lcd_panel_io_tx_param(io_tela, (0x02 << 24) | (0x2B << 8), lin, 4);
+        int qual = 0;
+        for (int y = envio_y0; y < fim; y += LINHAS_POR_ENVIO, qual ^= 1) {
+            const int n = fim - y < LINHAS_POR_ENVIO ? fim - y : LINHAS_POR_ENVIO;
+            if (xSemaphoreTake(pedaco_livre, pdMS_TO_TICKS(200)) != pdTRUE) {
+                ESP_LOGW(TAG, "A tela parou de receber");
+                break;
+            }
+            std::memcpy(pedacos[qual], quadro_a_enviar + size_t(y - envio_y0) * LARGURA,
+                        size_t(LARGURA) * n * sizeof(uint16_t));
+            const int cmd = (0x32 << 24) | ((y == envio_y0 ? 0x2C : 0x3C) << 8);
+            if (esp_lcd_panel_io_tx_color(io_tela, cmd, pedacos[qual], size_t(LARGURA) * n * sizeof(uint16_t)) !=
+                ESP_OK) {
+                ESP_LOGW(TAG, "Pedaco perdido no envio para a tela");
+                xSemaphoreGive(pedaco_livre);
+            }
+        }
+        // espera os dois buffers voltarem (o último pedaço terminou) e devolve
+        for (int i = 0; i < 2; i++) xSemaphoreTake(pedaco_livre, pdMS_TO_TICKS(200));
+        xSemaphoreGive(pedaco_livre);
+        xSemaphoreGive(pedaco_livre);
+        xSemaphoreGive(envio_pronto);
+    }
 }
 
 bool escrever_expansor(uint8_t reg, uint8_t valor) {
@@ -199,6 +247,11 @@ int altura() { return ALTURA; }
 
 void iniciar() {
     envio_pronto = xSemaphoreCreateBinary();
+    comecar_envio = xSemaphoreCreateBinary();
+    pedaco_livre = xSemaphoreCreateCounting(2, 2);
+    for (auto& p : pedacos)
+        p = static_cast<uint16_t*>(heap_caps_malloc(size_t(LARGURA) * LINHAS_POR_ENVIO * sizeof(uint16_t),
+                                                   MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
 
     gpio_config_t luz = {};
     luz.pin_bit_mask = 1ULL << PINO_LUZ;
@@ -231,13 +284,14 @@ void iniciar() {
     io_cfg.dc_gpio_num = GPIO_NUM_NC;
     io_cfg.spi_mode = 3;
     io_cfg.pclk_hz = VELOCIDADE_HZ;
-    io_cfg.trans_queue_depth = 16;  // o quadro inteiro vai em ~11 pedaços
+    io_cfg.trans_queue_depth = 4;  // poucos pedaços na fila de cada vez (2 buffers)
     io_cfg.on_color_trans_done = ao_terminar_envio;
     io_cfg.lcd_cmd_bits = 32;
     io_cfg.lcd_param_bits = 8;
     io_cfg.flags.quad_mode = 1;
-    io_cfg.flags.psram_dma_direct = 1;  // o quadro inteiro fica na PSRAM, como na dev240
+
     ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io_cfg, &io));
+    io_tela = io;
 
     spd2010_vendor_config_t vendor = {};
     vendor.flags.use_qspi_interface = 1;
@@ -255,6 +309,7 @@ void iniciar() {
     ESP_LOGI(TAG, "Tela SPD2010 %dx%d ligada (QSPI %d MHz)", LARGURA, ALTURA, VELOCIDADE_HZ / 1000000);
 
     iniciar_touch();
+    xTaskCreatePinnedToCore(tarefa_tela, "tela", 4096, nullptr, 10, nullptr, 1);
 
     usb_serial_jtag_driver_config_t usb = {};
     usb.rx_buffer_size = 256;
@@ -271,20 +326,17 @@ void esperar_envio() {
 }
 
 void enviar_quadro(const uint16_t* pixels) {
+    enviar_faixa(0, ALTURA, pixels);
     esperar_envio();
-    ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(painel, 0, 0, LARGURA, ALTURA, pixels));
-    xSemaphoreTake(envio_pronto, portMAX_DELAY);
 }
 
 void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
     esperar_envio();
-    // Se a PSRAM ficou ocupada demais e um envio falhou, perde só este quadro (não reinicia).
-    const esp_err_t e = esp_lcd_panel_draw_bitmap(painel, 0, y0, LARGURA, y0 + altura, pixels);
-    if (e != ESP_OK) {
-        ESP_LOGW(TAG, "Quadro perdido no envio para a tela (%s)", esp_err_to_name(e));
-        return;
-    }
+    quadro_a_enviar = pixels;
+    envio_y0 = y0;
+    envio_altura = altura;
     envio_pendente = true;
+    xSemaphoreGive(comecar_envio);
 }
 
 bool botao_boot() { return gpio_get_level(GPIO_NUM_0) == 0; }

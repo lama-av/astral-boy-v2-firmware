@@ -27,6 +27,7 @@
 //                   sozinho, estado, pose <nome>, pose auto; e da etapa 5: dancar,
 //                   som <nome>, ouvidos, testar ouvidos; e da etapa 6: nascer).
 // O rosto, o animador e o desenho em faixas são os da etapa 3.
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -60,8 +61,8 @@ namespace {
 const char* TAG = "astral";
 int FAIXA = 40;  // linhas por faixa (encolhe se a RAM interna não der, como na tela de 412)
 
-// Os dois núcleos desenham juntos: este (núcleo 0) faz as faixas pares, a tarefa "desenho" no
-// núcleo 1 faz as ímpares, cada um com a sua memória de faixa. Na tela de 412 o desenho era o
+// Os dois núcleos desenham juntos: este (núcleo 0) e a tarefa "desenho" no núcleo 1
+// dividem as faixas, cada um com a sua memória de faixa. Na tela de 412 o desenho era o
 // gargalo (~65 ms por quadro num núcleo só).
 struct Trabalho {
     const desenho::Lista* lista = nullptr;
@@ -73,9 +74,12 @@ struct Trabalho {
 void* memoria_ajudante = nullptr;
 SemaphoreHandle_t comecar_ajudante, ajudante_pronto;
 
-// Desenha as faixas primeira, primeira + passo, ... no destino.
-void desenhar_faixas(const Trabalho& t, void* memoria, int primeira, int passo) {
-    for (int y0 = primeira * FAIXA; y0 < t.h; y0 += passo * FAIXA) {
+// Cada núcleo pega a próxima faixa livre até acabarem: quem tem menos outra coisa para fazer
+// (na ws146c o núcleo 1 também copia o quadro para a tela) desenha mais faixas.
+std::atomic<int> proxima_faixa{0};
+
+void desenhar_faixas(const Trabalho& t, void* memoria) {
+    for (int y0; (y0 = proxima_faixa.fetch_add(1) * FAIXA) < t.h;) {
         const int fh = t.h - y0 < FAIXA ? t.h - y0 : FAIXA;
         desenho::Quadro q(t.w, fh, memoria);
         q.definir_escala(t.w / 412.f);  // o editor desenha num quadrado de 412
@@ -90,7 +94,7 @@ void desenhar_faixas(const Trabalho& t, void* memoria, int primeira, int passo) 
 void tarefa_ajudante(void*) {
     while (true) {
         xSemaphoreTake(comecar_ajudante, portMAX_DELAY);
-        desenhar_faixas(trabalho, memoria_ajudante, 1, 2);
+        desenhar_faixas(trabalho, memoria_ajudante);
         xSemaphoreGive(ajudante_pronto);
     }
 }
@@ -574,8 +578,9 @@ extern "C" void app_main(void) {
         const int64_t t1 = esp_timer_get_time();
         int64_t espera = 0;
         trabalho = {&lista, &cantos, cena->fundo, envio[quadro_envio], w, h};
+        proxima_faixa = 0;
         xSemaphoreGive(comecar_ajudante);
-        desenhar_faixas(trabalho, memoria, 0, 2);
+        desenhar_faixas(trabalho, memoria);
         const int64_t tm = esp_timer_get_time();
         xSemaphoreTake(ajudante_pronto, portMAX_DELAY);
         t_cantos += tm - t1;                          // agora: o tempo do núcleo 0 sozinho
