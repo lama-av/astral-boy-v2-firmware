@@ -44,6 +44,9 @@ constexpr gpio_num_t PINO_D1 = GPIO_NUM_45;
 constexpr gpio_num_t PINO_D2 = GPIO_NUM_42;
 constexpr gpio_num_t PINO_D3 = GPIO_NUM_41;
 constexpr gpio_num_t PINO_LUZ = GPIO_NUM_5;
+// TE da tela: um pulso a cada vez que ela começa a se redesenhar (64 por segundo; achado em
+// 11/12/2026 contando pulsos nos pinos livres). O quadro só começa a ir para a tela no pulso.
+constexpr gpio_num_t PINO_TE = GPIO_NUM_18;
 constexpr gpio_num_t PINO_TRAVA_BATERIA = GPIO_NUM_7;  // SYS_EN: 1 = bateria continua ligada
 constexpr gpio_num_t PINO_BOTAO_PWR = GPIO_NUM_6;      // o botão PWR, lido pelo chip
 constexpr int VELOCIDADE_HZ = 40 * 1000 * 1000;  // o driver sugere 20 MHz; a demo da Waveshare usa mais
@@ -77,7 +80,8 @@ esp_lcd_panel_handle_t painel = nullptr;
 esp_lcd_panel_io_handle_t io_tela = nullptr;
 SemaphoreHandle_t envio_pronto = nullptr;   // a tarefa terminou de mandar o quadro
 SemaphoreHandle_t comecar_envio = nullptr;  // há um quadro novo para mandar
-SemaphoreHandle_t pedaco_livre = nullptr;   // quantos dos 2 buffers internos estão livres
+SemaphoreHandle_t pedaco_livre = nullptr;
+SemaphoreHandle_t pulso_te = nullptr;     // a tela começou a se redesenhar   // quantos dos 2 buffers internos estão livres
 uint16_t* pedacos[2] = {nullptr, nullptr};
 const uint16_t* quadro_a_enviar = nullptr;
 int envio_y0 = 0, envio_altura = 0;
@@ -198,6 +202,12 @@ void tarefa_pwr(void*) {
     }
 }
 
+void IRAM_ATTR ao_pulso_te(void*) {
+    BaseType_t acordar = pdFALSE;
+    xSemaphoreGiveFromISR(pulso_te, &acordar);
+    if (acordar) portYIELD_FROM_ISR();
+}
+
 void comando_tela(uint8_t cmd) { esp_lcd_panel_io_tx_param(io_tela, (0x02 << 24) | (cmd << 8), nullptr, 0); }
 
 // Pinta a tela inteira de preto (antes de acender a luz: senão aparece, apagado, o último quadro
@@ -226,6 +236,11 @@ void tarefa_tela(void*) {
             vTaskDelay(portMAX_DELAY);
         }
         const int fim = envio_y0 + envio_altura;
+        // Espera o começo de uma passada da tela. O envio (~17 ms) é um pouco mais lento que a
+        // passada (~15,6 ms): a tela mostra o quadro velho inteiro nesta passada e o novo inteiro
+        // na próxima, sem misturar os dois (o "fantasma" e o rasgo).
+        xSemaphoreTake(pulso_te, 0);  // descarta um pulso velho
+        xSemaphoreTake(pulso_te, pdMS_TO_TICKS(40));
         // A janela vai uma vez por quadro (CASET/RASET); depois o 1º pedaço com RAMWR (0x2C) e os
         // outros com "continuar escrevendo" (0x3C), emendados. Mandar a janela a cada pedaço
         // fazia a tarefa esperar o pedaço anterior acabar, gastando o núcleo 1 à toa.
@@ -326,6 +341,7 @@ void iniciar() {
     envio_pronto = xSemaphoreCreateBinary();
     comecar_envio = xSemaphoreCreateBinary();
     pedaco_livre = xSemaphoreCreateCounting(2, 2);
+    pulso_te = xSemaphoreCreateBinary();
     for (auto& p : pedacos)
         p = static_cast<uint16_t*>(heap_caps_malloc(size_t(LARGURA) * LINHAS_POR_ENVIO * sizeof(uint16_t),
                                                    MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
@@ -387,6 +403,13 @@ void iniciar() {
     ESP_LOGI(TAG, "Tela SPD2010 %dx%d ligada (QSPI %d MHz)", LARGURA, ALTURA, VELOCIDADE_HZ / 1000000);
 
     iniciar_touch();
+    gpio_config_t te = {};
+    te.pin_bit_mask = 1ULL << PINO_TE;
+    te.mode = GPIO_MODE_INPUT;
+    te.intr_type = GPIO_INTR_POSEDGE;
+    ESP_ERROR_CHECK(gpio_config(&te));
+    gpio_install_isr_service(0);
+    ESP_ERROR_CHECK(gpio_isr_handler_add(PINO_TE, ao_pulso_te, nullptr));
     xTaskCreatePinnedToCore(tarefa_tela, "tela", 4096, nullptr, 10, nullptr, 1);
 
     usb_serial_jtag_driver_config_t usb = {};
