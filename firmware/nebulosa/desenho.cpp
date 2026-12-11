@@ -50,11 +50,16 @@ Quadro::Quadro(int largura, int altura, void* memoria) : w_(largura), h_(altura)
 }
 
 void Quadro::limpar(Cor cor) {
-    for (int i = 0; i < w_ * h_; i++) {
-        rgb_[3 * i] = cor.r;
-        rgb_[3 * i + 1] = cor.g;
-        rgb_[3 * i + 2] = cor.b;
+    if (w_ <= 0 || h_ <= 0) return;
+    // a primeira linha pixel a pixel; as outras são cópias dela (bem mais rápido)
+    uint8_t* p = rgb_;
+    for (int x = 0; x < w_; x++, p += 3) {
+        p[0] = cor.r;
+        p[1] = cor.g;
+        p[2] = cor.b;
     }
+    const size_t linha = size_t(w_) * 3;
+    for (int y = 1; y < h_; y++) std::memcpy(rgb_ + y * linha, rgb_, linha);
 }
 
 Quadro::Regiao Quadro::limitar(Regiao r) const {
@@ -206,13 +211,17 @@ void Quadro::pintar(Cor cor, float alfa, bool acumulada) {
         uint8_t* dst = rgb_ + (size_t(py) * w_ + reg_.x0) * 3;
         const uint8_t* msk = mascara_ + size_t(py) * w_ + reg_.x0;
         float soma = 0.f;
+        int a255 = 0;
         for (int x = 0; x < W; x++, dst += 3) {
-            soma = acumulada ? soma + lin[x] : lin[x];
-            float c = std::fabs(soma);
-            if (c > 1.f) c = 1.f;
-            float a = c * alfa;
-            if (recorte_ativo_) a *= msk[x] * (1.f / 255.f);
-            int a255 = int(a * 255.f + 0.5f);
+            // Sem recorte, onde nada soma a cobertura é a mesma do pixel anterior: não refaz a conta.
+            if (!(acumulada && !recorte_ativo_ && lin[x] == 0.f && x > 0)) {
+                soma = acumulada ? soma + lin[x] : lin[x];
+                float c = std::fabs(soma);
+                if (c > 1.f) c = 1.f;
+                float a = c * alfa;
+                if (recorte_ativo_) a *= msk[x] * (1.f / 255.f);
+                a255 = int(a * 255.f + 0.5f);
+            }
             if (a255 <= 0) continue;
             if (a255 >= 255) {
                 dst[0] = cor.r;
@@ -421,12 +430,23 @@ void Quadro::cantos_redondos(const Cantos& c) {
     }
 }
 
+namespace {
+inline uint32_t em_565(const uint8_t* p) {
+    const uint32_t v = uint32_t((p[0] >> 3) << 11 | (p[1] >> 2) << 5 | (p[2] >> 3));
+    return ((v >> 8) | (v << 8)) & 0xFFFF;  // bytes trocados
+}
+}  // namespace
+
 void Quadro::para_rgb565(uint16_t* destino) const {
-    for (int i = 0; i < w_ * h_; i++) {
-        const uint8_t* p = rgb_ + 3 * i;
-        uint16_t v = uint16_t((p[0] >> 3) << 11 | (p[1] >> 2) << 5 | (p[2] >> 3));
-        destino[i] = uint16_t((v >> 8) | (v << 8));
+    const int n = w_ * h_;
+    const uint8_t* p = rgb_;
+    int i = 0;
+    // dois pixels por escrita de 32 bits quando o destino está alinhado (a PSRAM agradece)
+    if ((reinterpret_cast<uintptr_t>(destino) & 3) == 0) {
+        uint32_t* d = reinterpret_cast<uint32_t*>(destino);
+        for (; i + 1 < n; i += 2, p += 6) *d++ = em_565(p) | (em_565(p + 3) << 16);
     }
+    for (; i < n; i++, p += 3) destino[i] = uint16_t(em_565(p));
 }
 
 void desenhar_lista(Quadro& q, const Lista& lista) {
