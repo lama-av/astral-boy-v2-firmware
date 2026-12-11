@@ -47,6 +47,7 @@
 #include "fisica.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "pacote_teste.h"
 #include "placa.h"
@@ -58,6 +59,41 @@ namespace {
 
 const char* TAG = "astral";
 int FAIXA = 40;  // linhas por faixa (encolhe se a RAM interna não der, como na tela de 412)
+
+// Os dois núcleos desenham juntos: este (núcleo 0) faz as faixas pares, a tarefa "desenho" no
+// núcleo 1 faz as ímpares, cada um com a sua memória de faixa. Na tela de 412 o desenho era o
+// gargalo (~65 ms por quadro num núcleo só).
+struct Trabalho {
+    const desenho::Lista* lista = nullptr;
+    const desenho::Cantos* cantos = nullptr;
+    desenho::Cor fundo{0, 0, 0};
+    uint16_t* destino = nullptr;
+    int w = 0, h = 0;
+} trabalho;
+void* memoria_ajudante = nullptr;
+SemaphoreHandle_t comecar_ajudante, ajudante_pronto;
+
+// Desenha as faixas primeira, primeira + passo, ... no destino.
+void desenhar_faixas(const Trabalho& t, void* memoria, int primeira, int passo) {
+    for (int y0 = primeira * FAIXA; y0 < t.h; y0 += passo * FAIXA) {
+        const int fh = t.h - y0 < FAIXA ? t.h - y0 : FAIXA;
+        desenho::Quadro q(t.w, fh, memoria);
+        q.definir_escala(t.w / 412.f);  // o editor desenha num quadrado de 412
+        q.definir_faixa(y0, t.h);
+        q.limpar(t.fundo);
+        desenho::desenhar_lista(q, *t.lista);
+        q.cantos_redondos(*t.cantos);
+        q.para_rgb565(t.destino + y0 * t.w);
+    }
+}
+
+void tarefa_ajudante(void*) {
+    while (true) {
+        xSemaphoreTake(comecar_ajudante, portMAX_DELAY);
+        desenhar_faixas(trabalho, memoria_ajudante, 1, 2);
+        xSemaphoreGive(ajudante_pronto);
+    }
+}
 constexpr int64_t QUADRO_US = 1000000 / 30;  // 30 quadros por segundo
 
 using comportamento::Comportamento;
@@ -412,15 +448,24 @@ extern "C" void app_main(void) {
     // a tela recebe o quadro inteiro de uma vez enquanto o próximo é desenhado no outro. Mandar
     // faixa por faixa, enquanto desenha, deixava a tela meio quadro novo, meio velho por ~25 ms
     // (o "rasgo" quando o rosto mexe rápido).
+    // Duas memórias de faixa (uma por núcleo); se não couberem, faixas menores.
     void* memoria = nullptr;
     for (int f : {40, 24, 16, 8}) {
-        memoria = heap_caps_malloc(desenho::Quadro::bytes_necessarios(w, f), MALLOC_CAP_INTERNAL);
-        if (memoria) {
+        const size_t b = desenho::Quadro::bytes_necessarios(w, f);
+        memoria = heap_caps_malloc(b, MALLOC_CAP_INTERNAL);
+        memoria_ajudante = heap_caps_malloc(b, MALLOC_CAP_INTERNAL);
+        if (memoria && memoria_ajudante) {
             FAIXA = f;
             break;
         }
+        heap_caps_free(memoria);
+        heap_caps_free(memoria_ajudante);
+        memoria = memoria_ajudante = nullptr;
     }
-    ESP_LOGI(TAG, "Tela %d x %d, faixas de %d linhas", w, h, FAIXA);
+    ESP_LOGI(TAG, "Tela %d x %d, faixas de %d linhas, desenho nos 2 nucleos", w, h, FAIXA);
+    comecar_ajudante = xSemaphoreCreateBinary();
+    ajudante_pronto = xSemaphoreCreateBinary();
+    xTaskCreatePinnedToCore(tarefa_ajudante, "desenho", 8192, nullptr, 3, nullptr, 1);
     uint16_t* envio[2];
     for (auto& e : envio)
         e = static_cast<uint16_t*>(
@@ -522,21 +567,13 @@ extern "C" void app_main(void) {
         const desenho::Lista lista = cena->lista();
         const int64_t t1 = esp_timer_get_time();
         int64_t espera = 0;
-        for (int y0 = 0; y0 < h; y0 += FAIXA) {
-            const int fh = h - y0 < FAIXA ? h - y0 : FAIXA;
-            desenho::Quadro q(w, fh, memoria);
-            q.definir_escala(w / 412.f);  // o editor desenha num quadrado de 412
-            q.definir_faixa(y0, h);
-            q.limpar(cena->fundo);
-            desenho::desenhar_lista(q, lista);
-            const int64_t tc = esp_timer_get_time();
-            q.cantos_redondos(cantos);
-            const int64_t tv = esp_timer_get_time();
-            q.para_rgb565(envio[quadro_envio] + y0 * w);
-            const int64_t te = esp_timer_get_time();
-            t_cantos += tv - tc;
-            t_conversao += te - tv;
-        }
+        trabalho = {&lista, &cantos, cena->fundo, envio[quadro_envio], w, h};
+        xSemaphoreGive(comecar_ajudante);
+        desenhar_faixas(trabalho, memoria, 0, 2);
+        const int64_t tm = esp_timer_get_time();
+        xSemaphoreTake(ajudante_pronto, portMAX_DELAY);
+        t_cantos += tm - t1;                          // agora: o tempo do núcleo 0 sozinho
+        t_conversao += esp_timer_get_time() - tm;     // agora: quanto esperou o núcleo 1
         const int64_t te = esp_timer_get_time();
         placa::enviar_faixa(0, h, envio[quadro_envio]);  // o quadro inteiro (espera o anterior terminar)
         espera += esp_timer_get_time() - te;
@@ -549,7 +586,7 @@ extern "C" void app_main(void) {
 
         if (t2 - ultimo_aviso >= 1000000) {
             ESP_LOGI(TAG,
-                     "%d quadros por segundo | por quadro: animar %.1f ms, desenhar %.1f ms (cantos %.1f, conversao %.1f), "
+                     "%d quadros por segundo | por quadro: animar %.1f ms, desenhar %.1f ms (nucleo 0 %.1f, espera do nucleo 1 %.1f), "
                      "esperar a tela %.1f ms | pose %s",
                      quadros, t_animar / 1000.f / quadros, t_desenho / 1000.f / quadros, t_cantos / 1000.f / quadros,
                      t_conversao / 1000.f / quadros, t_espera / 1000.f / quadros, B->poses[anim->pose()].id);
