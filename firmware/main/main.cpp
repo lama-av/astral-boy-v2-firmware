@@ -134,6 +134,9 @@ constexpr double SEGURAR_NASCER = Comportamento::SEGURAR;
 constexpr const char* MEMORIA_TESTE = "teste";  // nome da gaveta na memória
 
 void guardar_bichinho(const nebulosa::Nascido& n) {
+    // Gravar na flash trava a PSRAM por um instante; se a tela estiver recebendo o quadro de lá,
+    // chega lixo (listras e tela esbranquiçada na ws146c). Espera o envio terminar antes.
+    placa::esperar_envio();
     nvs_handle_t h;
     if (nvs_open(MEMORIA_TESTE, NVS_READWRITE, &h) != ESP_OK) return;
     bool ok = nvs_set_str(h, "codigo", n.codigo) == ESP_OK;
@@ -177,6 +180,9 @@ void sortear_codigo(char codigo[16]) {
 
 // Faz o bichinho do código e troca o animador e o comportamento por novos.
 bool nascer(const char* codigo, int arquetipo, int edicao) {
+    // O sorteio mexe muito na PSRAM; com a tela recebendo o quadro de lá ao mesmo tempo, o envio
+    // fica sem dados no meio (listras na ws146c). Espera o envio terminar antes.
+    placa::esperar_envio();
     nebulosa::Nascido& n = *nascidos[atual ^ 1];
     if (const char* erro = nebulosa::nascer(PACOTE, codigo, arquetipo, edicao, n)) {
         ESP_LOGW(TAG, "Nao deu para nascer '%s': %s", codigo, erro);

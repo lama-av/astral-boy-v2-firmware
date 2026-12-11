@@ -264,7 +264,8 @@ void iniciar() {
 
 void esperar_envio() {
     if (envio_pendente) {
-        xSemaphoreTake(envio_pronto, portMAX_DELAY);
+        // com limite: se um envio falhou no meio, não trava o toy para sempre
+        if (xSemaphoreTake(envio_pronto, pdMS_TO_TICKS(200)) != pdTRUE) ESP_LOGW(TAG, "A tela demorou para receber");
         envio_pendente = false;
     }
 }
@@ -277,7 +278,12 @@ void enviar_quadro(const uint16_t* pixels) {
 
 void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
     esperar_envio();
-    ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(painel, 0, y0, LARGURA, y0 + altura, pixels));
+    // Se a PSRAM ficou ocupada demais e um envio falhou, perde só este quadro (não reinicia).
+    const esp_err_t e = esp_lcd_panel_draw_bitmap(painel, 0, y0, LARGURA, y0 + altura, pixels);
+    if (e != ESP_OK) {
+        ESP_LOGW(TAG, "Quadro perdido no envio para a tela (%s)", esp_err_to_name(e));
+        return;
+    }
     envio_pendente = true;
 }
 
