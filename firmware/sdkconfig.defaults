@@ -13,3 +13,6 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_FREERTOS_HZ=1000
 # Pilha da tarefa principal: o rosto e o animador usam mais que os 3,5 KB padrão
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+
+# Linhas de 64 bytes no cache de dados: o quadro na PSRAM grava bem mais rapido (ws146c: 24 -> 29 fps)
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y

@@ -29,7 +29,10 @@ int lados_do_circulo(float r) {
 
 // 8 bits, como o navegador: o arredondamento fica parecido com o do canvas.
 inline uint8_t misturar(uint8_t fundo, uint8_t frente, int a255) {
-    return static_cast<uint8_t>((frente * a255 + fundo * (255 - a255) + 127) / 255);
+    // (v + 1 + (v >> 8)) >> 8 é igual a v / 255 para todo v que aparece aqui (conferido para
+    // todas as 256 x 256 x 256 combinações) e é bem mais rápido que dividir.
+    const unsigned v = unsigned(frente * a255 + fundo * (255 - a255) + 127);
+    return static_cast<uint8_t>((v + 1 + (v >> 8)) >> 8);
 }
 
 }  // namespace
@@ -47,6 +50,9 @@ Quadro::Quadro(int largura, int altura, void* memoria) : w_(largura), h_(altura)
     rgb_ = m;
     m += size_t(w_) * h_ * 3;
     mascara_ = m;
+    // O rascunho começa zerado e cada forma o devolve zerado ao ler (pintar, recortar): assim
+    // não precisa apagar a região inteira antes de cada forma.
+    std::memset(acc_, 0, size_t(w_ + 2) * h_ * sizeof(float));
 }
 
 void Quadro::limpar(Cor cor) {
@@ -93,9 +99,7 @@ Quadro::Regiao Quadro::regiao_dos(const Contorno* contornos, int n, float folga)
 }
 
 void Quadro::comecar(Regiao r) {
-    reg_ = r;
-    if (r.vazia()) return;
-    std::memset(acc_, 0, size_t(r.x1 - r.x0 + 2) * (r.y1 - r.y0) * sizeof(float));
+    reg_ = r;  // o rascunho já está zerado (ver o construtor)
 }
 
 // Aresta em pixels do quadro. O que sai pelos lados da região é empurrado para a borda
@@ -202,37 +206,66 @@ void Quadro::poligono_px(const Ponto* p, int n) {
 }
 
 void Quadro::pintar(Cor cor, float alfa, bool acumulada) {
-    if (reg_.vazia() || alfa <= 0.f) return;
+    if (reg_.vazia()) return;
     const int W = reg_.x1 - reg_.x0, H = reg_.y1 - reg_.y0;
     const int passo_linha = W + 2;
+    if (alfa <= 0.f) {  // nada a pintar, mas o rascunho volta zerado
+        std::memset(acc_, 0, size_t(passo_linha) * H * sizeof(float));
+        return;
+    }
+    // Sem recorte, numa forma preenchida, onde o rascunho é zero a cobertura não muda: o trecho
+    // inteiro leva a mesma cor, de uma vez.
+    const bool trechos = acumulada && !recorte_ativo_;
     for (int y = 0; y < H; y++) {
-        const float* lin = acc_ + size_t(y) * passo_linha;
+        float* lin = acc_ + size_t(y) * passo_linha;
         const int py = reg_.y0 + y;
-        uint8_t* dst = rgb_ + (size_t(py) * w_ + reg_.x0) * 3;
+        uint8_t* const base = rgb_ + (size_t(py) * w_ + reg_.x0) * 3;
         const uint8_t* msk = mascara_ + size_t(py) * w_ + reg_.x0;
         float soma = 0.f;
         int a255 = 0;
-        for (int x = 0; x < W; x++, dst += 3) {
-            // Sem recorte, onde nada soma a cobertura é a mesma do pixel anterior: não refaz a conta.
-            if (!(acumulada && !recorte_ativo_ && lin[x] == 0.f && x > 0)) {
-                soma = acumulada ? soma + lin[x] : lin[x];
-                float c = std::fabs(soma);
-                if (c > 1.f) c = 1.f;
-                float a = c * alfa;
-                if (recorte_ativo_) a *= msk[x] * (1.f / 255.f);
-                a255 = int(a * 255.f + 0.5f);
+        int x = 0;
+        while (x < W) {
+            const float v = lin[x];
+            if (trechos && v == 0.f && x > 0) {
+                int fim = x + 1;
+                while (fim < W && lin[fim] == 0.f) fim++;
+                if (a255 > 0) {
+                    uint8_t* dst = base + 3 * x;
+                    if (a255 >= 255) {
+                        for (int i = x; i < fim; i++, dst += 3) dst[0] = cor.r, dst[1] = cor.g, dst[2] = cor.b;
+                    } else {
+                        for (int i = x; i < fim; i++, dst += 3) {
+                            dst[0] = misturar(dst[0], cor.r, a255);
+                            dst[1] = misturar(dst[1], cor.g, a255);
+                            dst[2] = misturar(dst[2], cor.b, a255);
+                        }
+                    }
+                }
+                x = fim;
+                continue;
             }
-            if (a255 <= 0) continue;
-            if (a255 >= 255) {
-                dst[0] = cor.r;
-                dst[1] = cor.g;
-                dst[2] = cor.b;
-            } else {
-                dst[0] = misturar(dst[0], cor.r, a255);
-                dst[1] = misturar(dst[1], cor.g, a255);
-                dst[2] = misturar(dst[2], cor.b, a255);
+            lin[x] = 0.f;
+            soma = acumulada ? soma + v : v;
+            float c = std::fabs(soma);
+            if (c > 1.f) c = 1.f;
+            float a = c * alfa;
+            if (recorte_ativo_) a *= msk[x] * (1.f / 255.f);
+            a255 = int(a * 255.f + 0.5f);
+            if (a255 > 0) {
+                uint8_t* dst = base + 3 * x;
+                if (a255 >= 255) {
+                    dst[0] = cor.r;
+                    dst[1] = cor.g;
+                    dst[2] = cor.b;
+                } else {
+                    dst[0] = misturar(dst[0], cor.r, a255);
+                    dst[1] = misturar(dst[1], cor.g, a255);
+                    dst[2] = misturar(dst[2], cor.b, a255);
+                }
             }
+            x++;
         }
+        lin[W] = lin[W + 1] = 0.f;
     }
 }
 
@@ -341,14 +374,17 @@ void Quadro::recortar(const Contorno* contornos, int n) {
         for (int y = 0; y < H; y++) {
             const float* lin = acc_ + size_t(y) * passo_linha;
             uint8_t* msk = mascara_ + size_t(r.y0 + y) * w_ + r.x0;
+            float* linz = const_cast<float*>(lin);
             float soma = 0.f;
             for (int x = 0; x < W; x++) {
                 soma += lin[x];
+                linz[x] = 0.f;  // o rascunho volta zerado
                 float c = std::fabs(soma);
                 if (c > 1.f) c = 1.f;
                 if (recorte_ativo_) c *= msk[x] * (1.f / 255.f);
                 msk[x] = uint8_t(c * 255.f + 0.5f);
             }
+            linz[W] = linz[W + 1] = 0.f;
         }
     }
     rec_ = r;  // fora daqui, o recorte esconde tudo
