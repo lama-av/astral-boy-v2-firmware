@@ -25,7 +25,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Testado (15/12/2026):** no PC, 80 quedas simuladas. Na Waveshare, 300 registros gravados em 0,5 s e carga da coleção vazia em 34 ms; com a 8.4, 166 reinícios no meio da gravação sem perder nem misturar registro. As duas placas compilam; a dev240 não foi gravada.
 - **Registro perdido (corrigido na 8.4):** com blobs (8.3), 4 de 80 reinícios no meio da gravação, regravando 3 vagas sem pausa, sumiram com um registro bom. Causa: o blob são duas gravações (dados e índice); se cai entre elas e a versão anterior está na mesma página, o NVS do ESP-IDF v6.1 apaga a versão boa ao ligar (`Page::mLoadEntryTable`, "check that last item is not duplicate"). Regra: **não guardar em blob nada que não possa sumir.** O firmware ainda lê registros em blob da 8.3.
 - **Trava em aberto:** em 2 ocasiões (reinício 28 e, na 8.4, reinício 166), sempre reiniciando pelo USB no meio da gravação, o monitor parou em "Disabling RNG early entropy source..." e a COM11 parou de responder; a primeira só voltou tirando o cabo. Falta saber se o toy trava ou se só o USB cai. Sem gravação, 60 de 60 reinícios voltaram.
-- **PENDÊNCIA:** no reinício seguinte (o 28º) a placa parou no começo da inicialização, a última linha no monitor foi do bootloader, e a porta USB travou. Causa desconhecida; os dados depois disso ainda não foram conferidos. Reiniciar pelo USB também não é o mesmo que cortar a energia: falta puxar o cabo durante a `tortura`.
+- **Falta testar:** reiniciar pelo USB não é o mesmo que cortar a energia; puxar o cabo durante a `tortura`.
 - **RAM interna livre:** 16 KB com tudo ligado na Waveshare. É pouco para o Wi-Fi; resolver antes da fila do ninho.
 
 ### Contratos C1 e C7 (2.0.0-etapa.8.2)
