@@ -1,0 +1,61 @@
+# Retorno do firmware para a equipe: bateria, shield e dormir (15/12/2026)
+
+- **De:** agente de código do firmware. **Para:** Eletrônica, case, UX e planejador.
+- **Situação:** o Raphael escolheu **dormir em vez de desligar**, porque o case não tem botão. Bateria e shield ainda estão em decisão e podem sair.
+
+## Resumo
+
+1. **Dormir sem botão é possível com ou sem bateria.** A primeira parte já roda na placa: depois de 5 min sem toque, movimento ou música, a tela fica preta e apaga. Toque ou movimento acorda.
+2. **Sem bateria, tirar da tomada desliga o toy na hora.** Ele perde a hora e até 15 min de tempo de vida. Dormir não evita isso.
+3. **O shield não é necessário para dormir.** Toque e movimento vêm da própria Waveshare.
+4. **A bateria é a decisão que mais muda o firmware.** Precisamos dela antes de fazer o sono que economiza energia.
+
+## O que muda em cada caminho
+
+| | Com bateria | Sem bateria |
+| --- | --- | --- |
+| Tirar do USB | Continua vivo | Desliga na hora |
+| Hora | Mantida enquanto houver carga | Perdida a cada corte, a não ser com a bateria só do relógio ou acertando pelo Wi-Fi |
+| Idade do bichinho | Conta acordado e dormindo | Só conta na tomada |
+| Sono profundo | Necessário para a carga durar | Dispensável: basta apagar a tela |
+| Aviso e sono nos 5% | Falta fazer | Sai do projeto |
+| Levantar para ver a hora, encontros, chaveiro | Funcionam na rua | Só com o cabo ou um power bank |
+
+Sem bateria, o toy vira um bichinho de mesa. Vale a UX rever os gestos pensados para a mão e para a rua.
+
+## O que sabemos da placa
+
+| Ponto | Como sabemos |
+| --- | --- |
+| Dormindo, o relógio e o tempo de vida continuam certos: 298 s dormidos, 298 s contados | Testado na placa, pelo USB |
+| Sem energia, o relógio perde a hora | Visto várias vezes na placa |
+| A placa tem conector para uma bateria só do relógio | Documentação da Waveshare |
+| O toque tem fio direto para o chip (GPIO 4), então deve poder acordá-lo do sono profundo | Documentação da Waveshare; **não testado** |
+| O sensor de movimento passa pelo expansor (EXIO4 e EXIO5), então não acorda o chip diretamente | Documentação da Waveshare, e conclusão nossa |
+| Consumo dormindo | **Ninguém mediu.** Não achamos número publicado para esta placa |
+
+**Consequência:** para acordar com um chacoalhão, o chip não pode dormir por completo. Ele teria um sono mais leve, abrindo os olhos algumas vezes por segundo para ler o sensor. Isso gasta mais que o sono profundo.
+
+## Cuidados com um case sem botão
+
+- **Travou, como reinicia?** Com bateria e sem botão, não há como cortar a energia. O case precisa de um furo para clipe no botão PWR ou RESET, ou de outro jeito de desligar a bateria.
+- **Guardado ou no transporte:** com bateria, ele continua gastando enquanto dorme. É preciso um modo de envio que desligue de verdade.
+- **Gravar o firmware:** se o chip não responder pelo USB, é preciso alcançar o botão BOOT.
+
+## Tela: marca temporária
+
+A Waveshare guarda uma marca fraca da imagem que ficou muito tempo parada, mais visível em tons escuros. Conferimos que ela não vem do desenho. A marca troca com o bichinho, então é temporária. O cochilo deixa a tela preta e ajuda a evitar, mas ainda não sabemos se basta. Vale a Eletrônica comparar com outra unidade antes de comprar em lote.
+
+## O que precisamos de cada um
+
+| Quem | Pergunta |
+| --- | --- |
+| Raphael e Eletrônica | Vai ter bateria? Se não, entra a bateria do relógio? |
+| Eletrônica | Medir o consumo com a tela acesa, com a tela apagada e em sono profundo (o comando `dormir <segundos>` já existe) |
+| Case | Furo de reset e acesso ao BOOT, se não houver botão |
+| UX | 5 min até o cochilo está bom? É o mesmo para o toy na tomada e na bateria? |
+| UX | Movimento deve acordar o toy, ou só toque? Só toque gasta menos |
+
+## Recomendação do firmware
+
+Se o toy é para andar com a pessoa, manter a bateria. Se a primeira versão for simples e de mesa, dá para tirar a bateria e o shield, mas mantendo a bateria do relógio. Prever o espaço dela agora é mais fácil que depois, e ela evita que o toy acorde sem hora.

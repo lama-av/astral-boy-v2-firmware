@@ -2,6 +2,13 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.9.7 — em teste (cochilo)
+
+- Depois de 5 min sem toque, movimento, música ou comando, a tela fica preta e apaga. Toque ou movimento acorda; o toque que acorda não cutuca. Contra a mesa, a tela também fica preta.
+- Comando `cochilo <segundos>` muda o tempo até reiniciar, para testar.
+- O chip continua ligado: ainda não é o sono que economiza bateria. Isso espera a decisão de hardware (`docs/retorno-hardware-1512.md`).
+- Testado na Waveshare pelo monitor serial: apagou depois de 10 s e acendeu com um comando. **Falta testar** acordar com o dedo e com movimento. A dev240 compilou, mas não foi gravada.
+
 ## 2.0.0-etapa.9.6 — em teste (tempo de vida, imagem que passeia)
 
 - **Tempo de vida:** o toy soma só o tempo ligado ou dormindo. Grava a cada 15 min e ao desligar pelo PWR. Comando `vida`.

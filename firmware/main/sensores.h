@@ -23,6 +23,7 @@ void fisica(float peso[2], float tranco[2], float inclina[2], bool& chacoalhando
 // De cabeça para baixo; com a tela contra a mesa.
 bool virado();
 bool tela_para_baixo();
+float agitacao();  // g além do peso; parado na mesa fica abaixo de 0,04
 
 // A cada 0,5 s, manda os números do sensor.
 void falar_numeros(bool sim);

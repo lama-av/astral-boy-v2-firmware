@@ -16,6 +16,8 @@ Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? E
 | De cabeça para baixo (substitui emburrado + silencioso) | Fica confuso e o rosto gira até ficar de pé. Mesma fonte |
 | Tela contra a mesa | Apaga a tela; nada dispara até desvirar. Mesma fonte |
 | Idade do bichinho | Conta só o tempo ligado ou dormindo; desligado não envelhece. Fonte: `docs/origem/handoff-idade-1512.md` |
+| Dormir em vez de desligar | O case não tem botão: o toy dorme sozinho e acorda com toque ou movimento. 5 min é proposta do firmware |
+| Bateria e shield | Em aberto: podem sair. Ver `docs/retorno-hardware-1512.md` |
 | Letra das telas | O Raphael vai trazer um pacote de fontes; a letra de riscos é provisória |
 
 ## 2026-12-10

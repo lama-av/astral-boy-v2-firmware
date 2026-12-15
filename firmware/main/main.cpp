@@ -269,6 +269,11 @@ telas::Gestos gestos;
 telas::Pintor* pintor = nullptr;
 // As "fotos" das duas telas de um swipe: a que sai e a que entra. O swipe só desliza as fotos.
 uint16_t* foto[2] = {nullptr, nullptr};
+// Cochilo: sem toque, movimento nem música por um tempo, a tela apaga. Toque ou mexida acorda.
+double cochila_s = 300;      // `cochilo <segundos>` muda, para testar
+constexpr float MEXEU_G = .08f;
+double mexeram_em = 0;
+bool engolir_toque = false;  // o toque que acordou não cutuca
 bool pedir_fundo = false;    // comando `fundo`
 bool redesenhar = false;     // algo mudou numa tela parada
 bool mostrar_teste = false;  // a Constelação mostra os 300 registros de mentira
@@ -393,7 +398,10 @@ bool dedo(double agora) {
     using telas::Tela;
     using Tipo = telas::Gestos::Tipo;
     int px = 0, py = 0;
-    const bool encostou = placa::toque(px, py);
+    bool encostou = placa::toque(px, py);
+    if (encostou) mexeram_em = agora;
+    if (!encostou) engolir_toque = false;
+    if (engolir_toque) encostou = false;
     if (de_ponta) px = placa::largura() - 1 - px, py = placa::altura() - 1 - py;
     const float e = 412.f / placa::largura();
     const telas::Lugar onde = nav.lugar();
@@ -461,6 +469,7 @@ bool comando_telas(const char* cmd, double agora) {
     else if (e("swipe baixo")) nav.passar(Dir::Baixo, contexto(), agora);
     else if (std::sscanf(cmd, "camera %d", &n) == 1 && n >= 0 && n < 6) mover_camera(n, agora);
     else if (e("card")) abrir_card(agora);
+    else if (std::sscanf(cmd, "cochilo %d", &n) == 1 && n > 0) cochila_s = n;
     else if (e("vida")) vida::comando();
     else if (std::sscanf(cmd, "dormir %d", &n) == 1 && n > 0) vida::dormir(n);
     else if (e("fundo")) pedir_fundo = true;
@@ -488,7 +497,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; mesa; vida; dormir <segundos>");
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; mesa; vida; cochilo <segundos>; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -662,6 +671,7 @@ void ler_comandos(double agora) {
         char* cmd = linha;
         while (*cmd == ' ') cmd++;
         ESP_LOGI(TAG, "> %s", cmd);
+        mexeram_em = agora;
         if (comando_telas(cmd, agora)) continue;
         if (std::strncmp(cmd, "nascer", 6) == 0 && (cmd[6] == 0 || cmd[6] == ' ')) {
             comando_nascer(cmd + 6);
@@ -973,11 +983,24 @@ extern "C" void app_main(void) {
         }
         // Tela contra a mesa: apaga, e nada dispara até desvirar.
         const bool mesa = mesa_teste || (tem_movimento && sensores::tela_para_baixo());
-        if (mesa != apagada) {
-            apagada = mesa;
-            if (!apagada) ultimo = t0;
-            placa::luz(!apagada);
-            ESP_LOGI(TAG, "Tela %s", apagada ? "apagada (virada para a mesa)" : "acesa");
+        if (boot || comp->dancando(agora) || (tem_movimento && sensores::agitacao() > MEXEU_G)) mexeram_em = agora;
+        if (int x, y; apagada && !mesa && placa::toque(x, y)) mexeram_em = agora, engolir_toque = true;
+        const bool cochilo = agora - mexeram_em > cochila_s && !nav.em_troca();
+        if (const bool apagar = mesa || cochilo; apagar != apagada) {
+            apagada = apagar;
+            if (apagada) {  // o vidro descansa no preto: com a luz apagada, a imagem ainda marcaria
+                placa::luz(false);
+                placa::esperar_envio();
+                if (foto[0]) {
+                    std::memset(foto[0], 0, size_t(w) * h * 2);
+                    placa::enviar_quadro(foto[0]);
+                }
+            } else {
+                ultimo = t0;
+                parada = false;
+                placa::luz(true);
+            }
+            ESP_LOGI(TAG, "Tela %s", !apagada ? "acesa" : mesa ? "apagada (virada para a mesa)" : "apagada (cochilo)");
         }
         if (apagada) {
             for (audio::Ouvido o; audio::proximo(o);) {
