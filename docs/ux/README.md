@@ -27,7 +27,7 @@ Para guardar uma cópia literal de um doc aqui, use o menu Exportar do doc (Mark
 | --- | --- | --- |
 | Atualização | Só pela USB, "app nativo e Wi-Fi fora" | Wi-Fi sozinho no ninho; USB de reserva (08/12) |
 | Espelho da Constelação | QR na tela do toy | Pelo Wi-Fi no ninho, se o dono ativar; QR fica como alternativa (08/12) |
-| Login no web app | E-mail opcional | Sem e-mail; o celular que registrou é o dono (06/12) |
+| Login no web app | E-mail opcional | Conta com Google ou link no e-mail (ADR-005, 09/12) |
 | Nome do bichinho | Dado no toy | Dado e trocado no site (06/12) |
 | Celular perdido | Sem saída | Liberar pelo toy, no ninho (08/12) |
 | Pomodoro, timer, horóscopo, calendário lunar, lua | Ainda aparecem em wireframes antigos | Cortados (05/12) |
@@ -42,10 +42,6 @@ Para guardar uma cópia literal de um doc aqui, use o menu Exportar do doc (Mark
 | --- | --- | --- |
 | Medalhas ligadas a recursos cortados (Foco/pomodoro, Lunar) | Trocar por quê? | Rever a lista quando chegar na etapa de medalhas |
 | Viagem pelo espaço (passos) | Virou a Jornada do zodíaco (09/12, ver `toy.md`); entra no lançamento ou por atualização? | Por atualização, depois do lançamento |
-| Raridade dos ovos | Comum, raro e lendário? | Proposta: 1×, 3× e 6× os passos |
-| Ovos guardados e limite por aparelho | Quantos? | Proposta: até 9 ovos; limite de bichinhos medido na placa |
+| Limite de bichinhos por aparelho | Quantos? | Medir na placa; o firmware usa 300 por enquanto |
 | Jornada depois do 12º | Recomeça? | Proposta: sim, com metas fixas |
-| Ninho e anel no rosto | Arranjo B ou pilha? Anel sempre visível? | Em aberto |
-| Nomes das telas Jornada e Ninho | — | Em aberto |
-| Telas laterais | Dão a volta nas pontas? Conteúdo do Eu? | Em aberto |
 | Touch perto da borda | Ruído na 1.46C? | Medir na etapa 8 |

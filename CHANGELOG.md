@@ -2,7 +2,17 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.8.4 — em teste (registro que sumia na queda de energia)
+## 2.0.0-etapa.9 — em teste (telas Constelação e Eu, pelo monitor)
+
+- Três telas em carrossel: Rosto, Constelação e Eu. A atual encolhe até um pontinho e a próxima cresce; depois de 8 s sem mexer, volta ao rosto.
+- **Constelação:** 7 rostinhos por página, ligados como uma constelação; coloridos = seus, cinza = amigos, anel amarelo = o ativo. O card mostra código, arquétipo, origem e raridade.
+- **Usar rosto:** o bichinho do card vira o rosto da tela; o que estava na tela é guardado antes.
+- **Eu:** fundo na cor do DNA; Dados, Diário, Dono e Ajustes. Os ajustes aparecem apagados, porque ainda não funcionam.
+- Letra nova feita de riscos, com acentos, no lugar da Fredoka (proposta).
+- Comandos: `tela`, `borda`, `mais`, `menos`, `card`, `usar`, `voltar`.
+- Testado no PC (`teste_telas`, com imagens) e na Waveshare. A dev240 compilou, mas não foi gravada.
+
+## 2.0.0-etapa.8.4 — aprovada pelo Raphael em 15/12/2026 (registro que sumia na queda de energia)
 
 - Corrigido: na 8.3, um registro guardado podia sumir se a placa reiniciasse no meio da gravação (4 de 80 quedas no teste pesado). Agora cada registro é um item só na memória: 166 quedas, nenhuma perda. A causa está no `HANDOFF.md`.
 - `colecao tortura [vagas]`: regrava poucas vagas, o caso mais perigoso.

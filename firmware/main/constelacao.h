@@ -16,4 +16,13 @@ bool iniciar();
 // Teste, numa gaveta separada da de verdade: colecao teste | conferir | tortura | limpar
 void comando(const char* args, const nebulosa::Nascido& atual);
 
+// As coleções, para as telas mostrarem (nullptr = não abriu). A de teste é a do `colecao teste`.
+const colecao::Colecao* minha_colecao();
+const colecao::Colecao* colecao_de_teste();
+// O registro deste bichinho na sua coleção, ou nullptr.
+const contratos::Registro* registro_de(const nebulosa::Nascido& n);
+// Guarda o bichinho, se ainda não está. A vaga dele, ou -1 se não deu.
+int guardar(const nebulosa::Nascido& n);
+bool ativar(int vaga);
+
 }  // namespace constelacao

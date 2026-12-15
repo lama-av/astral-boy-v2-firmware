@@ -107,7 +107,10 @@ void resumo(const char* nome, const Colecao& c) {
 Registro de_teste(int vaga, uint32_t rodada) {
     Registro r;
     const uint32_t d = contratos::dobrar(contratos::fmix64((uint64_t(rodada) << 32) | uint32_t(vaga + 1)));
-    r.flags = contratos::MEU;
+    const bool amigo = vaga % 5 == 4;  // alguns cinza e todos os arquétipos, para ver na tela
+    r.tipo = amigo ? contratos::Tipo::Amigo : contratos::Tipo::Ovo;
+    r.flags = amigo ? 0 : contratos::MEU;
+    r.arquetipo = uint8_t(vaga % 7);
     r.dna = d;
     r.data = rodada;
     r.pai_a = ~d;
@@ -177,11 +180,10 @@ void listar() {
     }
 }
 
-void guardar(const nebulosa::Nascido& n) {
+bool registro_novo(const nebulosa::Nascido& n, Registro& r) {
     char hex[9];
     uint8_t mac[6] = {};
-    if (!nebulosa::ler_codigo(n.codigo, hex) || esp_efuse_mac_get_default(mac) != ESP_OK) return;
-    Registro r;
+    if (!nebulosa::ler_codigo(n.codigo, hex) || esp_efuse_mac_get_default(mac) != ESP_OK) return false;
     r.tipo = contratos::Tipo::Ovo;  // bichinho de teste: nasceu aqui, mas não é o nativo
     r.flags = contratos::MEU;
     r.linha = uint8_t(n.edicao);
@@ -189,21 +191,43 @@ void guardar(const nebulosa::Nascido& n) {
     r.dna = uint32_t(std::strtoul(hex, nullptr, 16));
     r.origem = contratos::id_aparelho(mac);
     // r.data fica 0: o toy ainda não sabe a hora (acerta no ninho)
+    return true;
+}
+
+}  // namespace
+
+int guardar(const nebulosa::Nascido& n) {
+    Registro r;
+    if (!minha || !registro_novo(n, r)) return -1;
     int vaga = minha->achar(r.dna, r.linha, r.origem);
     if (vaga >= 0) {
         ESP_LOGI(TAG, "%s ja esta na colecao (vaga %d)", n.codigo, vaga);
-        return;
+        return vaga;
     }
     vaga = minha->adicionar(r);
     if (vaga < 0) {
         ESP_LOGW(TAG, "Nao guardou %s (colecao cheia ou memoria com problema)", n.codigo);
-        return;
+        return -1;
     }
     if (minha->ativo() < 0) minha->ativar(vaga);
     ESP_LOGI(TAG, "Guardou %s na vaga %d", n.codigo, vaga);
+    return vaga;
 }
 
-}  // namespace
+bool ativar(int vaga) { return minha && minha->ativar(vaga); }
+
+const colecao::Colecao* minha_colecao() { return minha; }
+
+const colecao::Colecao* colecao_de_teste() {
+    if (!teste && minha) teste = nova(flash_teste, "teste");
+    return teste;
+}
+
+const Registro* registro_de(const nebulosa::Nascido& n) {
+    Registro r;
+    if (!minha || !registro_novo(n, r)) return nullptr;
+    return minha->em(minha->achar(r.dna, r.linha, r.origem));
+}
 
 bool iniciar() {
     const int64_t t = esp_timer_get_time();
@@ -234,13 +258,16 @@ void comando(const char* args, const nebulosa::Nascido& atual) {
         return;
     }
     if (std::strcmp(args, "lista") == 0) return listar();
-    if (std::strcmp(args, "guardar") == 0) return guardar(atual);
+    if (std::strcmp(args, "guardar") == 0) {
+        guardar(atual);
+        return;
+    }
     if (std::sscanf(args, "ativar %d", &n) == 1) {
         if (minha->ativar(n)) ESP_LOGI(TAG, "Ativo: vaga %d (o rosto da tela ainda nao muda)", n);
         else ESP_LOGW(TAG, "A vaga %d nao pode ser ativa", n);
         return;
     }
-    if (!teste && !(teste = nova(flash_teste, "teste"))) {
+    if (!colecao_de_teste()) {
         ESP_LOGW(TAG, "Nao abriu a gaveta de teste");
         return;
     }

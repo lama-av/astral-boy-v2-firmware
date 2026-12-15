@@ -6,7 +6,8 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.8.4`, **em teste** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Branch local `constelacao-flash`, não publicada.
+- **Versão:** `2.0.0-etapa.9`, **em teste**: telas Constelação e Eu pelo monitor serial (ver "Telas" abaixo). Branch local `telas`, não publicada.
+- **Antes:** `2.0.0-etapa.8.4`, **aprovada pelo Raphael em 15/12/2026** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Branch local `constelacao-flash`, não publicada; falta a tag.
 - **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
 - **Antes:** `2.0.0-etapa.7.5`, **em teste**: o BOOT só faz nascer um bichinho novo (segurar 0,6 s, o tempo do carinho); todas as outras interações são pelo módulo de toque (pedido do Raphael). Chamado e tonto saíram do BOOT (ficam nos comandos `chamar` e `tonto`, e tonto também sacudindo). A 7.4 tirou o carinho do BOOT. A 7.3 trouxe o "bichinho novo segurando o BOOT 5 s", que o Raphael testou e funcionou (nasceu o `AB-32CD-D785-A`); a 7.2 era a janela de 3 s ao ligar, que saiu. Numeração nova da Bíblia de 09/12/2026: `0.N.x` antigo = `2.0.0-etapa.N.x` (`docs/PROCESSO.md`). As tags que faltam ganham o nome novo: `v2.0.0-etapa.1`, `v2.0.0-etapa.2`, `v2.0.0-etapa.3`.
@@ -15,6 +16,15 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Git:** publicado em 15/12/2026, com aprovação do Raphael, em `github.com/lama-av/astral-boy-v2-firmware` (público): a `main`, com tudo até a 2.0.0-etapa.8.2, e as tags `v2.0.0-etapa.1`, `v2.0.0-etapa.2` e `v2.0.0-etapa.3` (etapas aprovadas). A `main` inclui etapas ainda em teste; cada uma ganha a tag quando o Raphael aprovar. As branches de etapa continuam só no PC. Novo push só com aprovação dele.
 - **Repositório da Nebulosa:** exportadores na branch local `toy/exportador` (editor 0.15.0, commit `ffe7440`; 0.14.0 era `0f927a9`; 0.13.0 era `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
 - **Respostas do coder da Nebulosa (10/12/2026)** ao `docs/handout-para-coder-nebulosa.md`: (1) trazer `firmware/nebulosa/` para o `core/` da Nebulosa: sim, e **o Raphael autorizou em 10/12/2026, nos dois repositórios** (o firmware continua com a cópia dele até a Nebulosa ter uma tag com o `core/`; aí troca, rodando o teste dourado antes); (2) teste dourado: por enquanto fica com o editor, que guarda o arquivo dos 1.003 bichinhos e o `tools/verificar.mjs` passa a comparar com ele (o C++ lê o mesmo arquivo depois). Se o firmware exportar o `dourado_sorteio.txt` de novo, a cópia da Nebulosa precisa ser a mesma; (3) pacote em binário: ainda não, decide com o planejador do web app quando o site precisar; (4) `toy/exportador` na `main`: **publicada a pedido do Raphael em 10/12/2026** (commit `bd25ec1` na `main` da Nebulosa, enviado ao GitHub; o editor no GitHub Pages passa a ser a 0.15.0). Tags `v0.13.0`, `v0.14.0` e `v0.15.0` criadas e enviadas a pedido do Raphael em 10/12/2026; o firmware usa a Nebulosa `v0.15.0`.
+
+### Telas (2.0.0-etapa.9)
+
+- **Código:** `firmware/telas/` (C++ puro): `papel` (formas e letra), `telas` (Navegador = qual tela, zoom e 8 s; Pintor = Constelação, card e Eu). O motor Nebulosa não mudou. `main.cpp` só liga as telas e os comandos.
+- **Comandos:** `tela rosto|constelacao|eu`, `borda direita|esquerda`, `mais`, `menos`, `card <1 a 7>`, `usar`, `voltar`, `tela fica` (não volta sozinha), `tela teste` (mostra os 300 de mentira do `colecao teste`).
+- **Desempenho na Waveshare:** Constelação e Eu só redesenham quando algo muda. A troca roda a uns 20 quadros por segundo; cada rostinho leva até 40 ms, um por quadro. Memória das telas na PSRAM; RAM interna livre ao ligar: 13 KB.
+- **Testado (15/12/2026):** PC (navegação, nada sai do vidro, imagem em `testes/pc/saida/telas.png`); na placa, todas as telas, a volta em 8 s e a troca de rosto nos dois sentidos, pelo monitor. **Falta o Raphael olhar a tela.** A dev240 compila, não foi gravada.
+- **Falta:** gestos no vidro (a interface `placa.h` ainda não dá a posição do dedo), relógio, idade e datas (o toy não sabe a hora), pais, QR e registro do dono, ajustes funcionando, rolar a lista pela borda.
+- **Propostas a aprovar:** 7 por página; letra de riscos no lugar da Fredoka; "Usar rosto" guarda antes o bichinho da tela.
 
 ### Constelação na flash (2.0.0-etapa.8.4)
 
@@ -36,7 +46,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Testado (15/12/2026):** os 11 vetores batem em Python (`contracts/conferir.py`) e em C++ (`teste_contratos`); todos os testes do PC passaram. Na Waveshare, o `nativo` deu o mesmo código que a conta no PC. 4 minutos ligada, com 5 nascimentos, sem erro de envio nem reinício, média de 26 quadros por segundo. A dev240 compilou, mas não foi gravada.
 - **Falta para o C1:** a `tentativa` no eFuse e a lista `reservados[]` no pacote (propostas do handoff; a tentativa vale 0 por enquanto).
 - **Para o planejador:** o handoff diz que o início do FNV é o mesmo do `sortear_codigo()`, mas lá o número tinha um dígito a menos. Vale o do contrato; o `sortear_codigo()` (só teste) agora usa a conta do contrato.
-- **Próximo:** depois da Constelação na flash (8.4), as telas pelo monitor (item 3). As mudanças de docs do `docs/origem/handoff-ux-1012.md` ainda não foram aplicadas.
+- **Próximo:** depois das telas (etapa 9), a fila do ninho sem Wi-Fi (item 4). As mudanças de docs do `docs/origem/handoff-ux-1012.md` foram aplicadas na etapa 9.
 
 ### Etapa 8 (2.0.0-etapa.8): port para a Waveshare 1.46C
 

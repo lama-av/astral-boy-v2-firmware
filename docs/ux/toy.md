@@ -86,7 +86,8 @@ O meio da tela é sempre do bichinho. Instrumentos só aparecem quando a pessoa 
 | Da borda de baixo para cima | Troca de rosto entre os seus bichinhos coloridos |
 | 8 s sem tocar | Volta ao rosto |
 
-- **Telas laterais, em ordem:** Rosto, Constelação, Jornada, Ninho e Eu. Na v2.0, só Rosto, Constelação e Eu.
+- **Telas laterais, em carrossel:** Rosto → Constelação → Astrolábio → Nebulosa → Eu → Rosto; dá a volta nos dois sentidos. Na v2.0: Rosto → Constelação → Eu → Rosto.
+- **Gesto de borda:** deslize que começa na faixa `FAIXA_BORDA_PX` (proposta: 40 px, calibrar no case F2) e entra na tela.
 - **Não existem:** menu radial, menu de cima, tela Rave.
 - **Vocabulário dos canais:** o Rosto só mostra emoção (sem texto, números ou ícones). Relógio e telas laterais são instrumentos.
 - **Qualquer coisa em no máximo dois gestos** a partir do rosto.
@@ -98,9 +99,9 @@ O meio da tela é sempre do bichinho. Instrumentos só aparecem quando a pessoa 
 | Tela | O que tem |
 | --- | --- |
 | **Constelação** | A coleção: grade de rostinhos redondos. Coloridos = os seus bichinhos (nativo, ovos chocados, filhos); cinza = rostos encontrados e amigos especiais da jornada. Tocar abre o card (nome, arquétipo, raridade, quando se conheceram, reencontros; nos seus, origem e pais). Seu: sair ou trocar o rosto ativo. Cinza: só sair |
-| **Jornada** (v2.1) | Mapa dos 12 signos (ver abaixo) |
-| **Ninho** (v2.1) | Ovo chocando no centro com anel de progresso; guardados embaixo ou em pilha (em aberto); tocar num guardado troca qual choca |
-| **Eu** | Nome, idade, fase, raridade, código de dono e QR, Conectar ao Wi-Fi, encontros automáticos, espelho, relatório de travamento, sensibilidade, volume, versão e créditos (conteúdo final em aberto). **Sem botão Liberar** |
+| **Astrolábio** (v2.1) | Mapa dos 12 signos (ver abaixo) |
+| **Nebulosa** (v2.1; nos docs, sempre "tela Nebulosa") | Ovo chocando no centro com anel de progresso; até 9 guardados numa fileira embaixo; tocar num guardado troca qual choca. Com 9, ovo novo só entra quando outro chocar |
+| **Eu** | Sem rosto; fundo na cor do DNA do bichinho ativo. Quatro partes roladas pela borda: **Dados** (abre aqui: nome, idade, fase, raridade, origem e pais), **Diário** (marcos, um por tela), **Dono** (QR, código, registrado ou livre, apelido) e **Ajustes** (volume, vibração, sensibilidade, encontros, Wi-Fi, espelho, relatório de travamento, negativo depois do 12º signo, versão, créditos). Só os Ajustes mudam algo. Sem brilho manual. **Sem botão Liberar** |
 
 ## Encontros e brincadeira
 
@@ -131,11 +132,12 @@ O meio da tela é sempre do bichinho. Instrumentos só aparecem quando a pessoa 
 | Mapa | Estilo Super Mario World. Abre no signo atual; tocar fora afasta para a roda dos 12 signos; tocar num signo entra nele |
 | Mundo | Cada signo é desenhado como a sua constelação; cada estrela é uma fase e um marcador anda pela trilha; a trilha andada fica colorida |
 | Metas | Fase 1.1 pede 10 passos e dá o primeiro ovo, que choca com 30 passos. Sobe devagar até cerca de 10 mil passos no 12º signo (curva sai de um simulador) |
+| Prêmio do signo | Completar cada signo de 1 a 11 dá um ovo lendário, além do amigo especial |
 | Estrela final | Desafio com prazo que dá bônus e **nunca falha**: no prazo, o amigo especial chega com brilho; fora do prazo, chega igual ao completar a estrela |
 | Amigo especial | 12 fixos da edição, desenhados pelo Raphael na Nebulosa e reservados no G1; entram como carta cinza e nunca viram rosto |
-| Signo 12 | Efeito único no rosto |
-| Ovos | Guarda vários, choca um por vez (escolhido no Ninho); passos contam para o ovo e a jornada ao mesmo tempo. Chocou: entra colorido na Constelação |
-| No rosto | Anel fininho na borda acompanha o ovo (sempre visível ou só andando: em aberto) |
+| Signo 12 | Libera o **negativo**: as cores do rosto e do fundo invertidas, ligado e desligado em Eu → Ajustes. Relógio, anel e outras telas ficam normais |
+| Ovos | Guarda vários, choca um por vez (escolhido na tela Nebulosa); comum, raro e lendário pedem 1×, 3× e 6× os passos; passos contam para o ovo e a jornada ao mesmo tempo. Chocou: entra colorido na Constelação |
+| No rosto | Anel fininho na borda acompanha o ovo, só enquanto a pessoa anda |
 | Depois do 12º | Proposta: nova volta com metas fixas, um ovo por fase, raro um pouco mais provável a cada volta |
 
 **Regras:** nada chama a pessoa (nenhum som, luz ou vibração avisa de meta, ovo ou prazo); nada se perde por ficar parado (ovos, fases e laços não regridem). Sem moedas nem loja.

@@ -23,7 +23,7 @@ UX detalhada: `docs/ux/` (`toy.md`, `web-app.md`, `README.md` com as fontes e o 
 | Rosto | Nebulosa: olhos, boca, traços raros, rubor | Sempre que não houver tela cheia |
 | Efeitos de rosto | Lágrima, estrelinhas, zzz, coraçõezinhos | Por cima do rosto, durante uma reação |
 | Sobreposições | Relógio (borda de cima ou virar), anel do ovo na borda, ícone de convite | Poucos segundos |
-| Telas | Constelação, Jornada, Ninho, Eu, trocar rosto, card, nascimento, conectar Wi-Fi | Abertas pelo dono |
+| Telas | Constelação, Astrolábio, tela Nebulosa, Eu, trocar rosto, card, nascimento, conectar Wi-Fi | Abertas pelo dono |
 | Tela cheia | Brincadeira, encontro, cruzar ou trocar, chocou, transmissão (atualização) | Substitui o rosto inteiro |
 
 Um **compositor** desenha as camadas ativas a cada quadro no quadro da PSRAM e manda só o que mudou para a tela. Uma camada nunca desenha direto na tela.
@@ -36,7 +36,7 @@ A tela é redonda e quase sem texto, então os componentes são poucos e feitos 
 | --- | --- |
 | Grade de rostinhos | Constelação e trocar rosto; tocar abre o card |
 | Lista na borda | Ajustes no Eu |
-| Anel de progresso | Ovo chocando (no Ninho e fininho na borda do rosto); barriga enchendo no carregador |
+| Anel de progresso | Ovo chocando (na tela Nebulosa e fininho na borda do rosto); barriga enchendo no carregador |
 | Ícone | Menu, convites do filhote, estados do sistema |
 | Texto curto | No máximo 3 palavras por vez, centralizado |
 | Números grandes | Relógio (fonte `font_astral_digits_72` da v1, reaproveitada) |
@@ -74,7 +74,7 @@ Na dev240, o módulo de toque (TTP223, só na protoboard) faz o papel do touch, 
 
 ### Navegação
 
-Deslizes que começam na borda: cima mostra o relógio; laterais trocam entre Rosto, Constelação, Jornada, Ninho e Eu (na v2.0 só Rosto, Constelação e Eu), com a tela encolhendo até um pontinho; baixo troca de rosto. O meio da tela é sempre carinho. Sem menu radial nem menu de cima. Detalhes em `ux/toy.md`.
+Deslizes que começam na borda: cima mostra o relógio; laterais trocam entre Rosto, Constelação, Astrolábio, Nebulosa e Eu, dando a volta (na v2.0 só Rosto, Constelação e Eu), com a tela encolhendo até um pontinho; baixo troca de rosto. O meio da tela é sempre carinho. Sem menu radial nem menu de cima. Detalhes em `ux/toy.md`.
 
 Tudo começa e termina no rosto. Estados automáticos (dormir, dança, marco, medalha) interrompem só o rosto, nunca uma tela aberta pelo dono. 8 s sem toque volta ao rosto. O mapa de estados está na aba Sistemas em detalhe do doc de arquitetura.
 
@@ -91,7 +91,7 @@ Tudo começa e termina no rosto. Estados automáticos (dormir, dança, marco, me
 | Brincadeira | Encostou ou chegou muito perto de outro | Fim da cena ou afastou |
 | Relógio | Borda de cima ou virar o aparelho | 3 s |
 | Constelação | Lateral | 8 s sem toque |
-| Jornada, Ninho (v2.1) | Lateral | 8 s sem toque |
+| Astrolábio, Nebulosa (v2.1) | Lateral | 8 s sem toque |
 | Eu | Lateral | 8 s sem toque |
 | Trocar rosto | Borda de baixo | Escolheu ou 8 s |
 | Chocou (v2.1) | Ovo completou | Fim da animação |

@@ -1,0 +1,4 @@
+# As telas do dono (Constelação e Eu), a troca entre elas e a letra: C++ puro, roda igual no PC.
+idf_component_register(SRCS "papel.cpp" "telas.cpp"
+                       INCLUDE_DIRS "."
+                       REQUIRES nebulosa contratos colecao)
