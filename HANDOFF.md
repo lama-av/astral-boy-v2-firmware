@@ -6,7 +6,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.8.4`, **em teste, com uma pendência** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Branch local `constelacao-flash`, não publicada.
+- **Versão:** `2.0.0-etapa.8.4`, **em teste** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Branch local `constelacao-flash`, não publicada.
 - **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
 - **Antes:** `2.0.0-etapa.7.5`, **em teste**: o BOOT só faz nascer um bichinho novo (segurar 0,6 s, o tempo do carinho); todas as outras interações são pelo módulo de toque (pedido do Raphael). Chamado e tonto saíram do BOOT (ficam nos comandos `chamar` e `tonto`, e tonto também sacudindo). A 7.4 tirou o carinho do BOOT. A 7.3 trouxe o "bichinho novo segurando o BOOT 5 s", que o Raphael testou e funcionou (nasceu o `AB-32CD-D785-A`); a 7.2 era a janela de 3 s ao ligar, que saiu. Numeração nova da Bíblia de 09/12/2026: `0.N.x` antigo = `2.0.0-etapa.N.x` (`docs/PROCESSO.md`). As tags que faltam ganham o nome novo: `v2.0.0-etapa.1`, `v2.0.0-etapa.2`, `v2.0.0-etapa.3`.
@@ -24,8 +24,8 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Limites de hoje:** os bichinhos do BOOT não entram sozinhos; a data fica 0, porque o toy ainda não sabe a hora; o nativo ainda não é criado.
 - **Testado (15/12/2026):** no PC, 80 quedas simuladas. Na Waveshare, 300 registros gravados em 0,5 s e carga da coleção vazia em 34 ms; com a 8.4, 166 reinícios no meio da gravação sem perder nem misturar registro. As duas placas compilam; a dev240 não foi gravada.
 - **Registro perdido (corrigido na 8.4):** com blobs (8.3), 4 de 80 reinícios no meio da gravação, regravando 3 vagas sem pausa, sumiram com um registro bom. Causa: o blob são duas gravações (dados e índice); se cai entre elas e a versão anterior está na mesma página, o NVS do ESP-IDF v6.1 apaga a versão boa ao ligar (`Page::mLoadEntryTable`, "check that last item is not duplicate"). Regra: **não guardar em blob nada que não possa sumir.** O firmware ainda lê registros em blob da 8.3.
-- **Trava em aberto:** em 2 ocasiões (reinício 28 e, na 8.4, reinício 166), sempre reiniciando pelo USB no meio da gravação, o monitor parou em "Disabling RNG early entropy source..." e a COM11 parou de responder; a primeira só voltou tirando o cabo. Falta saber se o toy trava ou se só o USB cai. Sem gravação, 60 de 60 reinícios voltaram.
-- **Falta testar:** reiniciar pelo USB não é o mesmo que cortar a energia; puxar o cabo durante a `tortura`.
+- **USB que cai (não é trava do toy):** em 2 ocasiões (reinício 28 e, na 8.4, reinício 166), sempre reiniciando pelo USB no meio da gravação, o monitor parou em "Disabling RNG early entropy source..." e a COM11 parou de responder; a primeira só voltou tirando o cabo. Na segunda vez o Raphael viu o bichinho vivo na tela: só o USB cai. Causa no USB em aberto; só atrapalha os testes. Sem gravação, 60 de 60 reinícios voltaram.
+- **Corte de energia de verdade (15/12/2026):** cabo puxado pelo Raphael 3 vezes no meio da `tortura 3`; nas 3 voltaram os 300 registros inteiros, sem misturar nem voltar no tempo, e a coleção real intacta.
 - **RAM interna livre:** 16 KB com tudo ligado na Waveshare. É pouco para o Wi-Fi; resolver antes da fila do ninho.
 
 ### Contratos C1 e C7 (2.0.0-etapa.8.2)

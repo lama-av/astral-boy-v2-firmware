@@ -2,12 +2,13 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.8.4 — em teste, com pendência (registro que sumia na queda de energia)
+## 2.0.0-etapa.8.4 — em teste (registro que sumia na queda de energia)
 
 - Corrigido: na 8.3, um registro guardado podia sumir se a placa reiniciasse no meio da gravação (4 de 80 quedas no teste pesado). Agora cada registro é um item só na memória: 166 quedas, nenhuma perda. A causa está no `HANDOFF.md`.
 - `colecao tortura [vagas]`: regrava poucas vagas, o caso mais perigoso.
 - Testado: PC (todos os testes) e Waveshare. A dev240 compilou, mas não foi gravada.
-- **Pendência:** a trava no reinício apareceu de novo (no 166º); causa em aberto. Falta cortar a energia de verdade.
+- Cabo puxado 3 vezes no meio da gravação: os 300 registros voltaram inteiros.
+- A "trava" no reinício é só a conexão USB que cai; o toy continua vivo. Causa em aberto.
 
 ## 2.0.0-etapa.8.3 — substituída pela 8.4 (Constelação guardada na placa)
 
