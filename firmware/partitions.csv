@@ -1,0 +1,7 @@
+# Mapa da flash (16 MB). nvs, phy_init e factory ficam onde sempre estiveram: o bichinho de teste não se perde.
+# "colecao" = a Constelação (um NVS só dela). O meio livre fica para a atualização pelo Wi-Fi.
+# Nome,   Tipo, Subtipo, Inicio,   Tamanho
+nvs,      data, nvs,     0x9000,   0x6000,
+phy_init, data, phy,     0xf000,   0x1000,
+factory,  app,  factory, 0x10000,  0x300000,
+colecao,  data, nvs,     0xE00000, 0x20000,

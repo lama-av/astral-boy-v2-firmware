@@ -37,6 +37,7 @@
 #include "animador.h"
 #include "audio.h"
 #include "comportamento.h"
+#include "constelacao.h"
 #include "contratos.h"
 #include "desenho.h"
 #include "esp_app_desc.h"
@@ -273,7 +274,7 @@ void ajuda() {
                   "pose <nome> (fixa) | pose auto | ajuda");
     ESP_LOGI(TAG, "Som: dancar | som jingle|susto|carinho|danca | ouvidos (numeros a cada 10 s) | "
                   "testar ouvidos (ele escuta a propria musica)");
-    ESP_LOGI(TAG, "Bichinho: nascer (mostra) | nascer <codigo> [arquetipo] [edicao] | nascer novo | nascer padrao | nativo (o codigo desta placa)%s",
+    ESP_LOGI(TAG, "Bichinho: nascer (mostra) | nascer <codigo> [arquetipo] [edicao] | nascer novo | nascer padrao | nativo (o codigo desta placa) | colecao%s",
              TESTE_NASCER_NO_BOOT ? " | segurar o BOOT = bichinho novo" : "");
     ESP_LOGI(TAG, "Movimento: movimento (numeros do sensor) | calibrar | cair | virar | sacudir | chacoalhar | "
                   "gravidade");
@@ -398,6 +399,9 @@ void ler_comandos(double agora) {
                 ESP_LOGW(TAG, "Nao conheco a pose '%s'", nome);
                 listar_poses();
             }
+        } else if (std::strncmp(cmd, "colecao", 7) == 0 && (cmd[7] == 0 || cmd[7] == ' ')) {
+            placa::esperar_envio();  // gravar na flash para os dois núcleos por um instante
+            constelacao::comando(cmd[7] ? cmd + 8 : "", *nascidos[atual]);
         } else if (std::strcmp(cmd, "nativo") == 0) {
             mostrar_nativo();
         } else if (std::strcmp(cmd, "cutucar") == 0) {
@@ -530,6 +534,8 @@ extern "C" void app_main(void) {
     if (!lembrou && !nascer(CODIGO_PADRAO, nebulosa::achar_arquetipo(PACOTE, ARQUETIPO_PADRAO), EDICAO_PADRAO)) return;
     ESP_LOGI(TAG, "Sorteio feito em %.1f ms; RAM interna livre: %u KB", (esp_timer_get_time() - t_nascer) / 1000.f,
              unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+    constelacao::iniciar();
+    ESP_LOGI(TAG, "RAM interna livre com a colecao: %u KB", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
     ajuda();
     audio::tocar(sons::Som::Jingle);  // v1: "tô pronto!"
 

@@ -6,7 +6,8 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
+- **Versão:** `2.0.0-etapa.8.3`, **em teste, com uma pendência** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Branch local `constelacao-flash`, não publicada.
+- **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
 - **Antes:** `2.0.0-etapa.7.5`, **em teste**: o BOOT só faz nascer um bichinho novo (segurar 0,6 s, o tempo do carinho); todas as outras interações são pelo módulo de toque (pedido do Raphael). Chamado e tonto saíram do BOOT (ficam nos comandos `chamar` e `tonto`, e tonto também sacudindo). A 7.4 tirou o carinho do BOOT. A 7.3 trouxe o "bichinho novo segurando o BOOT 5 s", que o Raphael testou e funcionou (nasceu o `AB-32CD-D785-A`); a 7.2 era a janela de 3 s ao ligar, que saiu. Numeração nova da Bíblia de 09/12/2026: `0.N.x` antigo = `2.0.0-etapa.N.x` (`docs/PROCESSO.md`). As tags que faltam ganham o nome novo: `v2.0.0-etapa.1`, `v2.0.0-etapa.2`, `v2.0.0-etapa.3`.
 - **Bíblia de 09/12 aplicada (10/12/2026):** mudanças em `docs/origem/handoff-biblia-0912.md`, registradas em `docs/DECISOES.md` e no ADR-005 (`docs/adr/`). Escopo agora em camadas v2.0, v2.1 e v2.2 (`docs/ROADMAP.md`). O pacote da bíblia chegou montado sobre uma cópia antiga do repositório (etapa 1) e desfazia o progresso e o firmware; ele está guardado como chegou na branch local `biblia-0912-pacote` (commit `c17f32c`), e na `etapa-7-movimento` entraram só as mudanças da bíblia, juntadas com o progresso.
@@ -14,6 +15,16 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Git:** publicado em 15/12/2026, com aprovação do Raphael, em `github.com/lama-av/astral-boy-v2-firmware` (público): a `main`, com tudo até a 2.0.0-etapa.8.2, e as tags `v2.0.0-etapa.1`, `v2.0.0-etapa.2` e `v2.0.0-etapa.3` (etapas aprovadas). A `main` inclui etapas ainda em teste; cada uma ganha a tag quando o Raphael aprovar. As branches de etapa continuam só no PC. Novo push só com aprovação dele.
 - **Repositório da Nebulosa:** exportadores na branch local `toy/exportador` (editor 0.15.0, commit `ffe7440`; 0.14.0 era `0f927a9`; 0.13.0 era `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
 - **Respostas do coder da Nebulosa (10/12/2026)** ao `docs/handout-para-coder-nebulosa.md`: (1) trazer `firmware/nebulosa/` para o `core/` da Nebulosa: sim, e **o Raphael autorizou em 10/12/2026, nos dois repositórios** (o firmware continua com a cópia dele até a Nebulosa ter uma tag com o `core/`; aí troca, rodando o teste dourado antes); (2) teste dourado: por enquanto fica com o editor, que guarda o arquivo dos 1.003 bichinhos e o `tools/verificar.mjs` passa a comparar com ele (o C++ lê o mesmo arquivo depois). Se o firmware exportar o `dourado_sorteio.txt` de novo, a cópia da Nebulosa precisa ser a mesma; (3) pacote em binário: ainda não, decide com o planejador do web app quando o site precisar; (4) `toy/exportador` na `main`: **publicada a pedido do Raphael em 10/12/2026** (commit `bd25ec1` na `main` da Nebulosa, enviado ao GitHub; o editor no GitHub Pages passa a ser a 0.15.0). Tags `v0.13.0`, `v0.14.0` e `v0.15.0` criadas e enviadas a pedido do Raphael em 10/12/2026; o firmware usa a Nebulosa `v0.15.0`.
+
+### Constelação na flash (2.0.0-etapa.8.3)
+
+- **O que faz:** guarda até 300 registros C7 (`MAX_REGISTROS`, proposta: o limite está em aberto). Lógica em `firmware/colecao/` (C++ puro); gravação em `main/constelacao.cpp`, num NVS só dela (partição `colecao`, 128 KB, `partitions.csv`). Cada registro é um blob, que o NVS troca inteiro ou não troca. O ativo é guardado à parte, para a troca ser uma gravação só.
+- **Se a memória vier estranha,** o toy avisa no monitor e segue sem a coleção; ele nunca apaga sozinho. Registro que este firmware não entende fica como está.
+- **Comandos:** `colecao`, `colecao lista`, `colecao guardar` (o bichinho da tela), `colecao ativar <n>` (ainda não muda o rosto). Teste, em gaveta separada: `colecao teste`, `conferir`, `tortura`, `limpar`.
+- **Limites de hoje:** os bichinhos do BOOT não entram sozinhos; a data fica 0, porque o toy ainda não sabe a hora; o nativo ainda não é criado.
+- **Testado (15/12/2026):** no PC, 80 quedas simuladas. Na Waveshare, 300 registros gravados em 0,5 s e carga da coleção vazia em 34 ms; reiniciando a placa no meio da gravação, 27 de 27 vezes voltaram os 300 inteiros. As duas placas compilam; a dev240 não foi gravada.
+- **PENDÊNCIA:** no reinício seguinte (o 28º) a placa parou no começo da inicialização, a última linha no monitor foi do bootloader, e a porta USB travou. Causa desconhecida; os dados depois disso ainda não foram conferidos. Reiniciar pelo USB também não é o mesmo que cortar a energia: falta puxar o cabo durante a `tortura`.
+- **RAM interna livre:** 16 KB com tudo ligado na Waveshare. É pouco para o Wi-Fi; resolver antes da fila do ninho.
 
 ### Contratos C1 e C7 (2.0.0-etapa.8.2)
 
@@ -23,7 +34,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Testado (15/12/2026):** os 11 vetores batem em Python (`contracts/conferir.py`) e em C++ (`teste_contratos`); todos os testes do PC passaram. Na Waveshare, o `nativo` deu o mesmo código que a conta no PC. 4 minutos ligada, com 5 nascimentos, sem erro de envio nem reinício, média de 26 quadros por segundo. A dev240 compilou, mas não foi gravada.
 - **Falta para o C1:** a `tentativa` no eFuse e a lista `reservados[]` no pacote (propostas do handoff; a tentativa vale 0 por enquanto).
 - **Para o planejador:** o handoff diz que o início do FNV é o mesmo do `sortear_codigo()`, mas lá o número tinha um dígito a menos. Vale o do contrato; o `sortear_codigo()` (só teste) agora usa a conta do contrato.
-- **Próximo:** memória da Constelação na flash (item 2), depois as telas pelo monitor (item 3). As mudanças de docs do `docs/origem/handoff-ux-1012.md` ainda não foram aplicadas.
+- **Próximo:** depois da Constelação na flash (8.3), as telas pelo monitor (item 3). As mudanças de docs do `docs/origem/handoff-ux-1012.md` ainda não foram aplicadas.
 
 ### Etapa 8 (2.0.0-etapa.8): port para a Waveshare 1.46C
 

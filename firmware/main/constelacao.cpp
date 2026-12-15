@@ -1,0 +1,235 @@
+#include "constelacao.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <new>
+
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_mac.h"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+
+namespace constelacao {
+
+namespace {
+
+using colecao::Colecao;
+using colecao::Leitura;
+using colecao::Vaga;
+using contratos::Registro;
+
+const char* TAG = "constelacao";
+constexpr const char* PARTICAO = "colecao";
+
+// Cada registro é um blob do NVS, que troca o valor inteiro ou deixa o antigo.
+class NaFlash : public colecao::Memoria {
+public:
+    bool abrir(const char* gaveta) { return nvs_open_from_partition(PARTICAO, gaveta, NVS_READWRITE, &h_) == ESP_OK; }
+    Leitura ler(int vaga, uint8_t b[contratos::TAM_REGISTRO]) override {
+        size_t n = contratos::TAM_REGISTRO;
+        const esp_err_t e = nvs_get_blob(h_, Chave(vaga).t, b, &n);
+        if (e == ESP_ERR_NVS_NOT_FOUND) return Leitura::Vazia;
+        return e == ESP_OK && n == contratos::TAM_REGISTRO ? Leitura::Boa : Leitura::Falhou;
+    }
+    bool gravar(int vaga, const uint8_t b[contratos::TAM_REGISTRO]) override {
+        return valeu(nvs_set_blob(h_, Chave(vaga).t, b, contratos::TAM_REGISTRO));
+    }
+    int ler_ativo() override {
+        int32_t v = -1;
+        return nvs_get_i32(h_, "ativo", &v) == ESP_OK ? int(v) : -1;
+    }
+    bool gravar_ativo(int vaga) override { return valeu(nvs_set_i32(h_, "ativo", vaga)); }
+    bool limpar() { return valeu(nvs_erase_all(h_)); }
+
+private:
+    struct Chave {
+        char t[16];
+        explicit Chave(int vaga) { std::snprintf(t, sizeof(t), "r%d", vaga); }
+    };
+    bool valeu(esp_err_t e) {
+        if (e == ESP_OK) e = nvs_commit(h_);
+        if (e != ESP_OK) ESP_LOGW(TAG, "Nao gravou: %s", esp_err_to_name(e));
+        return e == ESP_OK;
+    }
+    nvs_handle_t h_ = 0;
+};
+
+NaFlash flash_real, flash_teste;
+Colecao* minha = nullptr;
+Colecao* teste = nullptr;
+
+Colecao* nova(NaFlash& f, const char* gaveta) {
+    if (!f.abrir(gaveta)) return nullptr;
+    auto* v = static_cast<Vaga*>(heap_caps_malloc(sizeof(Vaga) * MAX_REGISTROS, MALLOC_CAP_SPIRAM));
+    if (!v) return nullptr;
+    for (int i = 0; i < MAX_REGISTROS; i++) new (&v[i]) Vaga();
+    auto* c = new Colecao(f, v, MAX_REGISTROS);
+    c->carregar();
+    return c;
+}
+
+void resumo(const char* nome, const Colecao& c) {
+    nvs_stats_t s = {};
+    nvs_get_stats(PARTICAO, &s);
+    ESP_LOGI(TAG, "%s: %d de %d bichinhos, ativo %d, ilegiveis %d | memoria %u de %u", nome, c.quantos(), c.capacidade(),
+             c.ativo(), c.ilegiveis(), unsigned(s.used_entries), unsigned(s.total_entries));
+}
+
+// ---- Teste de queda: registros de mentira em que cada campo sai do DNA. Um registro misturado
+// (metade velho, metade novo) não fecha a conta. ----
+Registro de_teste(int vaga, uint32_t rodada) {
+    Registro r;
+    const uint32_t d = contratos::dobrar(contratos::fmix64((uint64_t(rodada) << 32) | uint32_t(vaga + 1)));
+    r.flags = contratos::MEU;
+    r.dna = d;
+    r.data = rodada;
+    r.pai_a = ~d;
+    r.pai_b = d ^ 0xA5A5A5A5u;
+    r.origem = d * 2654435761u;
+    r.contador = uint16_t(vaga);
+    return r;
+}
+
+void conferir_teste() {
+    teste->carregar();
+    int certos = 0, errados = 0;
+    uint32_t maior = 0;
+    for (int i = 0; i < MAX_REGISTROS; i++) {
+        const Registro* r = teste->em(i);
+        if (!r) continue;
+        const Registro e = de_teste(i, r->data);
+        const bool ok = r->dna == e.dna && r->pai_a == e.pai_a && r->pai_b == e.pai_b && r->origem == e.origem &&
+                        r->contador == e.contador;
+        (ok ? certos : errados)++;
+        if (r->data > maior) maior = r->data;
+    }
+    ESP_LOGI(TAG, "Conferir: %d inteiros, %d misturados, %d ilegiveis, maior rodada %lu", certos, errados,
+             teste->ilegiveis(), (unsigned long)maior);
+}
+
+void encher_teste() {
+    flash_teste.limpar();
+    teste->carregar();
+    const int64_t t = esp_timer_get_time();
+    for (int i = 0; i < MAX_REGISTROS; i++) {
+        if (teste->adicionar(de_teste(i, 1)) != i) break;
+        vTaskDelay(1);
+    }
+    ESP_LOGI(TAG, "Teste: %d gravados em %lld ms", teste->quantos(), (esp_timer_get_time() - t) / 1000);
+    resumo("Teste", *teste);
+}
+
+// Regrava sem parar, para a energia ser cortada no meio. A tela fica parada de propósito.
+void tortura() {
+    if (teste->quantos() != MAX_REGISTROS) {
+        ESP_LOGW(TAG, "Primeiro: colecao teste");
+        return;
+    }
+    ESP_LOGW(TAG, "Regravando sem parar. Corte a energia quando quiser; depois: colecao conferir");
+    uint32_t rodada = 1;
+    for (int i = 0; i < MAX_REGISTROS; i++)
+        if (teste->em(i)->data > rodada) rodada = teste->em(i)->data;
+    for (uint32_t n = 1;; n++) {
+        const int vaga = int(esp_random() % MAX_REGISTROS);
+        if (!teste->mudar(vaga, de_teste(vaga, ++rodada))) return;
+        if (n % 100 == 0) ESP_LOGI(TAG, "Tortura: %lu gravacoes", (unsigned long)n);
+        vTaskDelay(1);
+    }
+}
+
+void listar() {
+    for (int i = 0; i < MAX_REGISTROS; i++) {
+        const Registro* r = minha->em(i);
+        if (!r) continue;
+        char codigo[16];
+        contratos::codigo_do_dna(r->dna, codigo);
+        ESP_LOGI(TAG, "%3d %s | %s | %s%s", i, codigo, nebulosa::nome_edicao(r->linha),
+                 r->flags & contratos::MEU ? "seu" : "conhecido", r->flags & contratos::ATIVO ? " | ativo" : "");
+    }
+}
+
+void guardar(const nebulosa::Nascido& n) {
+    char hex[9];
+    uint8_t mac[6] = {};
+    if (!nebulosa::ler_codigo(n.codigo, hex) || esp_efuse_mac_get_default(mac) != ESP_OK) return;
+    Registro r;
+    r.tipo = contratos::Tipo::Ovo;  // bichinho de teste: nasceu aqui, mas não é o nativo
+    r.flags = contratos::MEU;
+    r.linha = uint8_t(n.edicao);
+    r.arquetipo = uint8_t(n.arquetipo);
+    r.dna = uint32_t(std::strtoul(hex, nullptr, 16));
+    r.origem = contratos::id_aparelho(mac);
+    // r.data fica 0: o toy ainda não sabe a hora (acerta no ninho)
+    int vaga = minha->achar(r.dna, r.linha, r.origem);
+    if (vaga >= 0) {
+        ESP_LOGI(TAG, "%s ja esta na colecao (vaga %d)", n.codigo, vaga);
+        return;
+    }
+    vaga = minha->adicionar(r);
+    if (vaga < 0) {
+        ESP_LOGW(TAG, "Nao guardou %s (colecao cheia ou memoria com problema)", n.codigo);
+        return;
+    }
+    if (minha->ativo() < 0) minha->ativar(vaga);
+    ESP_LOGI(TAG, "Guardou %s na vaga %d", n.codigo, vaga);
+}
+
+}  // namespace
+
+bool iniciar() {
+    const int64_t t = esp_timer_get_time();
+    const esp_err_t e = nvs_flash_init_partition(PARTICAO);
+    if (e != ESP_OK) {
+        ESP_LOGW(TAG, "Sem a colecao: %s", esp_err_to_name(e));
+        return false;
+    }
+    minha = nova(flash_real, "constelacao");
+    if (!minha) {
+        ESP_LOGW(TAG, "Sem a colecao: nao abriu");
+        return false;
+    }
+    ESP_LOGI(TAG, "Carregada em %lld ms", (esp_timer_get_time() - t) / 1000);
+    resumo("Constelacao", *minha);
+    return true;
+}
+
+void comando(const char* args, const nebulosa::Nascido& atual) {
+    if (!minha) {
+        ESP_LOGW(TAG, "Sem a colecao (ver o comeco do monitor)");
+        return;
+    }
+    int n = 0;
+    if (!*args) {
+        resumo("Constelacao", *minha);
+        ESP_LOGI(TAG, "colecao lista | guardar (o bichinho da tela) | ativar <n> | teste | conferir | tortura | limpar (so o teste)");
+        return;
+    }
+    if (std::strcmp(args, "lista") == 0) return listar();
+    if (std::strcmp(args, "guardar") == 0) return guardar(atual);
+    if (std::sscanf(args, "ativar %d", &n) == 1) {
+        if (minha->ativar(n)) ESP_LOGI(TAG, "Ativo: vaga %d (o rosto da tela ainda nao muda)", n);
+        else ESP_LOGW(TAG, "A vaga %d nao pode ser ativa", n);
+        return;
+    }
+    if (!teste && !(teste = nova(flash_teste, "teste"))) {
+        ESP_LOGW(TAG, "Nao abriu a gaveta de teste");
+        return;
+    }
+    if (std::strcmp(args, "teste") == 0) return encher_teste();
+    if (std::strcmp(args, "conferir") == 0) return conferir_teste();
+    if (std::strcmp(args, "tortura") == 0) return tortura();
+    if (std::strcmp(args, "limpar") == 0) {
+        flash_teste.limpar();
+        teste->carregar();
+        return resumo("Teste", *teste);
+    }
+    ESP_LOGW(TAG, "Nao conheco 'colecao %s'", args);
+}
+
+}  // namespace constelacao

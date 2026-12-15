@@ -2,6 +2,12 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.8.3 — em teste, com pendência (Constelação guardada na placa)
+
+- A coleção fica numa área só dela da flash, até 300 registros, e aguenta reinício no meio da gravação (27 de 27). Comando `colecao`.
+- Mapa da flash próprio (`partitions.csv`); o bichinho de teste guardado não se perde.
+- **Pendência:** num dos reinícios do teste a placa não voltou sozinha; causa em investigação (ver `HANDOFF.md`). Falta cortar a energia de verdade.
+
 ## 2.0.0-etapa.8.2 — em teste (contratos C1 e C7)
 
 - `contracts/`: formato do código do nativo e das sementes (C1) e do registro de 32 bytes (C7), com vetores e um conferidor em Python.
