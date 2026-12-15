@@ -1,6 +1,7 @@
 // Teste da conta do tempo de vida (docs/origem/handoff-idade-1512.md).
 #include <cstdio>
 
+#include "bateria_conta.h"
 #include "vida_conta.h"
 
 int falhas = 0;
@@ -29,6 +30,22 @@ int main() {
     for (int s = 0; s < 7200 - 1; s++)
         if (d.hora_de_gravar(s)) d.gravou(flash = d.total(s));
     confere(flash >= 7200 - 2 * vida::GRAVA_VIDA_S && flash >= 3600, "corte seco depois de 2 h: sobra pelo menos 1 h");
+    using bateria::carga;
+    bool sobe = true;
+    for (float v = 3; v < 4.3f; v += .01f) sobe &= carga(v + .01f) >= carga(v);
+    confere(sobe && carga(3) == 0 && carga(4.2f) == 100 && carga(3.82f) > 45 && carga(3.82f) < 55, "carga: de 0 a 100, sempre subindo");
+    const auto rodar = [](float volts, bool usb, double segundos) {
+        bateria::Conta b;
+        for (double t = 0; t <= segundos; t += 5) b.leu(volts, usb, t);
+        return b.critica(segundos);
+    };
+    confere(!rodar(3.4f, false, 55) && rodar(3.4f, false, 60), "bateria no fim por 1 min: dorme");
+    confere(!rodar(3.4f, true, 600), "bateria no fim, mas no USB: nao dorme");
+    confere(!rodar(3.7f, false, 600), "bateria em 20%: nao dorme");
+    confere(!rodar(0, false, 600), "sem bateria ou leitura ruim: nao dorme");
+    bateria::Conta b;
+    for (int i = 0; i < 200; i++) b.leu(i % 10 ? 3.6f : 3.3f, false, i * 5);
+    confere(!b.critica(1000), "quedas curtas de tensao: nao dorme");
     std::printf("%s (%d falhas)\n", falhas ? "FALHOU" : "PASSOU", falhas);
     return falhas ? 1 : 0;
 }

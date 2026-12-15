@@ -6,7 +6,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.9.8`, **em teste**: acordar só com toque, detecção do shield, cochilo (9.7), tempo de vida (9.6) e prevenção do fantasma. A 9.5 (levantar para ver a hora e animações ociosas) foi **aprovada pelo Raphael em 15/12/2026**. Branch local `corpo`; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.5`, publicada em 15/12/2026 com aprovação do Raphael; da 9.5.1 em diante, só no PC.
+- **Versão:** `2.0.0-etapa.9.9`, **em teste**: bateria, sono profundo automático, bichinho novo na Constelação na hora, acordar só com toque (9.8), detecção do shield, cochilo (9.7), tempo de vida (9.6) e prevenção do fantasma. A 9.5 (levantar para ver a hora e animações ociosas) foi **aprovada pelo Raphael em 15/12/2026**. Branch local `corpo`; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.5`, publicada em 15/12/2026 com aprovação do Raphael; da 9.5.1 em diante, só no PC.
 - **Antes:** `2.0.0-etapa.8.4`, **aprovada pelo Raphael em 15/12/2026** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Já na `main`; falta a tag.
 - **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
@@ -17,11 +17,18 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Repositório da Nebulosa:** exportadores na branch local `toy/exportador` (editor 0.15.0, commit `ffe7440`; 0.14.0 era `0f927a9`; 0.13.0 era `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
 - **Respostas do coder da Nebulosa (10/12/2026)** ao `docs/handout-para-coder-nebulosa.md`: (1) trazer `firmware/nebulosa/` para o `core/` da Nebulosa: sim, e **o Raphael autorizou em 10/12/2026, nos dois repositórios** (o firmware continua com a cópia dele até a Nebulosa ter uma tag com o `core/`; aí troca, rodando o teste dourado antes); (2) teste dourado: por enquanto fica com o editor, que guarda o arquivo dos 1.003 bichinhos e o `tools/verificar.mjs` passa a comparar com ele (o C++ lê o mesmo arquivo depois). Se o firmware exportar o `dourado_sorteio.txt` de novo, a cópia da Nebulosa precisa ser a mesma; (3) pacote em binário: ainda não, decide com o planejador do web app quando o site precisar; (4) `toy/exportador` na `main`: **publicada a pedido do Raphael em 10/12/2026** (commit `bd25ec1` na `main` da Nebulosa, enviado ao GitHub; o editor no GitHub Pages passa a ser a 0.15.0). Tags `v0.13.0`, `v0.14.0` e `v0.15.0` criadas e enviadas a pedido do Raphael em 10/12/2026; o firmware usa a Nebulosa `v0.15.0`.
 
+### Bateria e sono profundo (2.0.0-etapa.9.9)
+
+- **Decisão da equipe (15/12/2026):** o toy terá bateria. O shield segue em aberto.
+- **Código:** `main/bateria_conta.h` (curva e regra dos 5%, testadas no PC), `placa::bateria_volts` (GPIO 8, divisor por 3, do exemplo da Waveshare), `DORME_S` em `main.cpp`.
+- **Limites:** o firmware reconhece um computador no USB, não um carregador de parede. Ligar o carregador não acorda o toy: não achamos um pino para isso.
+- **Constelação:** `entrar_na_constelacao()` guarda, ativa e faz o rostinho ao nascer.
+- **Falta:** testar com bateria e dedo; medir consumo e a curva da nossa bateria; fome com bateria baixa e "comendo" ao carregar (`docs/ux/toy.md`).
+
 ### Cochilo e hardware em aberto (2.0.0-etapa.9.7)
 
-- **Decisão do Raphael (15/12/2026):** dormir em vez de desligar, porque o case não tem botão. Bateria e shield podem sair. Perguntas para a equipe em `docs/retorno-hardware-1512.md`.
+- **Decisão do Raphael (15/12/2026):** dormir em vez de desligar, porque o case não tem botão. A bateria foi confirmada depois (9.9); o shield pode sair. Perguntas para a equipe em `docs/retorno-hardware-1512.md`.
 - **Código:** `cochila_s` e `MEXEU_G` em `main.cpp`. O segurar do PWR continua cortando a energia na placa sem case.
-- **Esperando a equipe:** sono profundo ou leve, leitura da bateria e 5%.
 - **Toque e tela são o mesmo chip (SPD2010), medido na placa:** apagar a tela gera um aviso do touch que fica preso em 0 no GPIO 4 até alguém ler; preso, ele impediria de acordar. `placa::dormir` lê até sossegar, e mantém os resistores do pino ligados no sono (sem eles, acordou sozinho). A tela só desliga a imagem (0x28); com 0x10 ainda não sabemos se o toque continua vivo.
 - **Shield (9.8):** `placa::shield()` e `perifericos`. Só detecta; os drivers de luz, vibração e LED esperam a peça.
 - **Mapa de endereços I2C, para a Eletrônica:** 0x20 expansor, 0x51 relógio, 0x53 toque, 0x6B movimento. Nenhum bate com 0x60 ou 0x5A.
@@ -30,7 +37,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 - **Fonte:** `docs/origem/handoff-idade-1512.md`. Código: `main/vida_conta.h` (conta, testada no PC), `main/vida.{h,cpp}`, `placa::dormir`, `placa::ao_desligar`.
 - **Sono:** vale o relógio da placa; o do chip é a reserva e confere o outro. Se a placa não sabe a hora, ela recebe 01/01/2000 só para contar, e `hora` continua dizendo que não sabe.
-- **Falta:** ler a bateria e dormir nos 5%; acordar ao ligar o carregador; idade de cada bichinho (em aberto). O Diário ainda mostra dias de calendário.
+- **Falta:** acordar ao ligar o carregador; idade de cada bichinho (em aberto). O Diário ainda mostra dias de calendário.
 - **Memória:** a RAM interna livre com a coleção caiu para 12 KB (era 16 KB).
 
 ### Levantar e ociosas (2.0.0-etapa.9.5)

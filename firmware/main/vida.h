@@ -9,7 +9,7 @@ void iniciar();        // antes de hora::iniciar(), que mexe no relógio do sist
 uint32_t segundos();
 void passo();          // grava de tempos em tempos
 bool gravar();
-void dormir(int segundos);  // teste: sono profundo; acorda sozinho ou no PWR, reiniciando
+[[noreturn]] void dormir(int segundos);  // grava e entra em sono profundo; 0 = até um toque
 void comando();        // `vida`
 
 }  // namespace vida

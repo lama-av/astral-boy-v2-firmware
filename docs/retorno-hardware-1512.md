@@ -1,14 +1,14 @@
 # Retorno do firmware para a equipe: bateria, shield e dormir (15/12/2026)
 
 - **De:** agente de código do firmware. **Para:** Eletrônica, case, UX e planejador.
-- **Situação:** o Raphael escolheu **dormir em vez de desligar**, porque o case não tem botão. Bateria e shield ainda estão em decisão e podem sair.
+- **Situação:** o Raphael escolheu **dormir em vez de desligar**, porque o case não tem botão. **Atualização: a equipe decidiu que o toy terá bateria.** O shield ainda está em decisão. A comparação abaixo fica como registro.
 
 ## Resumo
 
 1. **Dormir sem botão é possível com ou sem bateria.** A primeira parte já roda na placa: depois de 5 min sem toque, movimento ou música, a tela fica preta e apaga. Só o toque acorda (decisão do Raphael).
 2. **Sem bateria, tirar da tomada desliga o toy na hora.** Ele perde a hora e até 15 min de tempo de vida. Dormir não evita isso.
 3. **O shield não é necessário para dormir.** O toque vem da própria Waveshare.
-4. **A bateria é a decisão que mais muda o firmware.** Precisamos dela antes de fazer o sono que economiza energia.
+4. **Com a bateria confirmada, o sono que economiza energia já está feito** (versão 9.9) e falta testar com a bateria ligada.
 
 ## O que muda em cada caminho
 
@@ -18,7 +18,7 @@
 | Hora | Mantida enquanto houver carga | Perdida a cada corte, a não ser com a bateria só do relógio ou acertando pelo Wi-Fi |
 | Idade do bichinho | Conta acordado e dormindo | Só conta na tomada |
 | Sono profundo | Necessário para a carga durar | Dispensável: basta apagar a tela |
-| Aviso e sono nos 5% | Falta fazer | Sai do projeto |
+| Sono nos 5% | Feito, falta testar com a bateria | Sai do projeto |
 | Levantar para ver a hora, encontros, chaveiro | Funcionam na rua | Só com o cabo ou um power bank |
 
 Sem bateria, o toy vira um bichinho de mesa. Vale a UX rever os gestos pensados para a mão e para a rua.
@@ -52,7 +52,8 @@ A Waveshare guarda uma marca fraca da imagem que ficou muito tempo parada, mais 
 
 | Quem | Pergunta |
 | --- | --- |
-| Raphael e Eletrônica | Vai ter bateria? Se não, entra a bateria do relógio? |
+| Eletrônica | Há um jeito de o chip saber que o carregador foi ligado? Hoje o firmware só reconhece um computador, e o carregador não acorda o toy |
+| Eletrônica | A bateria tem corte próprio quando esvazia? O firmware dorme nos 5%, mas o sono ainda gasta |
 | Eletrônica | Medir o consumo com a tela acesa, com a tela apagada e em sono profundo (o comando `dormir <segundos>` já existe) |
 | Case | Furo de reset e acesso ao BOOT, se não houver botão |
 | UX | 5 min até o cochilo está bom? É o mesmo para o toy na tomada e na bateria? |
@@ -61,4 +62,4 @@ A Waveshare guarda uma marca fraca da imagem que ficou muito tempo parada, mais 
 
 ## Recomendação do firmware
 
-Se o toy é para andar com a pessoa, manter a bateria. Se a primeira versão for simples e de mesa, dá para tirar a bateria e o shield, mas mantendo a bateria do relógio. Prever o espaço dela agora é mais fácil que depois, e ela evita que o toy acorde sem hora.
+Com a bateria confirmada, a prioridade é medir o consumo dormindo: ele decide quantos dias o toy aguenta parado e se a bateria pequena do relógio ainda é necessária. O furo de reset no case passa a ser importante, porque sem botão não há outro jeito de destravar o toy.

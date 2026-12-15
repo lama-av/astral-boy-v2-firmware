@@ -27,6 +27,8 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "esp_log.h"
+#include "esp_adc/adc_cali_scheme.h"
+#include "esp_adc/adc_oneshot.h"
 #include "esp_attr.h"
 #include "esp_sleep.h"
 #include "esp_system.h"
@@ -519,6 +521,40 @@ void deslocar(int dx, int dy) {
     desloca_x = dx;
     desloca_y = dy;
 }
+// GPIO 8 = ADC1, canal 7, com um divisor por 3. Pino e correção do exemplo da Waveshare
+// (BAT_Driver.c da 1.46).
+float bateria_volts() {
+    constexpr adc_channel_t CANAL = ADC_CHANNEL_7;
+    static adc_oneshot_unit_handle_t adc = nullptr;
+    static adc_cali_handle_t cali = nullptr;
+    static bool tentou = false;
+    if (!tentou) {
+        tentou = true;
+        adc_oneshot_unit_init_cfg_t u = {};
+        u.unit_id = ADC_UNIT_1;
+        adc_oneshot_chan_cfg_t c = {};
+        c.atten = ADC_ATTEN_DB_12;
+        c.bitwidth = ADC_BITWIDTH_DEFAULT;
+        adc_cali_curve_fitting_config_t k = {};
+        k.unit_id = ADC_UNIT_1;
+        k.chan = CANAL;
+        k.atten = ADC_ATTEN_DB_12;
+        k.bitwidth = ADC_BITWIDTH_DEFAULT;
+        if (adc_oneshot_new_unit(&u, &adc) != ESP_OK || adc_oneshot_config_channel(adc, CANAL, &c) != ESP_OK ||
+            adc_cali_create_scheme_curve_fitting(&k, &cali) != ESP_OK) {
+            ESP_LOGW(TAG, "Bateria: nao deu para medir");
+            cali = nullptr;
+        }
+    }
+    if (!cali) return 0;
+    int soma = 0, n = 0;
+    for (int i = 0, bruto, mv; i < 16; i++)
+        if (adc_oneshot_read(adc, CANAL, &bruto) == ESP_OK && adc_cali_raw_to_voltage(cali, bruto, &mv) == ESP_OK) soma += mv, n++;
+    return n ? soma * 3.f / 1000 / n / .990476f : 0;
+}
+bool no_computador() { return usb_serial_jtag_is_connected(); }
+bool acordou_do_sono() { return esp_reset_reason() == ESP_RST_DEEPSLEEP; }
+
 const Shield& shield() { return achado; }
 void listar_i2c(char* texto, int max) { listar(texto, max); }
 void ao_desligar(void (*avisar)()) { avisar_desligar = avisar; }
@@ -543,11 +579,13 @@ void dormir(int segundos) {
     gpio_hold_en(PINO_LUZ);
     gpio_hold_en(PINO_TRAVA_BATERIA);  // sem isto, na bateria, dormir vira desligar
     gpio_deep_sleep_hold_en();
-    esp_sleep_enable_timer_wakeup(uint64_t(segundos) * 1000000);
     // O pino do touch parado em 0 acordaria na hora: nesse caso, só o PWR e o tempo.
     uint64_t pinos = 1ULL << PINO_BOTAO_PWR;
     const bool toque_serve = gpio_get_level(PINO_TOQUE_INT) == 1;
     toque_armado = toque_serve;
+    // Num case sem botão, dormir sem o toque armado seria não acordar nunca mais: volta em 1 min.
+    if (!toque_serve && (segundos == 0 || segundos > 60)) segundos = 60;
+    if (segundos > 0) esp_sleep_enable_timer_wakeup(uint64_t(segundos) * 1000000);
     if (toque_serve) pinos |= 1ULL << PINO_TOQUE_INT;
     ESP_LOGI(TAG, "Dormindo: acorda com o PWR%s", toque_serve ? " ou um toque na tela" : "; o touch esta com o aviso preso em 0");
     vTaskDelay(pdMS_TO_TICKS(200));  // a mensagem sai antes de o USB cair

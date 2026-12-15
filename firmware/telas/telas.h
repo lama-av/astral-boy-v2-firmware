@@ -53,6 +53,8 @@ public:
     void antecipar(const colecao::Colecao* c, int foco, int raio);
     enum class Feito : uint8_t { Nada, Escondido, AVista };
     Feito preparar_um();
+    // Faz já o rostinho deste registro.
+    void preparar(const contratos::Registro& r);
 
 private:
     struct Miniatura {

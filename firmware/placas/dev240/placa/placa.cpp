@@ -237,6 +237,9 @@ void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
 }
 
 void deslocar(int, int) {}  // só a tela da ws146c marca
+float bateria_volts() { return 0; }
+bool no_computador() { return true; }  // nunca dorme sozinha: não teria o que a acordasse
+bool acordou_do_sono() { return false; }
 const Shield& shield() {
     static const Shield nenhum;  // na dev240 as peças do shield nunca foram ligadas
     return nenhum;

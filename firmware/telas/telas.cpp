@@ -175,6 +175,11 @@ void Pintor::antecipar(const colecao::Colecao* c, int foco, int raio) {
         }
 }
 
+void Pintor::preparar(const Registro& r) {
+    Miniatura& m = mini_[pedir(r)];
+    if (!m.feita) fazer(m);
+}
+
 Pintor::Feito Pintor::preparar_um() {
     if (ver_grande_ && !grande_.feita) return fazer(grande_), Feito::AVista;
     for (int i = 0; i < n_postos_; i++)

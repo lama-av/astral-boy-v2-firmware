@@ -2,6 +2,15 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.9.9 — em teste (bateria, sono profundo, Constelação na hora)
+
+- **Constelação:** o bichinho que nasce entra na coleção na hora, com o rostinho pronto. Antes, só entrava quando outro tomava o lugar dele, e quem nascia e era trocado pelo BOOT se perdia.
+- **Usar rosto** continua na Constelação, com o anel amarelo no escolhido (antes ia para o Rosto).
+- **Bateria:** leitura da tensão e da carga aproximada. Comando `bateria`; `bateria <%>` finge uma carga. A curva é a típica de uma LiPo, ainda não medida na nossa.
+- **Sono profundo automático:** 1 min depois de a tela apagar, se não estiver num computador. Com 5% por 1 min, grava o tempo de vida e dorme. Só um toque (ou o PWR) acorda. Ao acordar, não toca a musiquinha.
+- Se o toque não puder ser armado, ele acorda sozinho em 1 min, para nunca ficar preso num case sem botão.
+- Testado no PC e na Waveshare pelo monitor serial: 4,18 V no USB, Constelação e "usar rosto". **Falta testar** com a bateria e com o dedo: dormir sozinho, acordar, e o caso dos 5%. A dev240 compilou, mas não foi gravada; ela não dorme sozinha.
+
 ## 2.0.0-etapa.9.8 — em teste (acordar com toque, shield opcional)
 
 - **Cochilo:** só o toque acorda (decisão do Raphael). Desvirar o toy da mesa também acende. Movimento ainda adia o cochilo, mas não acorda.

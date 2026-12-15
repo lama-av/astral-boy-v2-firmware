@@ -51,6 +51,7 @@
 #include "fisica.h"
 #include "hora.h"
 #include "vida.h"
+#include "bateria_conta.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -271,6 +272,9 @@ telas::Pintor* pintor = nullptr;
 uint16_t* foto[2] = {nullptr, nullptr};
 // Cochilo: sem toque, movimento nem música por um tempo, a tela apaga. Só o toque acorda.
 double cochila_s = 300;      // `cochilo <segundos>` muda, para testar
+constexpr double DORME_S = 60;  // depois de apagar, fora do computador: sono profundo
+bateria::Conta carga;
+float bateria_teste = -1;     // `bateria <%>` finge uma carga, fora do USB
 constexpr float MEXEU_G = .08f;
 double mexeram_em = 0;
 bool engolir_toque = false;  // o toque que acordou não cutuca
@@ -298,6 +302,17 @@ telas::Navegador::Contexto contexto() {
     return {c ? c->quantos() : 0, ativo < 0 ? 0 : ativo, constelacao::proximo_meu(*nascidos[atual])};
 }
 
+// O bichinho que acabou de nascer entra na Constelação na hora, já com o rostinho pronto.
+void entrar_na_constelacao() {
+    const int64_t t = esp_timer_get_time();
+    placa::esperar_envio();  // gravar na flash para os dois núcleos por um instante
+    const int vaga = constelacao::guardar(*nascidos[atual]);
+    if (vaga < 0) return;
+    constelacao::ativar(vaga);
+    if (pintor) pintor->preparar(*constelacao::minha_colecao()->em(vaga));
+    ESP_LOGI(TAG, "Na Constelacao em %.0f ms", (esp_timer_get_time() - t) / 1000.f);
+}
+
 // Um bichinho guardado vira o rosto. O que estava na tela é guardado antes, para não se perder.
 bool usar_rosto(int vaga, double agora) {
     const colecao::Colecao* c = constelacao::minha_colecao();
@@ -319,7 +334,7 @@ void usar_card(double agora) {
     if (mostrar_teste) {
         ESP_LOGW(TAG, "Este e de mentira: nao vira rosto (tela teste volta para os seus)");
     } else if (usar_rosto(nav.lugar().card, agora)) {
-        nav.ir(telas::Tela::Rosto, agora);
+        nav.fechar_card(agora);  // continua na Constelação, com o anel amarelo no escolhido
     } else {
         ESP_LOGW(TAG, "Abra antes o card de um bichinho seu (tela constelacao, depois card)");
     }
@@ -479,7 +494,17 @@ bool comando_telas(const char* cmd, double agora) {
         ESP_LOGI(TAG, "I2C respondeu:%s", t);
     }
     else if (e("vida")) vida::comando();
+    else if (e("dormir")) vida::dormir(0);
     else if (std::sscanf(cmd, "dormir %d", &n) == 1 && n > 0) vida::dormir(n);
+    else if (e("bateria")) {
+        if (!carga.tem()) ESP_LOGI(TAG, "Bateria: sem leitura");
+        else ESP_LOGI(TAG, "Bateria: %.2f V, uns %.0f%% | %s", carga.volts(), carga.porcento(),
+                      placa::no_computador() ? "no computador (esta e a tensao de carga)" : "fora do computador");
+    }
+    else if (std::sscanf(cmd, "bateria %d", &n) == 1) {
+        bateria_teste = n;
+        ESP_LOGI(TAG, "Bateria: fingindo %d%% (bateria -1 = volta ao normal)", n);
+    }
     else if (e("fundo")) pedir_fundo = true;
     else if (e("vidro")) {
         if (!pintor || nav.em_troca() || nav.lugar().tela != Tela::Rosto) ESP_LOGW(TAG, "Volte antes ao rosto (tela rosto)");
@@ -505,7 +530,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; mesa; perifericos; vida; cochilo <segundos>; dormir <segundos>");
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; mesa; perifericos; vida; cochilo <segundos>; bateria; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -551,7 +576,7 @@ void comando_nascer(char* args) {
         if (k == 1) arq = nebulosa::achar_arquetipo(PACOTE, ARQUETIPO_PADRAO), ed = EDICAO_PADRAO;
     } else
         std::snprintf(codigo, sizeof(codigo), "%s", tok[0]);
-    nascer(codigo, arq, ed);
+    if (nascer(codigo, arq, ed) && std::strcmp(tok[0], "padrao") != 0) entrar_na_constelacao();
 }
 
 void listar_poses() {
@@ -853,7 +878,8 @@ extern "C" void app_main(void) {
     ESP_LOGI(TAG, "RAM interna livre com a colecao: %u KB", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
     iniciar_telas();
     ajuda();
-    tocar(sons::Som::Jingle);  // v1: "tô pronto!"
+    engolir_toque = placa::acordou_do_sono();  // o toque que acordou não cutuca
+    if (!engolir_toque) tocar(sons::Som::Jingle);  // v1: "tô pronto!"
 
     int quadros = 0, quadro_envio = 0;
     int64_t t_animar = 0, t_desenho = 0, t_espera = 0, t_cantos = 0, t_conversao = 0;
@@ -959,6 +985,7 @@ extern "C" void app_main(void) {
             const nebulosa::Nascido& velho = *nascidos[atual];
             if (nascer(codigo, velho.arquetipo, velho.edicao)) {
                 ESP_LOGI(TAG, "Nasceu um bichinho novo! (para voltar ao padrao: nascer padrao)");
+                entrar_na_constelacao();
                 comp->evento(Evento::Chamado, agora);  // olha para você: "oi!"
                 nav.ir(telas::Tela::Rosto, agora);  // se ele estava em outra tela
                 tocar(sons::Som::Jingle);
@@ -968,6 +995,15 @@ extern "C" void app_main(void) {
         if (!boot) boot_preso = false;
         ler_comandos(agora);
         vida::passo();
+        static double prox_bateria = 0;
+        if (agora >= prox_bateria) {
+            prox_bateria = agora + 5;
+            carga.leu(placa::bateria_volts(), placa::no_computador(), agora);
+        }
+        if (carga.critica(agora) || (bateria_teste >= 0 && bateria_teste <= bateria::CRITICA)) {
+            ESP_LOGW(TAG, "Bateria no fim: dormindo");
+            vida::dormir(0);
+        }
         // A imagem passeia até 5 pontos em volta do lugar, 1 por vez: nenhuma borda fica parada no vidro.
         placa::deslocar(int(std::lround(5 * std::sin(agora * 6.2832 / 83))), int(std::lround(5 * std::sin(agora * 6.2832 / 59))));
         if (pedir_fundo && !nav.em_troca()) {
@@ -1017,6 +1053,7 @@ extern "C" void app_main(void) {
             ESP_LOGI(TAG, "Tela %s", !apagada ? "acesa" : mesa ? "apagada (virada para a mesa)" : "apagada (cochilo)");
         }
         if (apagada) {
+            if (agora - mexeram_em > cochila_s + DORME_S && !placa::no_computador()) vida::dormir(0);
             for (audio::Ouvido o; audio::proximo(o);) {
             }
             for (movimento::Gesto g; sensores::proximo(g);) {

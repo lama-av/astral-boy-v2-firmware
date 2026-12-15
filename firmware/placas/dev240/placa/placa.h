@@ -37,8 +37,14 @@ const Shield& shield();
 // Todos os endereços que respondem no I2C da placa, em texto.
 void listar_i2c(char* texto, int max);
 
-// Sono profundo: acorda depois de `segundos` (ou no toque ou no PWR, se a placa tiver) e reinicia.
+// Tensão da bateria em volts; 0 = esta placa não mede. No USB, é a tensão de carga, não a da bateria.
+float bateria_volts();
+// Ligado a um computador. Um carregador de parede não aparece aqui.
+bool no_computador();
+
+// Sono profundo: acorda depois de `segundos` (0 = nunca), no toque ou no PWR, se a placa tiver, e reinicia.
 [[noreturn]] void dormir(int segundos);
+bool acordou_do_sono();
 // Chamada logo antes de o botão PWR cortar a energia.
 void ao_desligar(void (*avisar)());
 

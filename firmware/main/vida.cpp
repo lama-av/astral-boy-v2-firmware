@@ -72,7 +72,8 @@ void dormir(int s) {
     uint32_t p = 0;
     if (!placa::ler_hora(p)) p = placa::acertar_hora(EPOCA) ? EPOCA : 0;
     sono = {MARCA, segundos(), p, int64_t(time(nullptr))};
-    ESP_LOGI(TAG, "Dormindo %d s", s);
+    if (s) ESP_LOGI(TAG, "Dormindo %d s", s);
+    else ESP_LOGI(TAG, "Dormindo ate um toque");
     placa::dormir(s);
 }
 
