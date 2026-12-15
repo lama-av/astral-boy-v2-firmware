@@ -10,8 +10,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 #include "driver/gpio.h"
+#include "driver/rtc_io.h"
 #include <ctime>
 
 #include "driver/i2c_master.h"
@@ -25,7 +27,9 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "esp_log.h"
+#include "esp_attr.h"
 #include "esp_sleep.h"
+#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -60,6 +64,8 @@ constexpr int VELOCIDADE_HZ = 40 * 1000 * 1000;  // o driver sugere 20 MHz; a de
 constexpr int LINHAS_POR_ENVIO = 10;
 
 // I2C (touch, QMI8658, PCF85063 e o expansor TCA9554 dividem o mesmo barramento)
+constexpr gpio_num_t PINO_TOQUE_INT = GPIO_NUM_4;  // o touch avisa aqui; acorda do sono profundo
+constexpr gpio_num_t PINO_LED_SHIELD = GPIO_NUM_12;
 constexpr gpio_num_t PINO_SDA = GPIO_NUM_11;
 constexpr gpio_num_t PINO_SCL = GPIO_NUM_10;
 constexpr uint16_t ENDERECO_EXPANSOR = 0x20;  // TCA9554: EXIO1 = reset do touch, EXIO2 = reset da tela
@@ -89,6 +95,7 @@ uint16_t* pedacos[2] = {nullptr, nullptr};
 const uint16_t* quadro_a_enviar = nullptr;
 int envio_y0 = 0, envio_altura = 0;
 bool envio_pendente = false;
+RTC_DATA_ATTR bool toque_armado = false;  // sobrevive ao sono, para contar ao acordar
 volatile int desloca_x = 0, desloca_y = 0;
 void (*avisar_desligar)() = nullptr;
 volatile bool desligando = false;  // o PWR pediu para desligar: a tarefa da tela para de mandar
@@ -304,6 +311,42 @@ bool escrever_expansor(uint8_t reg, uint8_t valor) {
     return expansor && i2c_master_transmit(expansor, b, 2, 50) == ESP_OK;
 }
 
+void listar(char* texto, int max) {
+    int n = 0;
+    for (uint16_t e = 0x08; barramento && e < 0x78 && n < max - 8; e++)
+        if (i2c_master_probe(barramento, e, 20) == ESP_OK) n += std::snprintf(texto + n, max - n, " 0x%02X", e);
+    if (!n) std::snprintf(texto, max, " ninguem");
+}
+
+// Lê `n` bytes de um chip que pode não existir. O endereço responder não basta: quem chama confere
+// a identidade.
+bool ler_de(uint16_t endereco, uint8_t reg, uint8_t* b, int n) {
+    if (i2c_master_probe(barramento, endereco, 10) != ESP_OK) return false;
+    i2c_device_config_t dev = {};
+    dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
+    dev.device_address = endereco;
+    dev.scl_speed_hz = 400000;
+    i2c_master_dev_handle_t d = nullptr;
+    if (i2c_master_bus_add_device(barramento, &dev, &d) != ESP_OK) return false;
+    const bool ok = i2c_master_transmit_receive(d, &reg, 1, b, n, 20) == ESP_OK;
+    i2c_master_bus_rm_device(d);
+    return ok;
+}
+
+Shield achado;
+void procurar_shield() {
+    const int64_t t = esp_timer_get_time();
+    uint8_t b[2] = {};
+    achado.luz = ler_de(0x60, 0x0C, b, 2) && b[0] == 0x86 && b[1] == 0x01;
+    achado.vibra = ler_de(0x5A, 0x00, b, 1) && (b[0] >> 5) == 7;
+    gpio_reset_pin(PINO_LED_SHIELD);  // sem shield, o pino do LED fica parado em 0
+    gpio_set_direction(PINO_LED_SHIELD, GPIO_MODE_OUTPUT);
+    gpio_set_level(PINO_LED_SHIELD, 0);
+    ESP_LOGI(TAG, "Shield: %s (procurou em %.1f ms)",
+             achado.luz && achado.vibra ? "VCNL4040 e DRV2605L" : achado.luz ? "VCNL4040" : achado.vibra ? "DRV2605L" : "nenhum",
+             (esp_timer_get_time() - t) / 1000.f);
+}
+
 // Liga o I2C, diz quem respondeu (para conferir os endereços desta placa) e acha o expansor.
 void iniciar_i2c() {
     i2c_master_bus_config_t bus = {};
@@ -318,12 +361,9 @@ void iniciar_i2c() {
         return;
     }
     char lista[160];
-    int n = 0;
-    lista[0] = 0;
-    for (uint16_t e = 0x08; e < 0x78; e++)
-        if (i2c_master_probe(barramento, e, 20) == ESP_OK && n < int(sizeof(lista)) - 8)
-            n += std::snprintf(lista + n, sizeof(lista) - n, " 0x%02X", e);
-    ESP_LOGI(TAG, "I2C (SDA %d, SCL %d) respondeu:%s", PINO_SDA, PINO_SCL, n ? lista : " ninguem");
+    listar(lista, sizeof(lista));
+    ESP_LOGI(TAG, "I2C (SDA %d, SCL %d) respondeu:%s", PINO_SDA, PINO_SCL, lista);
+    procurar_shield();
     if (i2c_master_probe(barramento, ENDERECO_EXPANSOR, 20) != ESP_OK) {
         ESP_LOGW(TAG, "Expansor TCA9554 nao respondeu em 0x%02X: sem reset da tela", ENDERECO_EXPANSOR);
         return;
@@ -354,6 +394,13 @@ void iniciar() {
     // Trava da bateria (SYS_EN, GPIO 7): o botão PWR só liga a bateria enquanto está apertado;
     // o chip precisa segurar este pino em 1 logo ao ligar, senão a placa apaga ao soltar o botão.
     // Fonte: FAQ da Waveshare (1.46). Na USB não faz diferença.
+    if (esp_reset_reason() == ESP_RST_DEEPSLEEP) {
+        const uint64_t quem = esp_sleep_get_ext1_wakeup_status();
+        ESP_LOGI(TAG, "Acordou com %s (toque armado: %s)", !quem ? "o tempo" : quem >> PINO_TOQUE_INT & 1 ? "um toque na tela" : "o botao PWR",
+                 toque_armado ? "sim" : "nao");
+    }
+    rtc_gpio_deinit(PINO_TOQUE_INT);
+    rtc_gpio_deinit(PINO_BOTAO_PWR);
     gpio_deep_sleep_hold_dis();  // os pinos presos durante o sono
     gpio_hold_dis(PINO_TRAVA_BATERIA);
     gpio_hold_dis(PINO_LUZ);
@@ -472,16 +519,47 @@ void deslocar(int dx, int dy) {
     desloca_x = dx;
     desloca_y = dy;
 }
+const Shield& shield() { return achado; }
+void listar_i2c(char* texto, int max) { listar(texto, max); }
 void ao_desligar(void (*avisar)()) { avisar_desligar = avisar; }
 
 void dormir(int segundos) {
     gpio_set_level(PINO_LUZ, 0);
-    apagar_tela();
+    // A tela e o toque são o mesmo chip: aqui só a imagem desliga (0x28), sem 0x10. Ainda não se
+    // sabe se o toque continua vivo com a tela dormindo de vez (docs/retorno-hardware-1512.md).
+    desligando = true;
+    vTaskDelay(pdMS_TO_TICKS(100));
+    tela_preta();
+    comando_tela(0x28);
+    // Apagar gera um aviso do touch, que fica preso em 0 até alguém ler. Espera 0,5 s de sossego.
+    gpio_set_direction(PINO_TOQUE_INT, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(PINO_TOQUE_INT, GPIO_PULLUP_ONLY);
+    for (int i = 0, quieto = 0; i < 200 && quieto < 25; i++) {
+        vTaskDelay(pdMS_TO_TICKS(20));
+        quieto = gpio_get_level(PINO_TOQUE_INT) ? quieto + 1 : 0;
+        int x, y;
+        if (!quieto) toque(x, y);
+    }
     gpio_hold_en(PINO_LUZ);
     gpio_hold_en(PINO_TRAVA_BATERIA);  // sem isto, na bateria, dormir vira desligar
     gpio_deep_sleep_hold_en();
     esp_sleep_enable_timer_wakeup(uint64_t(segundos) * 1000000);
-    esp_sleep_enable_ext0_wakeup(PINO_BOTAO_PWR, 0);
+    // O pino do touch parado em 0 acordaria na hora: nesse caso, só o PWR e o tempo.
+    uint64_t pinos = 1ULL << PINO_BOTAO_PWR;
+    const bool toque_serve = gpio_get_level(PINO_TOQUE_INT) == 1;
+    toque_armado = toque_serve;
+    if (toque_serve) pinos |= 1ULL << PINO_TOQUE_INT;
+    ESP_LOGI(TAG, "Dormindo: acorda com o PWR%s", toque_serve ? " ou um toque na tela" : "; o touch esta com o aviso preso em 0");
+    vTaskDelay(pdMS_TO_TICKS(200));  // a mensagem sai antes de o USB cair
+    // Os resistores que seguram os dois pinos em 1 precisam continuar ligados durante o sono.
+    for (const gpio_num_t p : {PINO_TOQUE_INT, PINO_BOTAO_PWR}) {
+        rtc_gpio_init(p);
+        rtc_gpio_set_direction(p, RTC_GPIO_MODE_INPUT_ONLY);
+        rtc_gpio_pulldown_dis(p);
+        rtc_gpio_pullup_en(p);
+    }
+    esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
+    esp_sleep_enable_ext1_wakeup(pinos, ESP_EXT1_WAKEUP_ANY_LOW);
     esp_deep_sleep_start();
 }
 

@@ -27,7 +27,17 @@ void esperar_envio();
 // Empurra a imagem alguns pixels (contra marca no vidro). Vale a partir do próximo quadro inteiro.
 void deslocar(int dx, int dy);
 
-// Sono profundo: acorda depois de `segundos` (ou no botão PWR, se a placa tiver) e reinicia.
+// O shield opcional, procurado uma vez ao ligar. Cada peça vale sozinha.
+struct Shield {
+    bool luz = false;    // VCNL4040: luz e proximidade
+    bool vibra = false;  // DRV2605L: vibração
+    bool algum() const { return luz || vibra; }  // o LED não responde: só existe junto com um deles
+};
+const Shield& shield();
+// Todos os endereços que respondem no I2C da placa, em texto.
+void listar_i2c(char* texto, int max);
+
+// Sono profundo: acorda depois de `segundos` (ou no toque ou no PWR, se a placa tiver) e reinicia.
 [[noreturn]] void dormir(int segundos);
 // Chamada logo antes de o botão PWR cortar a energia.
 void ao_desligar(void (*avisar)());

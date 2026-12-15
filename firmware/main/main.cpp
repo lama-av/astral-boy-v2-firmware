@@ -269,7 +269,7 @@ telas::Gestos gestos;
 telas::Pintor* pintor = nullptr;
 // As "fotos" das duas telas de um swipe: a que sai e a que entra. O swipe só desliza as fotos.
 uint16_t* foto[2] = {nullptr, nullptr};
-// Cochilo: sem toque, movimento nem música por um tempo, a tela apaga. Toque ou mexida acorda.
+// Cochilo: sem toque, movimento nem música por um tempo, a tela apaga. Só o toque acorda.
 double cochila_s = 300;      // `cochilo <segundos>` muda, para testar
 constexpr float MEXEU_G = .08f;
 double mexeram_em = 0;
@@ -470,6 +470,14 @@ bool comando_telas(const char* cmd, double agora) {
     else if (std::sscanf(cmd, "camera %d", &n) == 1 && n >= 0 && n < 6) mover_camera(n, agora);
     else if (e("card")) abrir_card(agora);
     else if (std::sscanf(cmd, "cochilo %d", &n) == 1 && n > 0) cochila_s = n;
+    else if (e("perifericos")) {
+        char t[160];
+        placa::listar_i2c(t, sizeof(t));
+        const placa::Shield& s = placa::shield();
+        ESP_LOGI(TAG, "Perifericos do shield: %s%s%s", s.luz ? "VCNL4040 (luz) " : "", s.vibra ? "DRV2605L (vibracao)" : "",
+                 s.algum() ? "" : "nenhum");
+        ESP_LOGI(TAG, "I2C respondeu:%s", t);
+    }
     else if (e("vida")) vida::comando();
     else if (std::sscanf(cmd, "dormir %d", &n) == 1 && n > 0) vida::dormir(n);
     else if (e("fundo")) pedir_fundo = true;
@@ -497,7 +505,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; mesa; vida; cochilo <segundos>; dormir <segundos>");
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; mesa; perifericos; vida; cochilo <segundos>; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -881,8 +889,11 @@ extern "C" void app_main(void) {
         } else if (l.tela == telas::Tela::Eu) {
             const colecao::Colecao* c = constelacao::minha_colecao();
             const contratos::Registro* r = c ? c->em(constelacao::vaga_de(*nascidos[atual])) : nullptr;
+            char versao[48];
+            std::snprintf(versao, sizeof(versao), "%s%s", esp_app_get_description()->version,
+                          placa::shield().algum() ? " + shield" : "");
             const telas::Papel& p = pintor->eu(*nascidos[atual], r, telas::Parte(l.parte),
-                                               esp_app_get_description()->version, r ? hora::dias_desde(r->data) : -1, silencioso);
+                                               versao, r ? hora::dias_desde(r->data) : -1, silencioso);
             desenhar(p.lista(), p.fundo(), destino);
         } else if (l.tela == telas::Tela::Relogio) {
             tm d;
@@ -983,7 +994,10 @@ extern "C" void app_main(void) {
         }
         // Tela contra a mesa: apaga, e nada dispara até desvirar.
         const bool mesa = mesa_teste || (tem_movimento && sensores::tela_para_baixo());
-        if (boot || comp->dancando(agora) || (tem_movimento && sensores::agitacao() > MEXEU_G)) mexeram_em = agora;
+        static bool mesa_antes = false;
+        if (boot || (mesa_antes && !mesa)) mexeram_em = agora;  // desvirar da mesa também acende
+        mesa_antes = mesa;
+        if (!apagada && (comp->dancando(agora) || (tem_movimento && sensores::agitacao() > MEXEU_G))) mexeram_em = agora;
         if (int x, y; apagada && !mesa && placa::toque(x, y)) mexeram_em = agora, engolir_toque = true;
         const bool cochilo = agora - mexeram_em > cochila_s && !nav.em_troca();
         if (const bool apagar = mesa || cochilo; apagar != apagada) {

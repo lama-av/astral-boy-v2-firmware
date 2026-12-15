@@ -2,7 +2,14 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.9.7 — em teste (cochilo)
+## 2.0.0-etapa.9.8 — em teste (acordar com toque, shield opcional)
+
+- **Cochilo:** só o toque acorda (decisão do Raphael). Desvirar o toy da mesa também acende. Movimento ainda adia o cochilo, mas não acorda.
+- **Sono profundo de teste:** `dormir <segundos>` agora também acorda com um toque na tela. O monitor diz quem acordou.
+- **Shield opcional:** ao ligar, procura o VCNL4040 e o DRV2605L e confere a identidade de cada um (0,5 ms). Comando `perifericos`. Sem shield, nada muda e o pino do LED fica em 0. Com shield, Ajustes mostra "+ shield" na versão.
+- Testado na Waveshare pelo monitor serial: sem shield, diz "nenhum"; 2 min de sono profundo sem acordar sozinho. **Falta testar** acordar com o dedo, no cochilo e no sono profundo, e tudo com um shield de verdade. A dev240 compilou, mas não foi gravada.
+
+## 2.0.0-etapa.9.7 — substituída pela 9.8 (cochilo)
 
 - Depois de 5 min sem toque, movimento, música ou comando, a tela fica preta e apaga. Toque ou movimento acorda; o toque que acorda não cutuca. Contra a mesa, a tela também fica preta.
 - Comando `cochilo <segundos>` muda o tempo até reiniciar, para testar.

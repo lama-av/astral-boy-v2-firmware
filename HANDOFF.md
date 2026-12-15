@@ -6,7 +6,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.9.7`, **em teste**: cochilo (a tela apaga sem uso), tempo de vida (9.6) e prevenção do fantasma. A 9.5 (levantar para ver a hora e animações ociosas) foi **aprovada pelo Raphael em 15/12/2026**. Branch local `corpo`; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.5`, publicada em 15/12/2026 com aprovação do Raphael; da 9.5.1 em diante, só no PC.
+- **Versão:** `2.0.0-etapa.9.8`, **em teste**: acordar só com toque, detecção do shield, cochilo (9.7), tempo de vida (9.6) e prevenção do fantasma. A 9.5 (levantar para ver a hora e animações ociosas) foi **aprovada pelo Raphael em 15/12/2026**. Branch local `corpo`; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.5`, publicada em 15/12/2026 com aprovação do Raphael; da 9.5.1 em diante, só no PC.
 - **Antes:** `2.0.0-etapa.8.4`, **aprovada pelo Raphael em 15/12/2026** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Já na `main`; falta a tag.
 - **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
@@ -22,7 +22,9 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Decisão do Raphael (15/12/2026):** dormir em vez de desligar, porque o case não tem botão. Bateria e shield podem sair. Perguntas para a equipe em `docs/retorno-hardware-1512.md`.
 - **Código:** `cochila_s` e `MEXEU_G` em `main.cpp`. O segurar do PWR continua cortando a energia na placa sem case.
 - **Esperando a equipe:** sono profundo ou leve, leitura da bateria e 5%.
-- **Próximo, independente de hardware:** `docs/origem/handoff-shield-opcional-1512.md` (detectar VCNL4040 e DRV2605L, comando `perifericos`). Endereços que respondem hoje: 0x20 expansor, 0x51 relógio, 0x53 toque, 0x6B movimento.
+- **Toque e tela são o mesmo chip (SPD2010), medido na placa:** apagar a tela gera um aviso do touch que fica preso em 0 no GPIO 4 até alguém ler; preso, ele impediria de acordar. `placa::dormir` lê até sossegar, e mantém os resistores do pino ligados no sono (sem eles, acordou sozinho). A tela só desliga a imagem (0x28); com 0x10 ainda não sabemos se o toque continua vivo.
+- **Shield (9.8):** `placa::shield()` e `perifericos`. Só detecta; os drivers de luz, vibração e LED esperam a peça.
+- **Mapa de endereços I2C, para a Eletrônica:** 0x20 expansor, 0x51 relógio, 0x53 toque, 0x6B movimento. Nenhum bate com 0x60 ou 0x5A.
 
 ### Tempo de vida (2.0.0-etapa.9.6)
 

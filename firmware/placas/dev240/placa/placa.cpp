@@ -13,6 +13,8 @@
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_st7789.h"
+#include <cstdio>
+
 #include "esp_log.h"
 #include "esp_sleep.h"
 #include "esp_timer.h"
@@ -235,6 +237,11 @@ void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
 }
 
 void deslocar(int, int) {}  // só a tela da ws146c marca
+const Shield& shield() {
+    static const Shield nenhum;  // na dev240 as peças do shield nunca foram ligadas
+    return nenhum;
+}
+void listar_i2c(char* texto, int max) { std::snprintf(texto, max, " (nao se aplica)"); }
 void ao_desligar(void (*)()) {}  // sem botão PWR
 void dormir(int segundos) {
     gpio_set_level(PINO_LUZ, 0);
