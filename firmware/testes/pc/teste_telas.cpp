@@ -142,11 +142,11 @@ void navegacao() {
         const auto esta_em = [&](int q, int r) { return d.n.lugar().foco == indice_da({q, r}); };
         conferir(esta_em(1, -1), "foco no 2");
         d.passar(206, 206, 120, 206, .2);
-        conferir(esta_em(0, -1) && d.tela() == Tela::Constelacao, "para a esquerda no meio: vizinho da esquerda");
+        conferir(esta_em(2, -1) && d.tela() == Tela::Constelacao, "puxa o mapa para a esquerda: vizinho da direita");
         d.passar(180, 206, 220, 275, .2);
-        conferir(esta_em(0, 0), "diagonal para baixo e direita: o vizinho de la");
+        conferir(esta_em(2, -2), "puxa para baixo e direita: vizinho de cima, a esquerda");
         d.passar(206, 206, 206 + 60, 206 - 90, .2);
-        conferir(esta_em(1, -1), "diagonal para cima e direita");
+        conferir(esta_em(1, -1), "puxa para cima e direita: vizinho de baixo, a esquerda");
         for (int i = 0; i < 6; i++) d.passar(206, 206, 266, 116, .2);
         conferir(d.n.lugar().foco < 17 && !d.n.camera_andando(d.t), "no fim do mapa: puxa e fica");
         d.passar(206, 206, 206, 206, .9);

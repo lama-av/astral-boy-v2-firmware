@@ -199,7 +199,7 @@ Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, Modo 
         } else if (fase_ == Fase::Espera) {
             if (modo == Modo::Mapa && std::hypot(x_ - x0_, y_ - y0_) >= ANDAR_MIN) {
                 s.tipo = Tipo::Apontou;
-                s.vizinho = direcao(x_ - x0_, y_ - y0_);
+                s.vizinho = direcao(x0_ - x_, y0_ - y_);
             } else if (visto_ - t0_ < TOQUE_MAX) {
                 s.tipo = Tipo::Tocou;
                 s.x = x_, s.y = y_;
@@ -224,7 +224,7 @@ Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, Modo 
                                                std::fabs(dx) > std::fabs(dy) && dx * (C - x0_) > 0)) {
                 if (std::hypot(dx, dy) >= APONTAR) {
                     s.tipo = Tipo::Apontou;
-                    s.vizinho = direcao(dx, dy);
+                    s.vizinho = direcao(-dx, -dy);
                     fase_ = Fase::Ignora;
                 }
             } else {

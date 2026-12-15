@@ -2,7 +2,13 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.9.3 — em teste (mapa da Constelação, data no relógio)
+## 2.0.0-etapa.9.3.1 — em teste (sentido da Constelação, hora)
+
+- Constelação: o mapa segue o dedo, como no celular (pedido do Raphael depois de testar).
+- Hora: `firmware/ferramentas/acertar-hora.bat` acerta o toy pela hora do computador. O toy avisa no monitor se o chip de relógio ficou sem energia.
+- **Achado:** sem a pilha própria do relógio, a hora se perde sempre que a energia é cortada.
+
+## 2.0.0-etapa.9.3 — substituída pela 9.3.1 (mapa da Constelação, data no relógio)
 
 - **Constelação:** um mapa só, em colmeia, no lugar das páginas de 7. A câmera mostra o rosto do centro e os 6 vizinhos; deslizar na direção de um vizinho leva a câmera até ele. Da borda lateral, troca de tela. Toque no centro abre o card; toque num vizinho vai até ele.
 - O limite passa de 300 para 600 bichinhos (a gaveta de teste continua com 300).

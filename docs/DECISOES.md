@@ -9,6 +9,7 @@ Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? E
 | Troca de tela (substitui "encolhe até um pontinho" de 09/12) | Sempre um swipe na direção do gesto |
 | Estrutura das telas Constelação e Eu | Aprovada; a qualidade visual melhora mais para a frente |
 | Constelação (substitui a grade em páginas) | Um mapa só, em colmeia, com câmera; até 600 rostos. Fonte: `docs/origem/handoff-ux-1512-camera.md` |
+| Sentido do gesto na Constelação (substitui o do handoff da câmera) | O mapa segue o dedo, como no celular: puxar para a esquerda leva ao vizinho da direita |
 | Relógio (substitui os 3 s) | Some em 5 s e mostra também o dia da semana e o dia do mês |
 | Motor Nebulosa | Não mexer por enquanto; foco na placa. Suspende a parte do motor do `docs/origem/handoff-ux-1512-corpo.md` |
 | Letra das telas | O Raphael vai trazer um pacote de fontes; a letra de riscos é provisória |

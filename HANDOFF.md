@@ -6,7 +6,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.9.3`, **em teste**: mapa da Constelação com câmera e data no relógio. Branch local `relogio`, não publicada. A `main` do GitHub está na `2.0.0-etapa.9.1`, aprovada em 15/12/2026.
+- **Versão:** `2.0.0-etapa.9.3.1`, **em teste**: mapa da Constelação com câmera e data no relógio. Branch local `relogio`, não publicada. A `main` do GitHub está na `2.0.0-etapa.9.1`, aprovada em 15/12/2026.
 - **Antes:** `2.0.0-etapa.8.4`, **aprovada pelo Raphael em 15/12/2026** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Já na `main`; falta a tag.
 - **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
@@ -24,7 +24,8 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Comandos (valem sobre os das seções seguintes):** `tela ...`, `swipe ...`, `camera <0 a 5>` (0 = direita, anti-horário), `card`, `usar`, `hora`, `vidro`.
 - **Cantos:** `placa::VIDRO_REDONDO` diz se o firmware pinta os cantos de preto (só na dev240).
 - **Fantasma, reaberto:** o Raphael ainda o vê, mais no relógio. Descartado: os comandos de início da tela são iguais aos do exemplo oficial da Waveshare (402 de 402). Suspeita: retenção no vidro. Próximo passo: ele olhar o teste `vidro`.
-- **Hora:** sobrevive a reinício, mas numa religada o PCF85063 acusou parada. Falta confirmar se foi falta de energia.
+- **Hora:** sobrevive a reinício, mas não a corte de energia: o PCF85063 volta parado em 01/01/2000 (lido na placa em 15/12/2026). A placa tem um conector para uma bateria recarregável só do relógio. Enquanto isso: `firmware/ferramentas/acertar-hora.bat`.
+- **Sentido:** na Constelação a câmera vai para o lado contrário ao do dedo (o mapa segue o dedo). Difere do handoff de UX, por decisão do Raphael.
 
 ### Relógio (2.0.0-etapa.9.2)
 

@@ -1,7 +1,7 @@
 # Relatório do firmware para o planejador (15/12/2026)
 
 - **De:** agente de código do firmware (VS Code). **Para:** o planejador, que cuida da Bíblia e dos handoffs de UX.
-- **Versão:** `2.0.0-etapa.9.3`, em teste, na branch local `relogio`. No GitHub, a `main` está na `2.0.0-etapa.9.1`.
+- **Versão:** `2.0.0-etapa.9.3.1`, em teste, na branch local `relogio`. No GitHub, a `main` está na `2.0.0-etapa.9.1`.
 
 ## 1. Motor Nebulosa: parado por decisão do Raphael
 
@@ -21,9 +21,10 @@ O resto desse handoff pode ser feito sem o motor, mas **ainda não começou**: d
 | --- | --- |
 | Telas Rosto, Constelação e Eu, com swipe e toque (9 e 9.1) | Aprovadas na placa |
 | Relógio pela borda de cima (9.2), com dia da semana e do mês (9.3) | Em teste |
-| Constelação como mapa único com câmera (9.3) | Em teste; falta o dedo do Raphael |
+| Constelação como mapa único com câmera (9.3) | Em teste; sentido do gesto já corrigido a pedido dele |
 
 **Decisões do Raphael que mudam a Bíblia:**
+- Na Constelação, o mapa segue o dedo (ver seção 3).
 - Toda troca de tela é um swipe na direção do gesto. Sai o "encolhe até um pontinho".
 - O relógio some em **5 s**, não em 3 s, e mostra também o dia da semana e o dia do mês.
 - O Raphael vai trazer um pacote de fontes. A letra de hoje é provisória.
@@ -43,19 +44,19 @@ Feito como no `handoff-ux-1512-camera.md`: colmeia em espiral, 7 rostos na tela,
 | Rosto ativo | Anel amarelo, por fora da borda branca quando está no centro |
 | Segurar parado na Constelação | Não abre o card, mas também não faz carinho: só o Rosto reage a carinho hoje |
 
-**Atenção ao sentido do gesto:** o handoff pede deslizar **na direção do vizinho**. É o contrário de arrastar um mapa no celular, em que o conteúdo segue o dedo. Só o teste na mão diz qual é melhor, e trocar é simples.
+**Sentido do gesto, diferente do handoff:** depois de testar na mão, o Raphael pediu para inverter. O mapa segue o dedo, como no celular: puxar para a esquerda traz o vizinho da direita. Corrigir na Bíblia e no esboço.
 
 **Astrolábio:** não começou. Ele depende da jornada (signos, fases e passos), que ainda não existe no firmware, e está fora das telas da v2.0.
 
 ## 4. Achados na placa
 
-- **O relógio perdeu a hora uma vez.** Ela sobrevive a reinícios. Numa religada, o chip PCF85063 acusou que tinha parado, provavelmente por ficar sem energia; falta confirmar. Se for isso, o toy desligado pelo PWR acorda sem hora até passar pelo ninho.
+- **O relógio perde a hora quando a energia é cortada.** Confirmado lendo o chip PCF85063: ele volta parado em 01/01/2000. Ela sobrevive a reinícios. A Waveshare anuncia nesta placa um conector para uma bateria recarregável só do relógio; sem ela, o toy desligado acorda sem hora até passar pelo ninho.
 - **Fantasma na tela:** o Raphael ainda vê a marca do bichinho, mais forte no relógio. A causa não está confirmada. Conferido hoje: os comandos de início da tela são idênticos aos do exemplo oficial da Waveshare (402 de 402), o que descarta configuração errada. A suspeita principal é retenção de imagem no vidro. O comando `vidro` mostra um cinza liso, sem nada desenhado: se o bichinho aparecer ali, a marca está no vidro. Se for confirmado, a UX precisa evitar imagem parada por muito tempo.
 - **Data dos bichinhos:** é gravada quando o bichinho entra na coleção, se o toy souber a hora. Sem hora, fica 0 e a tela não mostra idade.
 
 ## 5. Decisões que preciso
 
-1. **Hora sem energia:** se a perda se confirmar, o toy pode mostrar `--:--` até o próximo ninho, ou a placa final precisa manter o chip de relógio alimentado?
+1. **Hora sem energia:** o produto leva a bateria do relógio (espaço no case e custo), ou o toy mostra `--:--` até o próximo ninho?
 2. **Coleção cheia (600):** o que acontece com um encontro novo? Já estava em aberto no handoff.
 3. **Carinho na Constelação:** "segurar parado continua sendo carinho" deve fazer o rosto do centro reagir? Hoje os rostinhos são imagens paradas.
 4. **Levantar para ver a hora:** o handoff do corpo diz 3 s. Passa para 5 s, como a borda de cima?

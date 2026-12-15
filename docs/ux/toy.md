@@ -98,7 +98,7 @@ O meio da tela é sempre do bichinho. Instrumentos só aparecem quando a pessoa 
 
 | Tela | O que tem |
 | --- | --- |
-| **Constelação** | A coleção: um mapa em colmeia com câmera, o rosto do centro maior e 6 vizinhos; deslizar na direção de um vizinho leva até ele. Coloridos = os seus bichinhos (nativo, ovos chocados, filhos); cinza = rostos encontrados e amigos especiais da jornada. Tocar no centro abre o card (nome, arquétipo, raridade, quando se conheceram, reencontros; nos seus, origem e pais). Seu: sair ou trocar o rosto ativo. Cinza: só sair |
+| **Constelação** | A coleção: um mapa em colmeia com câmera, o rosto do centro maior e 6 vizinhos; arrastar o mapa, que segue o dedo, traz um vizinho para o centro. Coloridos = os seus bichinhos (nativo, ovos chocados, filhos); cinza = rostos encontrados e amigos especiais da jornada. Tocar no centro abre o card (nome, arquétipo, raridade, quando se conheceram, reencontros; nos seus, origem e pais). Seu: sair ou trocar o rosto ativo. Cinza: só sair |
 | **Astrolábio** (v2.1) | Mapa dos 12 signos (ver abaixo) |
 | **Nebulosa** (v2.1; nos docs, sempre "tela Nebulosa") | Ovo chocando no centro com anel de progresso; até 9 guardados numa fileira embaixo; tocar num guardado troca qual choca. Com 9, ovo novo só entra quando outro chocar |
 | **Eu** | Sem rosto; fundo na cor do DNA do bichinho ativo. Quatro partes roladas pela borda: **Dados** (abre aqui: nome, idade, fase, raridade, origem e pais), **Diário** (marcos, um por tela), **Dono** (QR, código, registrado ou livre, apelido) e **Ajustes** (volume, vibração, sensibilidade, encontros, Wi-Fi, espelho, relatório de travamento, negativo depois do 12º signo, versão, créditos). Só os Ajustes mudam algo. Sem brilho manual. **Sem botão Liberar** |

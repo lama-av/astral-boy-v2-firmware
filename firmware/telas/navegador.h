@@ -101,7 +101,8 @@ class Gestos {
 public:
     enum class Tipo : uint8_t { Nada, Comecou, Arrastou, Soltou, Tocou, Apontou };
     // Rosto: só vale swipe que começa na borda. Livre: de qualquer lugar. Mapa (Constelação): da
-    // borda lateral troca de tela; o resto aponta um vizinho.
+    // borda lateral troca de tela; o resto arrasta o mapa: a câmera vai para o lado contrário ao do
+    // dedo, como um mapa no celular (decisão do Raphael em 15/12/2026).
     enum class Modo : uint8_t { Rosto, Livre, Mapa };
     struct Saida {
         Tipo tipo = Tipo::Nada;

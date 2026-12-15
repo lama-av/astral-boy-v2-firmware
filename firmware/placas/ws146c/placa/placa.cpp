@@ -571,8 +571,18 @@ int64_t dias_unix(int a, int m, int d) {
 bool ler_hora(uint32_t& utc) {
     const auto rtc = abrir_rtc();
     uint8_t reg = 0x04, b[7];  // segundos, minutos, horas, dia, dia da semana, mês, ano
-    if (!rtc || i2c_master_transmit_receive(rtc, &reg, 1, b, 7, 20) != ESP_OK) return false;
-    if (b[0] & 0x80) return false;  // o relógio parou (ficou sem energia): a hora não vale
+    esp_err_t e = ESP_FAIL;
+    for (int i = 0; rtc && i < 3 && (e = i2c_master_transmit_receive(rtc, &reg, 1, b, 7, 20)) != ESP_OK; i++)
+        vTaskDelay(pdMS_TO_TICKS(10));
+    if (e != ESP_OK) {
+        ESP_LOGW(TAG, "Relogio: o chip nao respondeu");
+        return false;
+    }
+    if (b[0] & 0x80) {  // a hora não vale
+        ESP_LOGW(TAG, "Relogio: o chip ficou sem energia e parou (20%02x-%02x-%02x %02x:%02x:%02x)", b[6], b[5] & 0x1F,
+                 b[3] & 0x3F, b[2] & 0x3F, b[1] & 0x7F, b[0] & 0x7F);
+        return false;
+    }
     const int s = de_bcd(b[0] & 0x7F), mi = de_bcd(b[1] & 0x7F), h = de_bcd(b[2] & 0x3F);
     const int d = de_bcd(b[3] & 0x3F), me = de_bcd(b[5] & 0x1F), a = 2000 + de_bcd(b[6]);
     if (s > 59 || mi > 59 || h > 23 || d < 1 || d > 31 || me < 1 || me > 12) return false;
