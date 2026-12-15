@@ -25,6 +25,7 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -88,6 +89,8 @@ uint16_t* pedacos[2] = {nullptr, nullptr};
 const uint16_t* quadro_a_enviar = nullptr;
 int envio_y0 = 0, envio_altura = 0;
 bool envio_pendente = false;
+volatile int desloca_x = 0, desloca_y = 0;
+void (*avisar_desligar)() = nullptr;
 volatile bool desligando = false;  // o PWR pediu para desligar: a tarefa da tela para de mandar
 bool serial_usb = false;
 i2c_master_bus_handle_t barramento = nullptr;
@@ -174,6 +177,15 @@ constexpr int SEGURAR_DESLIGAR_MS = 3000;
 void tela_preta();
 void comando_tela(uint8_t cmd);
 
+void apagar_tela() {
+    desligando = true;
+    vTaskDelay(pdMS_TO_TICKS(100));  // o quadro que estava indo termina
+    tela_preta();
+    comando_tela(0x28);  // tela desligada
+    comando_tela(0x10);  // dormir
+    vTaskDelay(pdMS_TO_TICKS(150));
+}
+
 void tarefa_pwr(void*) {
     bool armado = false;  // já soltou o botão desde que ligou
     int apertado_ms = 0;
@@ -192,12 +204,8 @@ void tarefa_pwr(void*) {
             gpio_set_level(PINO_LUZ, 0);
             // A tela dorme direito antes de cortar a energia (desligar de repente deixa a imagem
             // marcada no cristal): para de mandar quadros, tela preta, desliga e dorme.
-            desligando = true;
-            vTaskDelay(pdMS_TO_TICKS(100));  // o quadro que estava indo termina
-            tela_preta();
-            comando_tela(0x28);  // tela desligada
-            comando_tela(0x10);  // dormir
-            vTaskDelay(pdMS_TO_TICKS(150));
+            apagar_tela();
+            if (avisar_desligar) avisar_desligar();
             gpio_set_level(PINO_TRAVA_BATERIA, 0);
             vTaskDelay(portMAX_DELAY);
         }
@@ -238,6 +246,8 @@ void tarefa_tela(void*) {
             vTaskDelay(portMAX_DELAY);
         }
         const int fim = envio_y0 + envio_altura;
+        const bool inteiro = envio_altura == ALTURA;
+        const int dx = inteiro ? desloca_x : 0, dy = inteiro ? desloca_y : 0;
         // Espera o começo de uma passada da tela. O envio (~17 ms) é um pouco mais lento que a
         // passada (~15,6 ms): a tela mostra o quadro velho inteiro nesta passada e o novo inteiro
         // na próxima, sem misturar os dois (o "fantasma" e o rasgo).
@@ -259,8 +269,21 @@ void tarefa_tela(void*) {
                 ESP_LOGW(TAG, "A tela parou de receber");
                 break;
             }
-            std::memcpy(pedacos[qual], quadro_a_enviar + size_t(y - envio_y0) * LARGURA,
-                        size_t(LARGURA) * n * sizeof(uint16_t));
+            if (!dx && !dy) {
+                std::memcpy(pedacos[qual], quadro_a_enviar + size_t(y - envio_y0) * LARGURA,
+                            size_t(LARGURA) * n * sizeof(uint16_t));
+            } else {  // a borda que sobra repete o último ponto: fica fora do círculo
+                for (int i = 0; i < n; i++) {
+                    const int origem = y + i - dy;
+                    const uint16_t* de = quadro_a_enviar +
+                                         size_t(origem < 0 ? 0 : origem >= ALTURA ? ALTURA - 1 : origem) * LARGURA;
+                    uint16_t* para = pedacos[qual] + i * LARGURA;
+                    const int falta = dx < 0 ? -dx : dx;
+                    std::memcpy(para + (dx > 0 ? dx : 0), de + (dx < 0 ? -dx : 0), size_t(LARGURA - falta) * 2);
+                    for (int k = 0; k < falta; k++)
+                        para[dx > 0 ? k : LARGURA - 1 - k] = dx > 0 ? de[0] : de[LARGURA - 1];
+                }
+            }
             const int cmd = (0x32 << 24) | ((y == envio_y0 ? 0x2C : 0x3C) << 8);
             if (esp_lcd_panel_io_tx_color(io_tela, cmd, pedacos[qual], size_t(LARGURA) * n * sizeof(uint16_t)) !=
                 ESP_OK) {
@@ -331,6 +354,9 @@ void iniciar() {
     // Trava da bateria (SYS_EN, GPIO 7): o botão PWR só liga a bateria enquanto está apertado;
     // o chip precisa segurar este pino em 1 logo ao ligar, senão a placa apaga ao soltar o botão.
     // Fonte: FAQ da Waveshare (1.46). Na USB não faz diferença.
+    gpio_deep_sleep_hold_dis();  // os pinos presos durante o sono
+    gpio_hold_dis(PINO_TRAVA_BATERIA);
+    gpio_hold_dis(PINO_LUZ);
     gpio_reset_pin(PINO_TRAVA_BATERIA);
     gpio_set_direction(PINO_TRAVA_BATERIA, GPIO_MODE_OUTPUT);
     gpio_set_level(PINO_TRAVA_BATERIA, 1);
@@ -338,7 +364,7 @@ void iniciar() {
     pwr.pin_bit_mask = 1ULL << PINO_BOTAO_PWR;
     pwr.mode = GPIO_MODE_INPUT;
     ESP_ERROR_CHECK(gpio_config(&pwr));
-    xTaskCreatePinnedToCore(tarefa_pwr, "pwr", 3072, nullptr, 2, nullptr, 0);
+    xTaskCreatePinnedToCore(tarefa_pwr, "pwr", 4096, nullptr, 2, nullptr, 0);
 
     envio_pronto = xSemaphoreCreateBinary();
     comecar_envio = xSemaphoreCreateBinary();
@@ -440,6 +466,23 @@ void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
     envio_altura = altura;
     envio_pendente = true;
     xSemaphoreGive(comecar_envio);
+}
+
+void deslocar(int dx, int dy) {
+    desloca_x = dx;
+    desloca_y = dy;
+}
+void ao_desligar(void (*avisar)()) { avisar_desligar = avisar; }
+
+void dormir(int segundos) {
+    gpio_set_level(PINO_LUZ, 0);
+    apagar_tela();
+    gpio_hold_en(PINO_LUZ);
+    gpio_hold_en(PINO_TRAVA_BATERIA);  // sem isto, na bateria, dormir vira desligar
+    gpio_deep_sleep_hold_en();
+    esp_sleep_enable_timer_wakeup(uint64_t(segundos) * 1000000);
+    esp_sleep_enable_ext0_wakeup(PINO_BOTAO_PWR, 0);
+    esp_deep_sleep_start();
 }
 
 void luz(bool acesa) { gpio_set_level(PINO_LUZ, acesa ? 1 : 0); }

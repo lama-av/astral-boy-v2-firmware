@@ -14,6 +14,7 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_st7789.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
 #include "esp_timer.h"
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
@@ -233,6 +234,13 @@ void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
     envio_pendente = true;
 }
 
+void deslocar(int, int) {}  // só a tela da ws146c marca
+void ao_desligar(void (*)()) {}  // sem botão PWR
+void dormir(int segundos) {
+    gpio_set_level(PINO_LUZ, 0);
+    esp_sleep_enable_timer_wakeup(uint64_t(segundos) * 1000000);
+    esp_deep_sleep_start();
+}
 void luz(bool acesa) { gpio_set_level(PINO_LUZ, acesa ? 1 : 0); }
 
 bool botao_boot() { return gpio_get_level(GPIO_NUM_0) == 0; }

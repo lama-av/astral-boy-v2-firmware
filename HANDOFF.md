@@ -6,7 +6,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.9.5.1`, **em teste**: comando `limpar` contra o fantasma. A 9.5 (levantar para ver a hora e animações ociosas) foi **aprovada pelo Raphael em 15/12/2026**. Branch local `corpo`, não publicada; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.1`, aprovada em 15/12/2026.
+- **Versão:** `2.0.0-etapa.9.6`, **em teste**: tempo de vida e prevenção do fantasma. A 9.5 (levantar para ver a hora e animações ociosas) foi **aprovada pelo Raphael em 15/12/2026**. Branch local `corpo`; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.5`, publicada em 15/12/2026 com aprovação do Raphael; da 9.5.1 em diante, só no PC.
 - **Antes:** `2.0.0-etapa.8.4`, **aprovada pelo Raphael em 15/12/2026** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Já na `main`; falta a tag.
 - **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
@@ -16,6 +16,13 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Git:** publicado em 15/12/2026, com aprovação do Raphael, em `github.com/lama-av/astral-boy-v2-firmware` (público): a `main`, com tudo até a 2.0.0-etapa.9.1, e as tags `v2.0.0-etapa.1`, `v2.0.0-etapa.2` e `v2.0.0-etapa.3` (etapas aprovadas). A `main` inclui etapas ainda em teste; cada uma ganha a tag quando o Raphael aprovar. As branches de etapa continuam só no PC. Novo push só com aprovação dele.
 - **Repositório da Nebulosa:** exportadores na branch local `toy/exportador` (editor 0.15.0, commit `ffe7440`; 0.14.0 era `0f927a9`; 0.13.0 era `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
 - **Respostas do coder da Nebulosa (10/12/2026)** ao `docs/handout-para-coder-nebulosa.md`: (1) trazer `firmware/nebulosa/` para o `core/` da Nebulosa: sim, e **o Raphael autorizou em 10/12/2026, nos dois repositórios** (o firmware continua com a cópia dele até a Nebulosa ter uma tag com o `core/`; aí troca, rodando o teste dourado antes); (2) teste dourado: por enquanto fica com o editor, que guarda o arquivo dos 1.003 bichinhos e o `tools/verificar.mjs` passa a comparar com ele (o C++ lê o mesmo arquivo depois). Se o firmware exportar o `dourado_sorteio.txt` de novo, a cópia da Nebulosa precisa ser a mesma; (3) pacote em binário: ainda não, decide com o planejador do web app quando o site precisar; (4) `toy/exportador` na `main`: **publicada a pedido do Raphael em 10/12/2026** (commit `bd25ec1` na `main` da Nebulosa, enviado ao GitHub; o editor no GitHub Pages passa a ser a 0.15.0). Tags `v0.13.0`, `v0.14.0` e `v0.15.0` criadas e enviadas a pedido do Raphael em 10/12/2026; o firmware usa a Nebulosa `v0.15.0`.
+
+### Tempo de vida (2.0.0-etapa.9.6)
+
+- **Fonte:** `docs/origem/handoff-idade-1512.md`. Código: `main/vida_conta.h` (conta, testada no PC), `main/vida.{h,cpp}`, `placa::dormir`, `placa::ao_desligar`.
+- **Sono:** vale o relógio da placa; o do chip é a reserva e confere o outro. Se a placa não sabe a hora, ela recebe 01/01/2000 só para contar, e `hora` continua dizendo que não sabe.
+- **Falta:** ler a bateria e dormir nos 5%; acordar ao ligar o carregador; idade de cada bichinho (em aberto). O Diário ainda mostra dias de calendário.
+- **Memória:** a RAM interna livre com a coleção caiu para 12 KB (era 16 KB).
 
 ### Levantar e ociosas (2.0.0-etapa.9.5)
 
@@ -37,7 +44,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Código:** `telas/mapa.{h,cpp}` (espiral e direções), `Navegador::mover/camera`, `Pintor::constelacao` e `card`. `Gestos::Modo::Mapa` separa a borda lateral (troca de tela) do resto (câmera). Os rostinhos são feitos em 136 px e encolhidos ao colar, nos dois núcleos.
 - **Comandos (valem sobre os das seções seguintes):** `tela ...`, `swipe ...`, `camera <0 a 5>` (0 = direita, anti-horário), `card`, `usar`, `hora`, `vidro`.
 - **Cantos:** `placa::VIDRO_REDONDO` diz se o firmware pinta os cantos de preto (só na dev240).
-- **Fantasma, reaberto:** o Raphael ainda o vê, mais no relógio. Descartado: os comandos de início da tela são iguais aos do exemplo oficial da Waveshare (402 de 402). Suspeita: retenção no vidro. O Raphael diz que aparece em tons escuros e parece queimado. Próximo passo: `limpar 30` e ele dizer se a marca aparece no cinza-escuro do fim. Se aparecer, está no vidro; aí pensar em prevenção (mexer o rosto uns pontos, apagar a tela sem uso) e comparar com outra unidade.
+- **Fantasma, reaberto:** o Raphael ainda o vê, mais no relógio. Descartado: os comandos de início da tela são iguais aos do exemplo oficial da Waveshare (402 de 402). Suspeita: retenção no vidro. O Raphael diz que aparece em tons escuros e parece queimado. Em 15/12/2026 ele contou que a marca trocou para o rosto atual e continua depois de desligar e ligar. Conferido com `fundo`: na tela do relógio o firmware manda só a hora e a data, então a marca está no vidro e é temporária. Prevenção na 9.6: a imagem passeia (`placa::deslocar`). Se não bastar: apagar a tela sem uso (decisão do Raphael) e comparar com outra unidade.
 - **Hora:** sobrevive a reinício, mas não a corte de energia: o PCF85063 volta parado em 01/01/2000 (lido na placa em 15/12/2026). A placa tem um conector para uma bateria recarregável só do relógio. Enquanto isso: `firmware/ferramentas/acertar-hora.bat`.
 - **Sentido:** na Constelação a câmera vai para o lado contrário ao do dedo (o mapa segue o dedo). Difere do handoff de UX, por decisão do Raphael.
 

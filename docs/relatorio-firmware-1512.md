@@ -1,7 +1,7 @@
 # Relatório do firmware para o planejador (15/12/2026)
 
 - **De:** agente de código do firmware (VS Code). **Para:** o planejador, que cuida da Bíblia e dos handoffs de UX.
-- **Versão:** `2.0.0-etapa.9.5.1`, em teste, na branch local `corpo`. No GitHub, a `main` está na `2.0.0-etapa.9.1`.
+- **Versão:** `2.0.0-etapa.9.6`, em teste, na branch local `corpo`. No GitHub, a `main` está na `2.0.0-etapa.9.5`.
 
 ## 1. Motor Nebulosa: parado por decisão do Raphael
 
@@ -59,8 +59,11 @@ Feito como no `handoff-ux-1512-camera.md`: colmeia em espiral, 7 rostos na tela,
 ## 4. Achados na placa
 
 - **O relógio perde a hora quando a energia é cortada.** Confirmado lendo o chip PCF85063: ele volta parado em 01/01/2000. Ela sobrevive a reinícios. A Waveshare anuncia nesta placa um conector para uma bateria recarregável só do relógio; sem ela, o toy desligado acorda sem hora até passar pelo ninho.
-- **Fantasma na tela:** o Raphael ainda vê a marca do bichinho, mais forte no relógio. A causa não está confirmada. Conferido hoje: os comandos de início da tela são idênticos aos do exemplo oficial da Waveshare (402 de 402), o que descarta configuração errada. A suspeita principal é retenção de imagem no vidro. O comando `vidro` mostra um cinza liso, sem nada desenhado: se o bichinho aparecer ali, a marca está no vidro. Se for confirmado, a UX precisa evitar imagem parada por muito tempo.
+- **Fantasma na tela:** o Raphael ainda vê a marca do bichinho, mais forte no relógio. A marca troca para o rosto atual e continua depois de desligar e ligar. O firmware não manda nada do bichinho na tela do relógio (conferido na placa), então é retenção no vidro, temporária. Na 9.6 a imagem passeia 5 pontos para evitar. Conferido hoje: os comandos de início da tela são idênticos aos do exemplo oficial da Waveshare (402 de 402), o que descarta configuração errada. A suspeita principal é retenção de imagem no vidro. O comando `vidro` mostra um cinza liso, sem nada desenhado: se o bichinho aparecer ali, a marca está no vidro. Se for confirmado, a UX precisa evitar imagem parada por muito tempo.
 - **Data dos bichinhos:** é gravada quando o bichinho entra na coleção, se o toy souber a hora. Sem hora, fica 0 e a tela não mostra idade.
+
+- **Tempo de vida (`handoff-idade-1512.md`), feito na 9.6:** contador, gravação a cada 15 min e sono medido pelo PCF85063 (298 s dormindo, 298 s contados). Faltam os 5% de bateria, porque o firmware ainda não lê a bateria, e a idade por bichinho, que está em aberto.
+- **Dormindo, o relógio não perde a hora** (testado na USB). Se o botão PWR fizer o toy dormir em vez de cortar a energia, a hora deve se manter enquanto houver bateria. Depende do consumo dormindo, ainda não medido.
 
 ## 5. Decisões que preciso
 

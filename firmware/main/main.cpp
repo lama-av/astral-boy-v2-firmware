@@ -50,6 +50,7 @@
 #include "nvs_flash.h"
 #include "fisica.h"
 #include "hora.h"
+#include "vida.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -268,6 +269,7 @@ telas::Gestos gestos;
 telas::Pintor* pintor = nullptr;
 // As "fotos" das duas telas de um swipe: a que sai e a que entra. O swipe só desliza as fotos.
 uint16_t* foto[2] = {nullptr, nullptr};
+bool pedir_fundo = false;    // comando `fundo`
 bool redesenhar = false;     // algo mudou numa tela parada
 bool mostrar_teste = false;  // a Constelação mostra os 300 registros de mentira
 
@@ -459,6 +461,9 @@ bool comando_telas(const char* cmd, double agora) {
     else if (e("swipe baixo")) nav.passar(Dir::Baixo, contexto(), agora);
     else if (std::sscanf(cmd, "camera %d", &n) == 1 && n >= 0 && n < 6) mover_camera(n, agora);
     else if (e("card")) abrir_card(agora);
+    else if (e("vida")) vida::comando();
+    else if (std::sscanf(cmd, "dormir %d", &n) == 1 && n > 0) vida::dormir(n);
+    else if (e("fundo")) pedir_fundo = true;
     else if (e("vidro")) {
         if (!pintor || nav.em_troca() || nav.lugar().tela != Tela::Rosto) ESP_LOGW(TAG, "Volte antes ao rosto (tela rosto)");
         else testar_vidro();
@@ -483,7 +488,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; silencioso; mesa");
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; mesa; vida; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -823,6 +828,8 @@ extern "C" void app_main(void) {
              unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
     lembrar_ajustes();
     comp->silenciar(silencioso);
+    vida::iniciar();
+    placa::ao_desligar([] { vida::gravar(); });
     hora::iniciar();
     constelacao::iniciar();
     ESP_LOGI(TAG, "RAM interna livre com a colecao: %u KB", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
@@ -939,6 +946,31 @@ extern "C" void app_main(void) {
         }
         if (!boot) boot_preso = false;
         ler_comandos(agora);
+        vida::passo();
+        // A imagem passeia até 5 pontos em volta do lugar, 1 por vez: nenhuma borda fica parada no vidro.
+        placa::deslocar(int(std::lround(5 * std::sin(agora * 6.2832 / 83))), int(std::lround(5 * std::sin(agora * 6.2832 / 59))));
+        if (pedir_fundo && !nav.em_troca()) {
+            // O que foi mandado para a tela: onde há algo diferente do fundo, dentro do vidro?
+            pedir_fundo = false;
+            const uint16_t* q = envio[quadro_envio ^ 1];
+            const uint16_t cor = q[(h - 12) * w + w / 2];
+            int n = 0, x0 = w, x1 = -1, y0 = h, y1 = -1;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    const int cx = 2 * x - w + 1, cy = 2 * y - h + 1;
+                    if (cx * cx + cy * cy > (w - 4) * (w - 4) || q[y * w + x] == cor) continue;
+                    n++, x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
+                }
+            ESP_LOGI(TAG, "Fundo: tela %s, cor 0x%04X, %d pontos diferentes, x %d a %d, y %d a %d",
+                     telas::nome(nav.lugar().tela), unsigned(__builtin_bswap16(cor)), n, x0, x1, y0, y1);
+            for (int y = y0; y <= y1; y += 8) {  // um desenho de letrinhas do que foi mandado
+                char l[64];
+                int k = 0;
+                for (int x = 0; x < w && k < 63; x += 7) l[k++] = q[y * w + x] == cor ? '.' : '#';
+                l[k] = 0;
+                ESP_LOGI(TAG, "%s", l);
+            }
+        }
         // Tela contra a mesa: apaga, e nada dispara até desvirar.
         const bool mesa = mesa_teste || (tem_movimento && sensores::tela_para_baixo());
         if (mesa != apagada) {

@@ -2,7 +2,15 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.9.5.1 — em teste (limpeza do fantasma)
+## 2.0.0-etapa.9.6 — em teste (tempo de vida, imagem que passeia)
+
+- **Tempo de vida:** o toy soma só o tempo ligado ou dormindo. Grava a cada 15 min e ao desligar pelo PWR. Comando `vida`.
+- **Sono profundo, só para teste:** `dormir <segundos>`. Na Waveshare, dormiu 298 s e contou 298 s; a hora também continuou certa.
+- **Fantasma:** o comando `fundo` mostra o que foi mandado para a tela. No relógio vão só a hora e a data, nada do bichinho: a marca está no vidro. Na Waveshare a imagem passeia até 5 pontos, devagar, para as bordas não ficarem paradas. Ainda não se sabe se isso basta.
+- Testado no PC e na Waveshare pelo monitor serial, na USB: 31 quadros por segundo. **Falta testar:** gravar ao desligar pelo PWR, dormir e acordar na bateria, e o passeio da imagem a olho. A dev240 compilou, mas não foi gravada.
+- **Não feito do `handoff-idade-1512.md`:** dormir com 5% de bateria (o firmware ainda não lê a bateria) e a idade de cada bichinho (em aberto no handoff).
+
+## 2.0.0-etapa.9.5.1 — substituída pela 9.6 (limpeza do fantasma)
 
 - Comando `limpar <minutos>` (30 se não disser): chiado preto e branco na tela toda e, no fim, um cinza-escuro liso até um toque. Serve para tentar tirar a marca do bichinho e para saber se ela está no vidro. O efeito ainda não foi confirmado.
 

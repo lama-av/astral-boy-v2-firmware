@@ -15,6 +15,7 @@ Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? E
 | Silencioso (substitui virar de cabeça para baixo) | Primeiro item de Eu → Ajustes, sem gesto. Fonte: `docs/origem/handoff-ux-1512-corpo.md` |
 | De cabeça para baixo (substitui emburrado + silencioso) | Fica confuso e o rosto gira até ficar de pé. Mesma fonte |
 | Tela contra a mesa | Apaga a tela; nada dispara até desvirar. Mesma fonte |
+| Idade do bichinho | Conta só o tempo ligado ou dormindo; desligado não envelhece. Fonte: `docs/origem/handoff-idade-1512.md` |
 | Letra das telas | O Raphael vai trazer um pacote de fontes; a letra de riscos é provisória |
 
 ## 2026-12-10

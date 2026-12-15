@@ -24,6 +24,14 @@ void enviar_quadro(const uint16_t* pixels);
 void enviar_faixa(int y0, int altura, const uint16_t* pixels);
 void esperar_envio();
 
+// Empurra a imagem alguns pixels (contra marca no vidro). Vale a partir do próximo quadro inteiro.
+void deslocar(int dx, int dy);
+
+// Sono profundo: acorda depois de `segundos` (ou no botão PWR, se a placa tiver) e reinicia.
+[[noreturn]] void dormir(int segundos);
+// Chamada logo antes de o botão PWR cortar a energia.
+void ao_desligar(void (*avisar)());
+
 // Luz de fundo da tela.
 void luz(bool acesa);
 
