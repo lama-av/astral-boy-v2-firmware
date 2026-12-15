@@ -13,7 +13,7 @@ O motor de rostos (Nebulosa) vive num repositório próprio: [lama-av/Nebulosa-m
 | `firmware/` | Etapa 1 de 8 entregue (tela acesa na placa de teste dev240), aguardando teste |
 | Web app e Worker | Repositório separado, a criar |
 | `tools/` | Planejado (script de bancada) |
-| `contracts/` | Planejado (formatos C1 a C6 e vetores de teste) |
+| `contracts/` | C1 (código do nativo) e C7 (registro de 32 bytes) prontos, com vetores; C2 a C6 planejados |
 
 ## Começar
 
@@ -29,7 +29,7 @@ O motor de rostos (Nebulosa) vive num repositório próprio: [lama-av/Nebulosa-m
 ## Pastas (planejadas)
 
 ```
-contracts/   formatos C1–C6, documentação e vetores de teste
+contracts/   formatos C1–C7, documentação e vetores de teste
 firmware/    projeto ESP-IDF (placas, serviços, app)
 tools/       script de bancada, gerador de chaves, farol de evento
 docs/        arquitetura, decisões, roadmap, imagens

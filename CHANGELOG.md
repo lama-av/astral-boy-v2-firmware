@@ -2,6 +2,13 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.8.2 — em teste (contratos C1 e C7)
+
+- `contracts/`: formato do código do nativo e das sementes (C1) e do registro de 32 bytes (C7), com vetores e um conferidor em Python.
+- `firmware/contratos/`: os mesmos contratos em C++, com o teste `teste_contratos`.
+- Comando `nativo`: mostra o código com que a placa vai nascer, sem trocar o bichinho.
+- Testado no PC e na Waveshare (mesmo código nos dois). A dev240 compilou, mas não foi gravada. A coleção ainda não é guardada na flash.
+
 ## 2.0.0-etapa.8.1 — em teste (Waveshare: velocidade, travas e bateria)
 
 - De 14 para 23 a 30 quadros por segundo, conforme o bichinho: desenho nos dois núcleos, desenhista mais rápido (saída dos testes no PC idêntica), cache com linhas de 64 bytes e QSPI a 40 MHz.
@@ -9,7 +16,7 @@ Mais recente primeiro.
 - Bateria: o firmware segura a trava de energia (GPIO 7). Segurar o PWR 3 s desliga.
 - Envio sincronizado com o TE da tela (GPIO 18).
 - **Problema aberto:** o "fantasma" do bichinho na tela continua; a causa ainda não é conhecida (ver `HANDOFF.md`).
-- A dev240 não foi gravada nem compilada com estas mudanças.
+- A dev240 não foi gravada com estas mudanças (compilou na 8.2).
 
 ## 2.0.0-etapa.8 — em teste (Waveshare 1.46C)
 

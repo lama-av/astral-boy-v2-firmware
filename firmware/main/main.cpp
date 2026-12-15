@@ -37,6 +37,7 @@
 #include "animador.h"
 #include "audio.h"
 #include "comportamento.h"
+#include "contratos.h"
 #include "desenho.h"
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
@@ -172,14 +173,25 @@ bool lembrar_bichinho(char codigo[24], int& arquetipo, int& edicao) {
 void sortear_codigo(char codigo[16]) {
     uint8_t mac[6] = {};
     esp_efuse_mac_get_default(mac);
-    uint64_t h = 1469598103934665603ULL;  // FNV-1a de 64 bits
-    auto mistura = [&h](uint8_t b) { h = (h ^ b) * 1099511628211ULL; };
-    for (uint8_t b : mac) mistura(b);
-    for (int k = 0; k < 2; k++) {
-        const uint32_t r = esp_random();
-        for (int i = 0; i < 4; i++) mistura(uint8_t(r >> (8 * i)));
+    uint8_t semente[14];
+    std::memcpy(semente, mac, 6);
+    esp_fill_random(semente + 6, 8);
+    contratos::codigo_do_dna(contratos::dobrar(contratos::misturar(semente, sizeof(semente))), codigo);
+}
+
+// Comando `nativo`: só mostra o código com que esta placa vai nascer no lançamento (contrato C1) e
+// o id dela. Não troca o bichinho. A tentativa vem da bancada; até ela existir, vale 0.
+void mostrar_nativo() {
+    uint8_t mac[6] = {};
+    if (esp_efuse_mac_get_default(mac) != ESP_OK) {
+        ESP_LOGW(TAG, "Nao consegui ler o MAC da placa");
+        return;
     }
-    std::snprintf(codigo, 16, "%08lX", (unsigned long)uint32_t(h ^ (h >> 32)));
+    char petg[16], resina[16];
+    contratos::codigo_do_dna(contratos::dna_nativo(mac, nebulosa::PETG, contratos::PACOTE_ED1, 0), petg);
+    contratos::codigo_do_dna(contratos::dna_nativo(mac, nebulosa::RESINA, contratos::PACOTE_ED1, 0), resina);
+    ESP_LOGI(TAG, "Nativo: MAC %02X:%02X:%02X:%02X:%02X:%02X | petg %s | resina %s | aparelho %08lX", mac[0], mac[1], mac[2],
+             mac[3], mac[4], mac[5], petg, resina, (unsigned long)contratos::id_aparelho(mac));
 }
 
 // Faz o bichinho do código e troca o animador e o comportamento por novos.
@@ -261,7 +273,7 @@ void ajuda() {
                   "pose <nome> (fixa) | pose auto | ajuda");
     ESP_LOGI(TAG, "Som: dancar | som jingle|susto|carinho|danca | ouvidos (numeros a cada 10 s) | "
                   "testar ouvidos (ele escuta a propria musica)");
-    ESP_LOGI(TAG, "Bichinho: nascer (mostra) | nascer <codigo> [arquetipo] [edicao] | nascer novo | nascer padrao%s",
+    ESP_LOGI(TAG, "Bichinho: nascer (mostra) | nascer <codigo> [arquetipo] [edicao] | nascer novo | nascer padrao | nativo (o codigo desta placa)%s",
              TESTE_NASCER_NO_BOOT ? " | segurar o BOOT = bichinho novo" : "");
     ESP_LOGI(TAG, "Movimento: movimento (numeros do sensor) | calibrar | cair | virar | sacudir | chacoalhar | "
                   "gravidade");
@@ -386,6 +398,8 @@ void ler_comandos(double agora) {
                 ESP_LOGW(TAG, "Nao conheco a pose '%s'", nome);
                 listar_poses();
             }
+        } else if (std::strcmp(cmd, "nativo") == 0) {
+            mostrar_nativo();
         } else if (std::strcmp(cmd, "cutucar") == 0) {
             c.evento(Evento::Cutucada, agora);
         } else if (std::strcmp(cmd, "carinho") == 0) {
