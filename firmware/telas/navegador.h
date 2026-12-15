@@ -126,4 +126,7 @@ private:
 // por_cima: só uma anda. Para baixo, `b` desce cobrindo `a`; para cima, `a` sobe descobrindo `b`.
 void deslizar(uint16_t* para, const uint16_t* a, const uint16_t* b, int w, Dir d, float avanco, bool por_cima = false);
 
+// Gira a foto `de` em torno do centro (radianos, sentido horário) nas linhas y0 a y1 de `para`.
+void girar(uint16_t* para, const uint16_t* de, int w, float angulo, int y0, int y1);
+
 }  // namespace telas

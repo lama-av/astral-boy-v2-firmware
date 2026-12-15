@@ -1,7 +1,7 @@
 # Relatório do firmware para o planejador (15/12/2026)
 
 - **De:** agente de código do firmware (VS Code). **Para:** o planejador, que cuida da Bíblia e dos handoffs de UX.
-- **Versão:** `2.0.0-etapa.9.3.1`, em teste, na branch local `relogio`. No GitHub, a `main` está na `2.0.0-etapa.9.1`.
+- **Versão:** `2.0.0-etapa.9.4`, em teste, na branch local `corpo`. No GitHub, a `main` está na `2.0.0-etapa.9.1`.
 
 ## 1. Motor Nebulosa: parado por decisão do Raphael
 
@@ -10,10 +10,14 @@ Em 15/12 o Raphael pediu para **ignorar o motor Nebulosa por enquanto e focar na
 | Item do handoff do corpo | Por que depende do motor |
 | --- | --- |
 | 1b. Piscar desencontrado e pose `confuso` | `nebulosa/animador` e `SPECIES0` |
-| 1c. Animação do giro em ângulo livre (caminho A) | `nebulosa/desenho` |
 | 3. Pose `bocejo` | `SPECIES0` |
 
-O resto desse handoff pode ser feito sem o motor, mas **ainda não começou**: detecção de cabeça para baixo com o rosto de pé (giro exato de 180°), tonto com os números novos, tela apagada virada para baixo, olhar em volta e cantarolar, Silencioso em Ajustes e levantar para ver a hora.
+**Feito sem o motor (9.4, falta testar com a mão):**
+- Cabeça para baixo: confuso com a pose `curioso`, e o rosto gira até ficar de pé. O giro em ângulo livre (1c) não usou nem o caminho A nem o B: o firmware gira uma foto da tela, a 28 quadros por segundo.
+- Tonto com os números novos, tela apagada contra a mesa e Silencioso em Ajustes.
+- Um acréscimo meu: a tela só apaga se o aparelho também estiver imóvel. Sem isso, ela apagaria na mão de quem olha o toy deitado na cama.
+
+**Ainda não começou:** olhar em volta, cantarolar e levantar para ver a hora.
 
 ## 2. O que mudou desde a 8.4
 
@@ -22,6 +26,7 @@ O resto desse handoff pode ser feito sem o motor, mas **ainda não começou**: d
 | Telas Rosto, Constelação e Eu, com swipe e toque (9 e 9.1) | Aprovadas na placa |
 | Relógio pela borda de cima (9.2), com dia da semana e do mês (9.3) | Em teste |
 | Constelação como mapa único com câmera (9.3) | Em teste; sentido do gesto já corrigido a pedido dele |
+| Reações do corpo (9.4) | Em teste |
 
 **Decisões do Raphael que mudam a Bíblia:**
 - Na Constelação, o mapa segue o dedo (ver seção 3).

@@ -25,7 +25,7 @@ enum class Evento {
     Tonto,     // sacudir demais (acelerômetro) ou comando `tonto`
     Barulho,   // barulho alto de repente
     Queda,     // acelerômetro: caiu (queda livre)
-    Virado,    // acelerômetro: de cabeça para baixo por 2 s (emburra e liga/desliga o silêncio)
+    Virado,    // acelerômetro: de cabeça para baixo por 1 s (fica confuso)
 };
 
 const char* nome(Evento e);
@@ -55,7 +55,8 @@ public:
     // Chamar todo quadro. Perto do meio, o olhar volta a passear sozinho.
     void olhos_movimento(float x, float y);
 
-    // Silencioso rápido (virar de cabeça para baixo): reage sem tocar som.
+    // Silencioso (Eu -> Ajustes): reage sem tocar som.
+    void silenciar(bool s) { silencioso_ = s; }
     bool silencioso() const { return silencioso_; }
 
     // Quem toca os sons (na placa, a tarefa do alto-falante). Sem isto, ele reage calado.

@@ -15,7 +15,7 @@ namespace {
 constexpr float C = 206.f, PI = 3.14159265f;
 // O mapa: diâmetro do rosto no centro e dos vizinhos, e a distância entre eles.
 constexpr float D_MINI = 136.f, D_VIZINHO = 88.f, PASSO_MAPA = 130.f;
-constexpr float D_GRANDE = 184.f, Y_GRANDE = 130.f, Y_USAR = 362.f;
+constexpr float D_GRANDE = 184.f, Y_GRANDE = 130.f, Y_USAR = 362.f, Y_SILENCIO = 118.f;
 
 constexpr Cor PRETO{0, 0, 0}, BRANCO{255, 255, 255}, CINZA{150, 156, 175}, ESTRELA{120, 130, 170};
 constexpr Cor DESTAQUE{255, 214, 102}, VAZIO{28, 31, 44};
@@ -79,6 +79,8 @@ int lugar_em(float px, float py) {
 }
 
 bool no_usar_rosto(float x, float y) { return std::fabs(x - C) < 120 && std::fabs(y - Y_USAR) < 28; }
+
+bool no_silencioso(float x, float y) { return std::fabs(x - C) < 150 && std::fabs(y - Y_SILENCIO) < 28; }
 
 // ---- Pintor ----
 
@@ -299,7 +301,7 @@ const Papel& Pintor::relogio(Cor fundo, const tm* d) {
     return p;
 }
 
-const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte parte, const char* versao, int dias) {
+const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte parte, const char* versao, int dias, bool silencioso) {
     Papel& p = *papel_;
     const Cor f = n.b.fundo;
     p.limpar(f);
@@ -342,8 +344,9 @@ const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte p
         case Parte::Ajustes: {
             p.texto("Ajustes", C, 70, 17, tinta, .7f);
             static const char* const ITENS[] = {"Volume", "Vibração", "Toque", "Encontros", "Wi-Fi"};
+            texto_que_cabe(p, silencioso ? "Silencioso: sim" : "Silencioso: não", Y_SILENCIO, 21, 290, tinta);
             for (int i = 0; i < 5; i++)  // apagados: ainda não funcionam
-                p.texto(ITENS[i], C, 122.f + 42.f * float(i), 21, tinta, .45f);
+                p.texto(ITENS[i], C, Y_SILENCIO + 38.f * float(i + 1), 19, tinta, .45f);
             texto_que_cabe(p, versao, 344, 14, 200, tinta);
             break;
         }

@@ -24,6 +24,9 @@ void enviar_quadro(const uint16_t* pixels);
 void enviar_faixa(int y0, int altura, const uint16_t* pixels);
 void esperar_envio();
 
+// Luz de fundo da tela.
+void luz(bool acesa);
+
 // Botão BOOT: true enquanto está apertado.
 bool botao_boot();
 

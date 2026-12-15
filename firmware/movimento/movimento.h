@@ -9,10 +9,12 @@
 //    (girar para o lado vale para sempre). Deitado, ele se acostuma devagar (~15 s) com a posição.
 //  - CHACOALHANDO: vai e volta forte (3 viradas de sentido em 1 s). Enquanto chacoalha, as peças
 //    do rosto se soltam (física). Inclinar, mesmo rápido, é para um lado só: não solta.
-//  - SACUDIU: 7 picos fortes (> 2 g além do peso) em 1,5 s. Caminhar e correr não chegam lá.
+//  - SACUDIU: 3 trancos > 2,5 g além do peso em 1,5 s, cada um para o lado contrário do anterior.
+//    Correr no bolso dá trancos sempre para o mesmo lado: não conta.
 //  - CAIU: queda livre (quase sem peso) por 80 ms.
 //  - BATIDA: um tranco curto e isolado (bater de leve no aparelho), com sossego antes e depois.
-//  - VIROU: de cabeça para baixo por 2 s.
+//  - VIROU: de cabeça para baixo (mais de 135 graus) por 1 s.
+//  - TELA PARA BAIXO: deitado com o vidro na mesa, imóvel, por 2 s.
 //
 // Eixos da TELA: x para a direita, y para cima, z saindo da tela. Parado em pé, o sensor lê
 // y = +1 g (a reação ao peso aponta para cima). Como o sensor está montado muda de placa para
@@ -55,6 +57,7 @@ public:
     float olhar_y() const { return olhar_y_; }
     float agitacao() const { return agitacao_; }  // tranco além do peso, suavizado (g)
     bool de_cabeca_para_baixo() const { return virado_; }
+    bool tela_para_baixo() const { return bruco_; }
     bool chacoalhando() const { return chacoalhando_; }
     // Para a física do rosto (eixos da tela, em g): o peso (gravidade, suavizado) e a leitura
     // do momento (já sem leituras quebradas). Tranco = leitura - peso.
@@ -79,11 +82,10 @@ public:
     static constexpr double CHACO_VOLTA = .35;      // s: o "volta" tem que vir até este tempo depois
     static constexpr int CHACO_VIRADAS = 3;         // vai, volta, vai, volta
     static constexpr double CHACO_JANELA = 1.0;     // s
-    static constexpr float SACUDIR_PICO = 2.0f;     // g além do peso
-    static constexpr float SACUDIR_REARMA = .8f;
-    static constexpr int SACUDIR_PICOS = 7;
+    static constexpr float SACUDIR_PICO = 2.5f;     // g além do peso, num eixo
+    static constexpr int SACUDIR_PICOS = 3;         // cada um com o sentido trocado
     static constexpr double SACUDIR_JANELA = 1.5;   // s
-    static constexpr double SACUDIR_DESCANSO = 8;   // s
+    static constexpr double SACUDIR_DESCANSO = 1;   // s: continuar sacudindo estica a tontura
     static constexpr float QUEDA_G = .35f;          // menos que isso de peso = caindo
     static constexpr double QUEDA_TEMPO = .08;      // s
     static constexpr double QUEDA_DESCANSO = 2;     // s
@@ -91,8 +93,11 @@ public:
     static constexpr double BATIDA_SOSSEGO = .25;   // s quieto antes
     static constexpr double BATIDA_CURTA = .12;     // s: a mexida inteira dura menos que isso
     static constexpr double BATIDA_CONFERE = .15;   // s quieto depois
-    static constexpr float VIRADO_Y = -.6f;         // peso apontando para baixo da tela
-    static constexpr double VIRADO_TEMPO = 2;       // s
+    static constexpr float VIRADO_Y = -.71f;        // mais de 135 graus
+    static constexpr double VIRADO_TEMPO = 1;       // s
+    static constexpr float BRUCO_Z = -.8f;          // o vidro para baixo
+    static constexpr float BRUCO_QUIETO = .04f;     // g: na mesa; na mão sempre treme mais
+    static constexpr double BRUCO_TEMPO = 2;        // s
 
 private:
     void avisar(const char* fmt, ...) const;
@@ -111,9 +116,10 @@ private:
     double viradas_[CHACO_VIRADAS] = {-1e9, -1e9, -1e9};
     bool chacoalhando_ = false;
     // sacudir
-    double picos_[SACUDIR_PICOS] = {};
-    int n_picos_ = 0;
-    bool armado_pico_ = true;
+    struct {
+        double em[SACUDIR_PICOS] = {-1e9, -1e9, -1e9};
+        int sentido = 0;
+    } trancos_[3];  // um por eixo
     double ultimo_sacudir_ = -1e9;
     // queda
     double sem_peso_desde_ = -1;
@@ -127,6 +133,8 @@ private:
     // virado
     double virado_desde_ = -1;
     bool virado_ = false;
+    double bruco_desde_ = -1;
+    bool bruco_ = false;
     double prox_numeros_ = 0;
 };
 

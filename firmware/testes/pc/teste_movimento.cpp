@@ -3,7 +3,7 @@
 //     Movimento de verdade: parado, inclinar, caminhar, correr, sacudir, batidinha, queda e virar.
 //     Caminhar e correr não podem virar gesto nenhum.
 //  2. Eixos: o `calibrar` acha o jeito que o sensor está montado.
-//  3. Comportamento: queda = susto; virado = emburra e silencia (e de novo = som de volta).
+//  3. Comportamento: queda = susto; virado = confuso, sem mexer no som.
 //  4. Física do rosto (a do editor): soltos com gravidade, caem e ficam dentro da moldura; presos
 //     de novo, voltam ao lugar. Um tranco para a direita deixa os olhos para trás (esquerda).
 #include <cmath>
@@ -156,9 +156,39 @@ void testar_gestos() {
         // sacudir de lado: 4 vezes por segundo, 3 g, por 3 s
         r.rodar(3, [](double t, float* v) { v[0] = float(3 * std::sin(2 * PI * 4 * t)), v[1] = 1, v[2] = 0; });
         r.rodar(2, em_pe);
-        confere(r.contar(Gesto::Sacudiu) == 1 && r.gestos.size() == 1, "sacudir 3 s: tonto uma vez so", r.lista());
-        confere(r.quando.size() == 1 && r.quando[0] < 1.5, "sacudir: percebe em menos de 1,5 s",
+        confere(r.contar(Gesto::Sacudiu) >= 2 && r.contar(Gesto::Sacudiu) == int(r.gestos.size()), "sacudir 3 s: tonto, e continuar estica", r.lista());
+        confere(!r.quando.empty() && r.quando[0] < 1.5, "sacudir: percebe em menos de 1,5 s",
                 fmt("%.2f s", r.quando.empty() ? 99 : r.quando[0]));
+    }
+    // trancos de 60 ms, um a cada 0,5 s: `g` para os lados, trocando o sentido ou não
+    const auto trancos = [](float g, bool troca) {
+        Rodada r;
+        r.rodar(2, em_pe);
+        r.rodar(1.2, [=](double t, float* v) {
+            em_pe(t, v);
+            const int k = int(t / .5);
+            if (t - k * .5 < .06) v[0] = troca && k % 2 ? -g : g;
+        });
+        r.rodar(1, em_pe);
+        return r;
+    };
+    confere(trancos(2.6f, true).contar(Gesto::Sacudiu) == 1, "3 trancos de 2,6 g em 1,2 s, para la e para ca: tonto");
+    confere(trancos(2.6f, false).contar(Gesto::Sacudiu) == 0, "os mesmos trancos, sempre para o mesmo lado: nada");
+    confere(trancos(2.2f, true).contar(Gesto::Sacudiu) == 0, "trancos de 2,2 g: nada");
+    {
+        Rodada r;
+        auto bruco = [](double, float* v) { v[0] = v[1] = 0, v[2] = -1; };
+        r.rodar(2, em_pe);
+        r.rodar(1.5, bruco);
+        confere(!r.m.tela_para_baixo(), "tela para baixo 1,5 s: ainda acesa");
+        r.rodar(2, bruco);
+        confere(r.m.tela_para_baixo() && r.gestos.empty(), "tela para baixo 3,5 s: apaga", r.lista());
+        r.rodar(1, em_pe);
+        confere(!r.m.tela_para_baixo(), "desvirou: acende");
+        r.rodar(6, [](double t, float* v) {
+            v[0] = float(.12 * std::sin(2 * PI * 2 * t)), v[1] = float(.1 * std::sin(2 * PI * 3 * t)), v[2] = -1;
+        });
+        confere(!r.m.tela_para_baixo(), "na mao, olhando deitado na cama: nao apaga");
     }
     {
         // CHACOALHANDO (soltar as peças do rosto): só no vai e volta
@@ -246,11 +276,12 @@ void testar_gestos() {
     {
         Rodada r;
         r.rodar(2, em_pe);
-        r.rodar(1.5, [](double, float* v) { v[0] = 0, v[1] = -1, v[2] = 0; });
-        confere(r.gestos.empty(), "de cabeca para baixo 1,5 s: ainda nada", r.lista());
+        r.rodar(.8, [](double, float* v) { v[0] = 0, v[1] = -1, v[2] = 0; });
+        confere(r.gestos.empty(), "de cabeca para baixo 0,8 s: ainda nada", r.lista());
         r.rodar(3, [](double, float* v) { v[0] = 0, v[1] = -1, v[2] = 0; });
         confere(r.contar(Gesto::Virou) == 1 && r.gestos.size() == 1, "de cabeca para baixo: virou uma vez so", r.lista());
         confere(r.m.de_cabeca_para_baixo(), "continua sabendo que esta virado");
+        confere(std::fabs(r.m.olhar_y()) < .1f, "virado: os olhos ficam no meio", fmt("%.2f", r.m.olhar_y()));
         r.rodar(2, em_pe);
         r.rodar(3, [](double, float* v) { v[0] = 0, v[1] = -1, v[2] = 0; });
         confere(r.contar(Gesto::Virou) == 2, "desvira e vira de novo: virou de novo", r.lista());
@@ -289,15 +320,16 @@ void testar_comportamento() {
     agora += 5;
     c.evento(comportamento::Evento::Virado, agora);
     c.passo(agora);
-    confere(c.silencioso(), "virado: fica silencioso");
-    confere(std::string(B.poses[anim.pose()].id) == "bravo", "virado: emburrado", B.poses[anim.pose()].id);
+    confere(!c.silencioso(), "virado: nao mexe no som");
+    confere(std::string(B.poses[anim.pose()].id) == "curioso", "virado: confuso (pose curioso)", B.poses[anim.pose()].id);
     agora += 5;
     sons_tocados = 0;
+    c.silenciar(true);
     c.evento(comportamento::Evento::Barulho, agora);
     confere(sons_tocados == 0, "silencioso: reage ao barulho sem som");
-    agora += 5;
-    c.evento(comportamento::Evento::Virado, agora);
-    confere(!c.silencioso() && sons_tocados == 1, "virado de novo: som de volta (toca um somzinho)");
+    c.silenciar(false);
+    c.evento(comportamento::Evento::Barulho, agora + 5);
+    confere(sons_tocados == 1, "silencioso desligado: som de volta");
 }
 
 void testar_fisica() {

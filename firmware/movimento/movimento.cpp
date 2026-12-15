@@ -100,8 +100,9 @@ Gesto Movimento::amostra(const Amostra& s, double agora) {
     antes_ = agora;
     if (dt <= 0) return Gesto::Nada;
 
-    float tranco2 = 0;
+    float tranco2 = 0, seco[3];  // seco = o tranco contra o peso de antes dele
     for (int i = 0; i < 3; i++) {
+        seco[i] = a[i] - peso_[i];
         suavizar(rapido_[i], a[i], dt, TAU_RAPIDO);
         suavizar(peso_[i], a[i], dt, TAU_PESO);
         const float d = a[i] - peso_[i];
@@ -116,7 +117,7 @@ Gesto Movimento::amostra(const Amostra& s, double agora) {
     const float no_plano = std::hypot(peso_[0], peso_[1]);
     if (no_plano > EM_PE) {
         normal_[0] = 0;
-        normal_[1] = no_plano;
+        normal_[1] = virado_ ? -no_plano : no_plano;  // virado, o rosto também gira: o normal é o contrário
     } else {
         suavizar(normal_[0], peso_[0], dt, TAU_NORMAL);
         suavizar(normal_[1], peso_[1], dt, TAU_NORMAL);
@@ -163,23 +164,21 @@ Gesto Movimento::amostra(const Amostra& s, double agora) {
         caiu_ = false;
     }
 
-    // SACUDIU: muitos picos fortes em pouco tempo
-    if (armado_pico_ && tranco > SACUDIR_PICO) {
-        armado_pico_ = false;
-        int k = 0;  // guarda só os picos dentro da janela
-        for (int i = 0; i < n_picos_; i++)
-            if (agora - picos_[i] <= SACUDIR_JANELA) picos_[k++] = picos_[i];
-        n_picos_ = k;
-        if (n_picos_ < SACUDIR_PICOS) picos_[n_picos_++] = agora;
-        if (n_picos_ >= SACUDIR_PICOS && agora - ultimo_sacudir_ > SACUDIR_DESCANSO && g == Gesto::Nada) {
+    // SACUDIU: trancos fortes, cada um para o lado contrário do anterior
+    for (int i = 0; i < 3; i++) {
+        auto& t = trancos_[i];
+        if (std::fabs(seco[i]) < SACUDIR_PICO) continue;
+        const int lado = seco[i] > 0 ? 1 : -1;
+        if (lado == t.sentido && agora - t.em[SACUDIR_PICOS - 1] < SACUDIR_JANELA) continue;
+        t.sentido = lado;
+        for (int k = 0; k < SACUDIR_PICOS - 1; k++) t.em[k] = t.em[k + 1];
+        t.em[SACUDIR_PICOS - 1] = agora;
+        if (agora - t.em[0] <= SACUDIR_JANELA && agora - ultimo_sacudir_ > SACUDIR_DESCANSO && g == Gesto::Nada) {
             ultimo_sacudir_ = agora;
-            n_picos_ = 0;
             batida_em_ = -1;
-            avisar("Movimento: sacudido demais! (%d picos em %.1f s)", SACUDIR_PICOS, SACUDIR_JANELA);
+            avisar("Movimento: sacudido demais! (%d trancos em %.1f s)", SACUDIR_PICOS, agora - t.em[0]);
             g = Gesto::Sacudiu;
         }
-    } else if (tranco < SACUDIR_REARMA) {
-        armado_pico_ = true;
     }
 
     // BATIDA: uma mexida curta e forte, com sossego antes e depois
@@ -201,13 +200,13 @@ Gesto Movimento::amostra(const Amostra& s, double agora) {
     }
     if (batida_em_ >= 0 && agora - batida_em_ >= BATIDA_CONFERE) {
         batida_em_ = -1;
-        if (g == Gesto::Nada && n_picos_ < 3) {
+        if (g == Gesto::Nada && agora - ultimo_sacudir_ > 1) {
             avisar("Movimento: batidinha (%.1f g)", mexida_pico_);
             g = Gesto::Batida;
         }
     }
 
-    // VIROU: de cabeça para baixo por 2 s
+    // VIROU: de cabeça para baixo
     if (peso_[1] < VIRADO_Y) {
         if (virado_desde_ < 0) virado_desde_ = agora;
         if (!virado_ && agora - virado_desde_ >= VIRADO_TEMPO) {
@@ -220,6 +219,21 @@ Gesto Movimento::amostra(const Amostra& s, double agora) {
     } else if (peso_[1] > -.3f) {
         virado_desde_ = -1;
         virado_ = false;
+    }
+
+    // TELA PARA BAIXO: na mesa. Imóvel, para não apagar na mão de quem olha o toy deitado na cama.
+    if (peso_[2] < BRUCO_Z && (bruco_ || agitacao_ < BRUCO_QUIETO)) {
+        if (bruco_desde_ < 0) bruco_desde_ = agora;
+        if (!bruco_ && agora - bruco_desde_ >= BRUCO_TEMPO) {
+            bruco_ = true;
+            avisar("Movimento: tela para baixo");
+        }
+    } else {
+        bruco_desde_ = -1;
+        if (bruco_ && peso_[2] > BRUCO_Z + .2f) {
+            bruco_ = false;
+            avisar("Movimento: desvirou a tela");
+        }
     }
 
     if (falar_numeros && agora >= prox_numeros_) {

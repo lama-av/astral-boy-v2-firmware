@@ -2,6 +2,15 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.9.4 — em teste (reações do corpo)
+
+- **De cabeça para baixo:** depois de 1 s ele fica confuso (pose `curioso` por enquanto) e, 1 s depois, a imagem gira até ficar de pé, com uma sobra de mola. O toque gira junto. Ao desvirar, volta.
+- **Tela contra a mesa:** parado por 2 s, a tela apaga e nada dispara. Desvirou, acende.
+- **Tonto:** agora são 3 trancos acima de 2,5 g, para lados contrários, em 1,5 s. Dura de 3 a 5 s, e continuar sacudindo estica.
+- **Silencioso:** virou o primeiro item de Eu → Ajustes e fica guardado ao desligar. Virar de cabeça para baixo não mexe mais no som.
+- Comandos: `virar` (liga e desliga), `mesa` (liga e desliga), `silencioso`.
+- Testado no PC (sensor simulado, incluindo caminhar e correr 30 s sem tonto) e na Waveshare pelo monitor serial: giro a 28 quadros por segundo, rosto virado a 25, Silencioso mantido depois de reiniciar. **Falta testar com a mão:** virar, sacudir, pôr na mesa e tocar com o aparelho virado. A dev240 compilou, mas não foi gravada.
+
 ## 2.0.0-etapa.9.3.1 — em teste (sentido da Constelação, hora)
 
 - Constelação: o mapa segue o dedo, como no celular (pedido do Raphael depois de testar).

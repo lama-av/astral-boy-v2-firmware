@@ -22,7 +22,7 @@ movimento::Eixos eixos;
 QueueHandle_t fila = nullptr;
 std::atomic<float> olhar_x{0}, olhar_y{0};
 std::atomic<float> peso_x{0}, peso_y{1}, tranco_x{0}, tranco_y{0}, inclina_x{0}, inclina_y{0};
-std::atomic<bool> chacoalhando_{false};
+std::atomic<bool> chacoalhando_{false}, virado_{false}, bruco_{false};
 std::atomic<bool> numeros{false};
 std::atomic<bool> pedido_calibrar{false};
 
@@ -121,6 +121,8 @@ void tarefa(void*) {
         tranco_x = l[0] - p[0];
         tranco_y = l[1] - p[1];
         chacoalhando_ = mov->chacoalhando();
+        virado_ = mov->de_cabeca_para_baixo();
+        bruco_ = mov->tela_para_baixo();
         inclina_x = mov->inclinacao()[0];
         inclina_y = mov->inclinacao()[1];
         if (gesto != movimento::Gesto::Nada) xQueueSend(fila, &gesto, 0);
@@ -156,6 +158,9 @@ void fisica(float peso[2], float tranco[2], float inclina[2], bool& chacoalhando
     tranco[1] = tranco_y;
     chacoalhando = chacoalhando_;
 }
+
+bool virado() { return virado_; }
+bool tela_para_baixo() { return bruco_; }
 
 void falar_numeros(bool sim) { numeros = sim; }
 bool falando_numeros() { return numeros; }

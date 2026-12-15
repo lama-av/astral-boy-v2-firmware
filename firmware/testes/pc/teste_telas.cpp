@@ -218,6 +218,16 @@ void navegacao() {
         conferir(ok, "as duas fotos coladas, nas 4 direcoes");
         deslizar(p, a, b, 2, Dir::Baixo, .5f, true), ok = e(7, 8, 3, 4);
         deslizar(p, a, b, 2, Dir::Cima, .5f, true), ok &= e(3, 4, 7, 8);
+        {
+            constexpr int L = 40;
+            std::vector<uint16_t> x(L * L), y(L * L), z(L * L);
+            for (int i = 0; i < L * L; i++) x[i] = uint16_t(i + 1);
+            girar(y.data(), x.data(), L, 0, 0, L);
+            girar(z.data(), x.data(), L, 3.14159265f, 0, L);
+            conferir(y == x && std::equal(z.begin(), z.end(), x.rbegin()), "girar: parado e meia volta exatos");
+            girar(y.data(), x.data(), L, 3.14159265f / 2, 0, L);
+            conferir(y[L - 1] == x[0] && y[0] == x[(L - 1) * L], "girar: um quarto de volta, sentido horario");
+        }
         conferir(ok, "relogio: desce por cima e sobe, com a outra foto parada");
     }
 }
@@ -304,7 +314,8 @@ int main(int argc, char** argv) {
     guardar(pintor.eu(nasc, c.em(0), Parte::Dados, V), "eu: dados");
     guardar(pintor.eu(nasc, c.em(0), Parte::Diario, V, 12), "eu: diario");
     guardar(pintor.eu(nasc, c.em(0), Parte::Dono, V), "eu: dono");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Ajustes, V), "eu: ajustes");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Ajustes, V, -1, true), "eu: ajustes");
+    conferir(no_silencioso(206, 118) && !no_silencioso(206, 160), "toque no silencioso"); 
     {
         static Papel p;
         p.limpar({0, 0, 0});

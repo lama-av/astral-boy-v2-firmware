@@ -23,6 +23,8 @@ int posicao_da_vaga(const colecao::Colecao& c, int vaga);
 int lugar_em(float x, float y);
 // (x, y) está no "Usar rosto" do card?
 bool no_usar_rosto(float x, float y);
+// (x, y) está no "Silencioso" dos Ajustes?
+bool no_silencioso(float x, float y);
 
 class Pintor {
 public:
@@ -35,7 +37,8 @@ public:
     const Papel& card(const colecao::Colecao* c, int vaga);
     // reg = o registro do bichinho da tela, se ele está guardado na coleção; senão, nullptr.
     const Papel& eu(const nebulosa::Nascido& n, const contratos::Registro* reg, Parte parte, const char* versao,
-                    int dias = -1);  // dias de vida; -1 = não se sabe
+                    int dias = -1,  // de vida; -1 = não se sabe
+                    bool silencioso = false);
     // A hora e o dia, na cor do bichinho; nullptr = o toy não sabe a hora.
     const Papel& relogio(desenho::Cor fundo, const tm* d);
     // O rosto inteiro de um bichinho guardado, parado. nullptr se ele não nasce.

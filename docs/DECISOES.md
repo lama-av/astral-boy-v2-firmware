@@ -12,6 +12,9 @@ Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? E
 | Sentido do gesto na Constelação (substitui o do handoff da câmera) | O mapa segue o dedo, como no celular: puxar para a esquerda leva ao vizinho da direita |
 | Relógio (substitui os 3 s) | Some em 5 s e mostra também o dia da semana e o dia do mês |
 | Motor Nebulosa | Não mexer por enquanto; foco na placa. Suspende a parte do motor do `docs/origem/handoff-ux-1512-corpo.md` |
+| Silencioso (substitui virar de cabeça para baixo) | Primeiro item de Eu → Ajustes, sem gesto. Fonte: `docs/origem/handoff-ux-1512-corpo.md` |
+| De cabeça para baixo (substitui emburrado + silencioso) | Fica confuso e o rosto gira até ficar de pé. Mesma fonte |
+| Tela contra a mesa | Apaga a tela; nada dispara até desvirar. Mesma fonte |
 | Letra das telas | O Raphael vai trazer um pacote de fontes; a letra de riscos é provisória |
 
 ## 2026-12-10

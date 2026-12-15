@@ -442,6 +442,8 @@ void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
     xSemaphoreGive(comecar_envio);
 }
 
+void luz(bool acesa) { gpio_set_level(PINO_LUZ, acesa ? 1 : 0); }
+
 bool botao_boot() { return gpio_get_level(GPIO_NUM_0) == 0; }
 
 // Toque: o dedo em qualquer ponto da tela. O touch é lido no máximo a cada 25 ms (o I2C é

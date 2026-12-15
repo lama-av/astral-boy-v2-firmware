@@ -233,6 +233,8 @@ void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
     envio_pendente = true;
 }
 
+void luz(bool acesa) { gpio_set_level(PINO_LUZ, acesa ? 1 : 0); }
+
 bool botao_boot() { return gpio_get_level(GPIO_NUM_0) == 0; }
 
 bool toque(int& x, int& y) {

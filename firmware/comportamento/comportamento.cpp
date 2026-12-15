@@ -173,8 +173,8 @@ void Comportamento::evento(Evento e, double agora) {
         case Evento::Tonto: {  // sacudir demais (na v1: muitos apertos no botão)
             interagiu(agora);
             saudade_ = false;
-            humor_ = limitar(humor_ - 2, 0, 100);
-            reagir(p_tonto_, 6, agora, "Para, para... to tonto!");
+            if (reacao_ != p_tonto_ || agora >= reacao_ate_) humor_ = limitar(humor_ - 2, 0, 100);
+            reagir(p_tonto_, 3 + 2 * limitar(b_.pers.restless, 0, 1), agora, "Para, para... to tonto!");  // 3 a 5 s
             break;
         }
         case Evento::Barulho: {  // v1 OnLoudNoise()
@@ -191,14 +191,9 @@ void Comportamento::evento(Evento e, double agora) {
             tocar(sons::Som::Susto);
             break;
         }
-        case Evento::Virado: {  // docs/ux/toy.md: Eclipse (emburrado) + silencioso rápido
+        case Evento::Virado: {  // confuso; a pose `confuso` ainda não existe, então usa curioso
             interagiu(agora);
-            silencioso_ = !silencioso_;
-            reagir(p_bravo_, 4, agora,
-                   silencioso_ ? "Hmpf, de cabeca para baixo... (silencioso: sem som)"
-                               : "Hmpf, de novo?! (som ligado de volta)");
-            anim_.olhar_para(sortear() < .5f ? -.9f : .9f, .3f, 4);  // olhos de lado, emburrado
-            if (!silencioso_) tocar(sons::Som::Carinho);  // um somzinho para mostrar que voltou
+            reagir(p_curioso_, 1.4, agora, "Ha? Ta tudo de cabeca para baixo...");
             break;
         }
     }

@@ -20,6 +20,10 @@ void olhar(float& x, float& y);
 // quanto está inclinado em relação ao normal, e se está chacoalhando (vai e volta forte).
 void fisica(float peso[2], float tranco[2], float inclina[2], bool& chacoalhando);
 
+// De cabeça para baixo; com a tela contra a mesa.
+bool virado();
+bool tela_para_baixo();
+
 // A cada 0,5 s, manda os números do sensor.
 void falar_numeros(bool sim);
 bool falando_numeros();

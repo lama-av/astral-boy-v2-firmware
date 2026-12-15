@@ -291,4 +291,22 @@ void deslizar(uint16_t* para, const uint16_t* a, const uint16_t* b, int w, Dir d
     }
 }
 
+void girar(uint16_t* para, const uint16_t* de, int w, float angulo, int y0, int y1) {
+    const int c = int(std::lround(std::cos(angulo) * 65536)), s = int(std::lround(std::sin(angulo) * 65536));
+    const int meio = w - 1;  // em meios pixels
+    for (int y = y0; y < y1; y++) {
+        const int dy = 2 * y - meio;
+        // começa em x = 0 e anda de pixel em pixel
+        int sx = (meio * 32768) + (-meio * (c / 2) + dy * (s / 2)) + 32768;
+        int sy = (meio * 32768) + (meio * (s / 2) + dy * (c / 2)) + 32768;
+        uint16_t* p = para + y * w;
+        for (int x = 0; x < w; x++, sx += c, sy -= s) {
+            int px = sx >> 16, py = sy >> 16;
+            px = px < 0 ? 0 : px >= w ? w - 1 : px;  // fora do círculo, que não aparece
+            py = py < 0 ? 0 : py >= w ? w - 1 : py;
+            p[x] = de[py * w + px];
+        }
+    }
+}
+
 }  // namespace telas

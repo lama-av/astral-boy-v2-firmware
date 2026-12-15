@@ -4,8 +4,8 @@
 // Ver TESTE_NASCER_NO_BOOT.
 // O acelerômetro (MPU6050) dá vida ao corpo do bichinho:
 //   inclinar ou dar um tranco = os olhos escorregam para o lado de baixo e voltam ao meio;
-//   sacudir demais = tonto; cair = susto; de cabeça para baixo por 2 s = emburra e liga/desliga o
-//   som (silencioso rápido); batidinha no aparelho = cutucada. Caminhar com ele não conta.
+//   sacudir demais = tonto; cair = susto; de cabeça para baixo por 1 s = confuso, e o rosto gira até
+//   ficar de pé; tela contra a mesa = apaga; batidinha no aparelho = cutucada. Caminhar com ele não conta.
 //   Física do editor: olhos, boca, pupilas e bochechas soltos, presos pela moldura. Sacudir solta
 //   tudo (com gravidade) e eles quicam na borda; parado, voltam ao lugar.
 //   Comandos: movimento (números do sensor), calibrar (acha como o sensor está montado),
@@ -27,6 +27,7 @@
 //                   sozinho, estado, pose <nome>, pose auto; e da etapa 5: dancar,
 //                   som <nome>, ouvidos, testar ouvidos; e da etapa 6: nascer).
 // O rosto, o animador e o desenho em faixas são os da etapa 3.
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -74,6 +75,8 @@ struct Trabalho {
     desenho::Cor fundo{0, 0, 0};
     uint16_t* destino = nullptr;
     int w = 0, h = 0;
+    const uint16_t* girar = nullptr;  // em vez de desenhar, gira esta foto
+    float angulo = 0;
     const telas::Pintor* rostinhos = nullptr;  // quem cola os rostinhos da Constelação, se houver
 } trabalho;
 void* memoria_ajudante = nullptr;
@@ -86,6 +89,10 @@ std::atomic<int> proxima_faixa{0};
 void desenhar_faixas(const Trabalho& t, void* memoria) {
     for (int y0; (y0 = proxima_faixa.fetch_add(1) * FAIXA) < t.h;) {
         const int fh = t.h - y0 < FAIXA ? t.h - y0 : FAIXA;
+        if (t.girar) {
+            telas::girar(t.destino, t.girar, t.w, t.angulo, y0, y0 + fh);
+            continue;
+        }
         desenho::Quadro q(t.w, fh, memoria);
         q.definir_escala(t.w / 412.f);  // o editor desenha num quadrado de 412
         q.definir_faixa(y0, t.h);
@@ -200,6 +207,39 @@ void mostrar_nativo() {
 }
 
 // Faz o bichinho do código e troca o animador e o comportamento por novos.
+// Silencioso (Eu -> Ajustes), guardado na flash.
+bool silencioso = false;
+
+void lembrar_ajustes() {
+    nvs_handle_t h;
+    if (nvs_open("ajustes", NVS_READONLY, &h) != ESP_OK) return;
+    uint8_t v = 0;
+    if (nvs_get_u8(h, "silencioso", &v) == ESP_OK) silencioso = v != 0;
+    nvs_close(h);
+}
+
+void tocar(sons::Som s) {
+    if (!silencioso) audio::tocar(s);
+}
+
+void mudar_silencioso() {
+    silencioso = !silencioso;
+    comp->silenciar(silencioso);
+    placa::esperar_envio();  // gravar na flash para os dois núcleos por um instante
+    nvs_handle_t h;
+    bool ok = nvs_open("ajustes", NVS_READWRITE, &h) == ESP_OK;
+    if (ok) {
+        ok = nvs_set_u8(h, "silencioso", silencioso) == ESP_OK && nvs_commit(h) == ESP_OK;
+        nvs_close(h);
+    }
+    ESP_LOGI(TAG, "Silencioso: %s%s", silencioso ? "sim" : "nao", ok ? "" : " (nao gravou: volta ao ligar)");
+    tocar(sons::Som::Carinho);  // mostra que o som voltou
+}
+
+// O aparelho de cabeça para baixo: a imagem e o toque giram junto. Os _teste são os comandos.
+bool de_ponta = false;
+bool virado_teste = false, mesa_teste = false;
+
 bool nascer(const char* codigo, int arquetipo, int edicao) {
     // O sorteio mexe muito na PSRAM; com a tela recebendo o quadro de lá ao mesmo tempo, o envio
     // fica sem dados no meio (listras na ws146c). Espera o envio terminar antes.
@@ -217,6 +257,7 @@ bool nascer(const char* codigo, int arquetipo, int edicao) {
     anim = new (anim_mem) nebulosa::Animador(*B, esp_random());
     comp = new (comp_mem) Comportamento(*anim, *B, avisar, esp_random());
     comp->ao_tocar(audio::tocar);
+    comp->silenciar(silencioso);
     contar_bichinho();
     return true;
 }
@@ -227,6 +268,7 @@ telas::Gestos gestos;
 telas::Pintor* pintor = nullptr;
 // As "fotos" das duas telas de um swipe: a que sai e a que entra. O swipe só desliza as fotos.
 uint16_t* foto[2] = {nullptr, nullptr};
+bool redesenhar = false;     // algo mudou numa tela parada
 bool mostrar_teste = false;  // a Constelação mostra os 300 registros de mentira
 
 const colecao::Colecao* colecao_na_tela() {
@@ -319,6 +361,7 @@ bool dedo(double agora) {
     using Tipo = telas::Gestos::Tipo;
     int px = 0, py = 0;
     const bool encostou = placa::toque(px, py);
+    if (de_ponta) px = placa::largura() - 1 - px, py = placa::altura() - 1 - py;
     const float e = 412.f / placa::largura();
     const telas::Lugar onde = nav.lugar();
     const auto g = gestos.passo(encostou, px * e, py * e, agora,
@@ -342,6 +385,11 @@ bool dedo(double agora) {
                 comp->evento(Evento::Cutucada, agora);
             } else if (onde.tela == Tela::Relogio) {
                 nav.ir(Tela::Rosto, agora);
+            } else if (onde.tela == Tela::Eu) {
+                if (telas::Parte(onde.parte) == telas::Parte::Ajustes && telas::no_silencioso(g.x, g.y)) {
+                    mudar_silencioso();
+                    redesenhar = true;
+                }
             } else if (onde.tela == Tela::Constelacao) {
                 const int lugar = onde.card < 0 ? telas::lugar_em(g.x, g.y) : -1;
                 if (lugar == 0) abrir_card(agora);
@@ -370,6 +418,8 @@ bool comando_telas(const char* cmd, double agora) {
     else if (e("tela constelacao")) nav.ir(Tela::Constelacao, agora, contexto().foco);
     else if (e("tela eu")) nav.ir(Tela::Eu, agora);
     else if (e("tela relogio")) nav.ir(Tela::Relogio, agora);
+    else if (e("silencioso")) mudar_silencioso(), redesenhar = true;
+    else if (e("mesa")) mesa_teste = !mesa_teste;
     else if (e("hora")) hora::comando("");
     else if (std::strncmp(cmd, "hora ", 5) == 0) hora::comando(cmd + 5);
     else if (e("swipe esquerda")) nav.passar(Dir::Esquerda, contexto(), agora);
@@ -398,7 +448,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro");
+                      "camera <0 a 5>; card; usar; vidro; silencioso; mesa");
     } else return false;
     return true;
 }
@@ -497,6 +547,8 @@ void forcas_da_fisica(double agora, float dt) {
     if (tem_movimento) {
         float peso[2], tranco[2], inclina[2];
         sensores::fisica(peso, tranco, inclina, chacoalhando);
+        if (de_ponta)
+            for (int i = 0; i < 2; i++) peso[i] = -peso[i], tranco[i] = -tranco[i], inclina[i] = -inclina[i];
         ix = -inclina[0] * Fisica::GRAV * INCLINA_FISICA;
         iy = inclina[1] * Fisica::GRAV * INCLINA_FISICA;
         // o sensor lê a reação ao peso (para cima); a tela do rosto tem y para baixo
@@ -612,7 +664,8 @@ void ler_comandos(double agora) {
         } else if (std::strcmp(cmd, "cair") == 0) {
             gesto(movimento::Gesto::Caiu, agora);
         } else if (std::strcmp(cmd, "virar") == 0) {
-            gesto(movimento::Gesto::Virou, agora);
+            virado_teste = !virado_teste;
+            if (virado_teste) gesto(movimento::Gesto::Virou, agora);
         } else if (std::strcmp(cmd, "sacudir") == 0) {
             chacoalhar(agora);
             gesto(movimento::Gesto::Sacudiu, agora);
@@ -723,12 +776,14 @@ extern "C" void app_main(void) {
     if (!lembrou && !nascer(CODIGO_PADRAO, nebulosa::achar_arquetipo(PACOTE, ARQUETIPO_PADRAO), EDICAO_PADRAO)) return;
     ESP_LOGI(TAG, "Sorteio feito em %.1f ms; RAM interna livre: %u KB", (esp_timer_get_time() - t_nascer) / 1000.f,
              unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+    lembrar_ajustes();
+    comp->silenciar(silencioso);
     hora::iniciar();
     constelacao::iniciar();
     ESP_LOGI(TAG, "RAM interna livre com a colecao: %u KB", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
     iniciar_telas();
     ajuda();
-    audio::tocar(sons::Som::Jingle);  // v1: "tô pronto!"
+    tocar(sons::Som::Jingle);  // v1: "tô pronto!"
 
     int quadros = 0, quadro_envio = 0;
     int64_t t_animar = 0, t_desenho = 0, t_espera = 0, t_cantos = 0, t_conversao = 0;
@@ -741,7 +796,7 @@ extern "C" void app_main(void) {
     // Desenha nos dois núcleos.
     const auto desenhar = [&](const desenho::Lista& lista, desenho::Cor fundo, uint16_t* destino,
                               const telas::Pintor* rostinhos = nullptr) {
-        trabalho = {&lista, cantos, fundo, destino, w, h, rostinhos};
+        trabalho = {&lista, cantos, fundo, destino, w, h, nullptr, 0, rostinhos};
         proxima_faixa = 0;
         xSemaphoreGive(comecar_ajudante);
         const int64_t t = esp_timer_get_time();
@@ -765,7 +820,7 @@ extern "C" void app_main(void) {
             const colecao::Colecao* c = constelacao::minha_colecao();
             const contratos::Registro* r = c ? c->em(constelacao::vaga_de(*nascidos[atual])) : nullptr;
             const telas::Papel& p = pintor->eu(*nascidos[atual], r, telas::Parte(l.parte),
-                                               esp_app_get_description()->version, r ? hora::dias_desde(r->data) : -1);
+                                               esp_app_get_description()->version, r ? hora::dias_desde(r->data) : -1, silencioso);
             desenhar(p.lista(), p.fundo(), destino);
         } else if (l.tela == telas::Tela::Relogio) {
             tm d;
@@ -783,9 +838,36 @@ extern "C" void app_main(void) {
         }
     };
     const auto enviar = [&] {
+        if (de_ponta) std::reverse(envio[quadro_envio], envio[quadro_envio] + w * h);  // meia volta exata
         placa::enviar_faixa(0, h, envio[quadro_envio]);  // o quadro inteiro (espera o anterior terminar)
         quadro_envio ^= 1;
     };
+    // Gira o que está na tela por meia volta, passa um pouco e volta, como uma mola.
+    const auto meia_volta = [&] {
+        constexpr double DURA = .5;
+        std::memcpy(foto[0], envio[quadro_envio ^ 1], size_t(w) * h * 2);
+        const double ini = audio::agora();
+        int n = 0;
+        for (double k = 0; k < 1; n++) {
+            k = std::fmin(1., (audio::agora() - ini) / DURA);
+            const float f = float(k) - 1, passa = 1.5f;
+            trabalho = {};
+            trabalho.destino = envio[quadro_envio];
+            trabalho.w = w, trabalho.h = h;
+            trabalho.girar = foto[0];
+            trabalho.angulo = 3.14159265f * (1 + (passa + 1) * f * f * f + passa * f * f);
+            proxima_faixa = 0;
+            xSemaphoreGive(comecar_ajudante);
+            desenhar_faixas(trabalho, memoria);
+            xSemaphoreTake(ajudante_pronto, portMAX_DELAY);
+            placa::enviar_faixa(0, h, envio[quadro_envio]);
+            quadro_envio ^= 1;
+            vTaskDelay(1);
+        }
+        ESP_LOGI(TAG, "Meia volta: %d quadros (%.0f por segundo)", n, n / (audio::agora() - ini));
+    };
+    double virou_em = -1;
+    bool apagada = false;
     bool deslizando = false;       // as fotos são deste swipe
     bool parada = false;           // Constelação e Eu são imagens paradas: só redesenha se algo mudou
     int64_t prox_antecipar = 0;    // no rosto, faz um rostinho da Constelação de vez em quando
@@ -806,12 +888,28 @@ extern "C" void app_main(void) {
                 ESP_LOGI(TAG, "Nasceu um bichinho novo! (para voltar ao padrao: nascer padrao)");
                 comp->evento(Evento::Chamado, agora);  // olha para você: "oi!"
                 nav.ir(telas::Tela::Rosto, agora);  // se ele estava em outra tela
-                audio::tocar(sons::Som::Jingle);
+                tocar(sons::Som::Jingle);
             }
             boot_preso = true;
         }
         if (!boot) boot_preso = false;
         ler_comandos(agora);
+        // Tela contra a mesa: apaga, e nada dispara até desvirar.
+        const bool mesa = mesa_teste || (tem_movimento && sensores::tela_para_baixo());
+        if (mesa != apagada) {
+            apagada = mesa;
+            if (!apagada) ultimo = t0;
+            placa::luz(!apagada);
+            ESP_LOGI(TAG, "Tela %s", apagada ? "apagada (virada para a mesa)" : "acesa");
+        }
+        if (apagada) {
+            for (audio::Ouvido o; audio::proximo(o);) {
+            }
+            for (movimento::Gesto g; sensores::proximo(g);) {
+            }
+            vTaskDelay(pdMS_TO_TICKS(50));
+            continue;
+        }
         for (audio::Ouvido o; audio::proximo(o);) {
             if (o.tipo == ouvidos::Ouviu::Susto)
                 comp->evento(Evento::Barulho, agora);
@@ -822,7 +920,19 @@ extern "C" void app_main(void) {
         if (tem_movimento) {
             float ox, oy;
             sensores::olhar(ox, oy);
+            if (de_ponta) ox = -ox, oy = -oy;
             comp->olhos_movimento(ox, oy);
+        }
+        // De cabeça para baixo: 1 s confuso e o rosto gira até ficar de pé. Ao desvirar, volta na hora.
+        const bool virado = virado_teste || (tem_movimento && sensores::virado());
+        if (!virado) virou_em = -1;
+        else if (virou_em < 0) virou_em = agora;
+        if (const bool quer = virado && agora - virou_em >= 1; quer != de_ponta && !nav.em_troca() && pintor) {
+            meia_volta();
+            de_ponta = quer;
+            parada = false;
+            ultimo = esp_timer_get_time();
+            continue;
         }
         const telas::Lugar pedido = nav.destino();
         const auto fim = nav.passo(agora);
@@ -835,6 +945,7 @@ extern "C" void app_main(void) {
             if (!deslizando) {
                 deslizando = true;
                 std::memcpy(foto[0], envio[quadro_envio ^ 1], size_t(w) * h * 2);  // o que está na tela
+                if (de_ponta) std::reverse(foto[0], foto[0] + w * h);
                 if (nav.tem_destino()) desenhar_lugar(nav.destino(), foto[1]);
                 sw_quadros = 0;
                 sw_inicio = esp_timer_get_time();
@@ -878,6 +989,7 @@ extern "C" void app_main(void) {
         if (onde.tela != telas::Tela::Rosto) {
             tm d;
             if (onde.tela == telas::Tela::Relogio && (hora::agora(d) ? d.tm_min : -1) != minuto_na_tela) parada = false;
+            if (redesenhar) parada = redesenhar = false;
             const bool andando = nav.camera_andando(agora);
             if (andando && !cam_quadros) cam_inicio = t0;
             if (andando || cam_quadros) parada = false;  // e mais um quadro, quando ela chega
