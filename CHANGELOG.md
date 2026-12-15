@@ -15,7 +15,7 @@ Mais recente primeiro.
 - Corrigido: listras, barra azul, trava e reinício. O DMA da tela lê de buffers internos, não mais da PSRAM.
 - Bateria: o firmware segura a trava de energia (GPIO 7). Segurar o PWR 3 s desliga.
 - Envio sincronizado com o TE da tela (GPIO 18).
-- **Problema aberto:** o "fantasma" do bichinho na tela continua; a causa ainda não é conhecida (ver `HANDOFF.md`).
+- O "fantasma" do bichinho na tela foi resolvido, segundo o Raphael em 15/12/2026; a causa não foi confirmada (ver `HANDOFF.md`).
 - A dev240 não foi gravada com estas mudanças (compilou na 8.2).
 
 ## 2.0.0-etapa.8 — em teste (Waveshare 1.46C)
