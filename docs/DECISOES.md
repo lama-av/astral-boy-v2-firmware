@@ -2,6 +2,14 @@
 
 Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? Escreva a nova linha e marque a antiga como substituída, sem apagar.
 
+## 2026-12-15
+
+| Tema | Decisão |
+| --- | --- |
+| Troca de tela (substitui "encolhe até um pontinho" de 09/12) | Sempre um swipe na direção do gesto |
+| Estrutura das telas Constelação e Eu | Aprovada; a qualidade visual melhora mais para a frente |
+| Letra das telas | O Raphael vai trazer um pacote de fontes; a letra de riscos é provisória |
+
 ## 2026-12-10
 
 | Tema | Decisão |

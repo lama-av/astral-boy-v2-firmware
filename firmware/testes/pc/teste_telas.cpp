@@ -1,5 +1,5 @@
-// Teste das telas no PC: a navegação (carrossel, 8 s, card), o desenho sem estourar nem sair do
-// vidro, e o rosto em zoom 1 igual ao rosto sem passar pelas telas.
+// Teste das telas no PC: os gestos do dedo, a navegação (carrossel, 8 s, card, troca de rosto), o
+// swipe, e o desenho sem estourar nem sair do vidro.
 // Salva saida/telas.png: todas as telas, para olhar.
 #include <algorithm>
 #include <cmath>
@@ -62,40 +62,122 @@ std::vector<uint16_t> desenhar(const desenho::Lista& l, desenho::Cor fundo) {
     return img;
 }
 
-void navegacao() {
-    std::printf("navegacao\n");
+using Fim = Navegador::Fim;
+using TG = Gestos::Tipo;
+
+// Um dedo de mentira: vai de (x0, y0) a (x1, y1) em `dura` s, lido a cada 33 ms, e solta.
+struct Dedo {
     Navegador n;
+    Gestos g;
+    Navegador::Contexto c{3, 5};
     double t = 100;
-    auto andar = [&](double s) {
-        for (const double f = t + s; t < f; t += 1 / 30.) n.passo(t);
-    };
-    conferir(n.tela() == Tela::Rosto && n.zoom(t) == 1, "comeca no rosto, inteiro");
-    n.lado(1, t), andar(.1);
-    conferir(n.tela() == Tela::Rosto && n.zoom(t) < 1, "a atual encolhe primeiro");
-    andar(.5);
-    conferir(n.tela() == Tela::Constelacao && n.zoom(t) == 1, "rosto -> constelacao");
-    n.lado(1, t), andar(.6);
-    conferir(n.tela() == Tela::Eu, "constelacao -> eu");
-    n.lado(1, t), andar(.6);
-    conferir(n.tela() == Tela::Rosto, "eu -> rosto (da a volta)");
-    n.lado(-1, t), andar(.6);
-    conferir(n.tela() == Tela::Eu, "rosto -> eu para o outro lado");
-    for (int i = 0; i < 9; i++) n.rolar(1, 0, t);
-    conferir(n.parte() == Parte::Ajustes, "eu rola ate ajustes e para");
-    andar(7);
-    conferir(n.tela() == Tela::Eu, "com 7 s parado ainda esta no eu");
-    andar(2);
-    conferir(n.tela() == Tela::Rosto, "com 8 s parado volta ao rosto");
-    n.segurar(true), n.ir(Tela::Constelacao, t), andar(20);
-    conferir(n.tela() == Tela::Constelacao, "presa: nao volta sozinha");
-    n.rolar(1, 3, t);
-    conferir(n.pagina() == 1, "troca de pagina");
-    n.abrir_card(4, t), n.rolar(1, 3, t);
-    conferir(n.card() == 4 && n.pagina() == 1, "com o card aberto a pagina nao anda");
-    n.fechar_card(t);
-    n.ir(Tela::Eu, t), n.ir(Tela::Constelacao, t);
-    conferir(n.zoom(t) == 1, "desistir da troca volta inteira");
+    int toques = 0, carinhos = 0, rosto = -1;
+    Dir comecou = Dir::Nenhuma;
+    void quadro(bool em, float x, float y) {
+        const Lugar antes = n.destino();
+        if (n.passo(t) == Fim::Chegou && antes.rosto >= 0) rosto = antes.rosto;
+        const auto s = g.passo(em, x, y, t, n.lugar().tela == Tela::Rosto, n.em_troca() && comecou == Dir::Nenhuma);
+        if (s.tipo == TG::Comecou && n.comecar(s.dir, c, t)) comecou = s.dir;
+        if (s.tipo == TG::Arrastou) n.arrastar(s.valor, t);
+        if (s.tipo == TG::Soltou) n.soltar(s.valor, t), comecou = Dir::Nenhuma;
+        toques += s.tipo == TG::Tocou;
+        carinhos += s.carinho;
+        t += .033;
+    }
+    void andar(double s) {
+        for (const double f = t + s; t < f;) quadro(false, 0, 0);
+    }
+    void passar(float x0, float y0, float x1, float y1, double dura, bool falha = false) {
+        const double ini = t;
+        int i = 0;
+        while (t - ini <= dura) {
+            const float k = float((t - ini) / dura);
+            quadro(!(falha && ++i % 4 == 2), x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
+        }
+        andar(.6);
+    }
+    Tela tela() const { return n.lugar().tela; }
+};
+
+void navegacao() {
+    std::printf("gestos e navegacao\n");
+    {
+        Dedo d;
+        d.passar(400, 206, 150, 210, .3);
+        conferir(d.tela() == Tela::Constelacao && !d.carinhos, "da borda direita para dentro: constelacao");
+        d.passar(300, 206, 60, 200, .3);
+        conferir(d.tela() == Tela::Eu, "outra vez (fora do rosto, de qualquer lugar): eu");
+        d.passar(300, 206, 60, 200, .3);
+        conferir(d.tela() == Tela::Rosto, "outra vez: volta ao rosto (carrossel)");
+        d.passar(12, 206, 260, 200, .3);
+        conferir(d.tela() == Tela::Eu, "da borda esquerda: eu, pelo outro lado");
+    }
+    {
+        Dedo d;
+        d.passar(100, 206, 320, 206, .4);
+        conferir(d.tela() == Tela::Rosto && d.carinhos > 5 && d.toques == 0, "deslizar no meio do rosto: so carinho");
+        d.carinhos = 0;
+        d.passar(206, 206, 206, 206, .1);
+        conferir(d.carinhos > 0 && d.tela() == Tela::Rosto, "toque rapido no meio vai para o bichinho");
+        d.passar(400, 206, 398, 206, .1);
+        conferir(d.toques == 1 && d.tela() == Tela::Rosto, "toque rapido na borda do rosto: cutucada, nao troca");
+        d.carinhos = 0;
+        d.passar(400, 206, 400, 206, 1);
+        conferir(d.carinhos > 10 && d.toques == 1, "dedo parado na borda do rosto: carinho");
+        d.passar(400, 206, 385, 260, .3);
+        conferir(d.tela() == Tela::Rosto, "pouquinho e devagar: estica e volta");
+        d.passar(400, 206, 320, 206, .12);
+        conferir(d.tela() == Tela::Constelacao, "curto e rapido: troca");
+    }
+    {
+        Dedo d;
+        d.passar(400, 206, 150, 210, .4, true);
+        conferir(d.tela() == Tela::Constelacao && d.toques == 0, "leituras que falham no meio nao cortam o swipe");
+        d.passar(206, 300, 206, 80, .3);
+        conferir(d.n.lugar().pagina == 1, "para cima na constelacao: proxima pagina");
+        d.passar(206, 100, 206, 320, .3), d.passar(206, 100, 206, 320, .3);
+        conferir(d.n.lugar().pagina == 0, "para baixo: pagina anterior, e para na primeira");
+        d.passar(206, 200, 206, 200, .1);
+        conferir(d.toques == 1, "toque num rostinho");
+        d.n.abrir_card(4, d.t), d.andar(.6);
+        conferir(d.n.lugar().card == 4, "abre o card");
+        d.passar(206, 100, 206, 320, .3);
+        conferir(d.n.lugar().card == -1 && d.tela() == Tela::Constelacao, "para baixo fecha o card");
+        d.andar(6.5);
+        conferir(d.tela() == Tela::Constelacao, "7 s parado: ainda esta la");
+        d.andar(2);
+        conferir(d.tela() == Tela::Rosto, "8 s parado: volta ao rosto");
+    }
+    {
+        Dedo d;
+        d.passar(206, 405, 206, 150, .3);
+        conferir(d.rosto == 5 && d.tela() == Tela::Rosto, "de baixo para cima no rosto: proximo bichinho");
+        d.rosto = -1, d.c.proximo_rosto = -1;
+        d.passar(206, 405, 206, 150, .3);
+        conferir(d.rosto == -1 && !d.n.em_troca(), "sem outro bichinho: estica e volta");
+        d.passar(206, 8, 206, 250, .3);
+        conferir(d.tela() == Tela::Rosto && !d.n.em_troca(), "de cima para baixo: nada ainda (sera o relogio)");
+        d.n.ir(Tela::Eu, d.t), d.andar(.6);
+        for (int i = 0; i < 6; i++) d.n.passar(Dir::Cima, d.c, d.t), d.andar(.6);
+        conferir(d.n.lugar().parte == int(Parte::Ajustes), "eu vai ate ajustes e para");
+        d.n.segurar(true), d.andar(20);
+        conferir(d.tela() == Tela::Eu, "presa: nao volta sozinha");
+    }
     conferir(paginas(0) == 1 && paginas(7) == 1 && paginas(8) == 2, "conta de paginas");
+    conferir(lugar_em(206, 200) == 0 && lugar_em(206, 400) == -1 && lugar_em(330, 200) == 3, "qual rostinho foi tocado");
+    {
+        const uint16_t a[4] = {1, 2, 3, 4}, b[4] = {5, 6, 7, 8};
+        uint16_t p[4];
+        const auto e = [&](int i, int j, int k, int l) { return p[0] == i && p[1] == j && p[2] == k && p[3] == l; };
+        deslizar(p, a, b, 2, Dir::Esquerda, .5f);
+        bool ok = e(2, 5, 4, 7);
+        deslizar(p, a, b, 2, Dir::Direita, .5f), ok &= e(6, 1, 8, 3);
+        deslizar(p, a, b, 2, Dir::Cima, .5f), ok &= e(3, 4, 5, 6);
+        deslizar(p, a, b, 2, Dir::Baixo, .5f), ok &= e(7, 8, 1, 2);
+        deslizar(p, a, nullptr, 2, Dir::Cima, .5f), ok &= e(3, 4, 0, 0);
+        deslizar(p, a, b, 2, Dir::Baixo, 1.f), ok &= e(5, 6, 7, 8);
+        conferir(ok, "as duas fotos coladas, nas 4 direcoes");
+    }
 }
 
 }  // namespace
@@ -130,12 +212,12 @@ int main(int argc, char** argv) {
     constexpr int COL = 5, LIN = 3;
     std::vector<uint8_t> folha(size_t(W) * COL * W * LIN * 3);
     int k = 0;
-    auto guardar = [&](const Papel& p, const char* o_que, bool rosto = false) {
+    auto guardar = [&](const Papel& p, const char* o_que) {
         std::vector<uint16_t> img = desenhar(p.lista(), p.fundo());
         pintor.colar(img.data());
         char t[100];
         std::snprintf(t, sizeof(t), "%s: nada estoura nem sai do vidro (alcance %.0f de 206)", o_que, p.alcance());
-        conferir(!p.estourou() && (rosto || p.alcance() <= 207.f), t);
+        conferir(!p.estourou() && p.alcance() <= 207.f, t);
         for (int y = 0; y < W; y++)
             for (int x = 0; x < W; x++) {
                 const uint16_t v = destrocar(img[size_t(y) * W + x]);
@@ -146,45 +228,34 @@ int main(int argc, char** argv) {
             }
         k++;
     };
-    auto com_rostos = [&](int pagina, int card, float z) -> const Papel& {
-        pintor.constelacao(&c, pagina, card, z);
-        while (pintor.preparar_um()) {
+    auto com_rostos = [&](int pagina, int card) -> const Papel& {
+        pintor.constelacao(&c, pagina, card);
+        while (pintor.preparar_um() != Pintor::Feito::Nada) {
         }
-        return pintor.constelacao(&c, pagina, card, z);
+        return pintor.constelacao(&c, pagina, card);
     };
-    nebulosa::Animador anim(nasc.b, 1);
-    static nebulosa::Cena cena;
-    anim.passo(1.f / 30);
-    anim.montar(cena);
-    {
-        const auto a = desenhar(cena.lista(), cena.fundo);
-        const Papel& p = pintor.rosto(cena, 1.f);
-        const auto b = desenhar(p.lista(), p.fundo());
-        int dif = 0;
-        for (size_t i = 0; i < a.size(); i++) {
-            const int x = int(i % W) - 206, y = int(i / W) - 206;
-            if (x * x + y * y > 200 * 200) continue;  // a beirada do disco pode mudar um tom
-            if (a[i] != b[i]) dif++;
-        }
-        char t[80];
-        std::snprintf(t, sizeof(t), "rosto em zoom 1 igual ao original (%d pixels diferentes)", dif);
-        conferir(dif == 0, t);
-    }
     const char* V = "2.0.0-etapa.9";
-    guardar(pintor.rosto(cena, 1.f), "rosto", true);
-    guardar(pintor.rosto(cena, .4f), "rosto encolhendo", true);
-    guardar(com_rostos(0, -1, 1.f), "constelacao");
-    guardar(com_rostos(0, -1, .5f), "constelacao crescendo");
-    guardar(com_rostos(2, -1, 1.f), "ultima pagina");
-    guardar(com_rostos(0, 2, 1.f), "card do ativo");
-    guardar(com_rostos(0, 3, 1.f), "card de outro meu");
-    guardar(com_rostos(0, 4, 1.f), "card de amigo");
-    guardar(pintor.constelacao(&vazia, 0, -1, 1.f), "constelacao vazia");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Dados, V, 1.f), "eu: dados");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Diario, V, 1.f), "eu: diario");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Dono, V, 1.f), "eu: dono");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Ajustes, V, 1.f), "eu: ajustes");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Dados, V, .5f), "eu encolhendo");
+    {
+        pintor.constelacao(&c, 0, -1);
+        pintor.antecipar(&c, 1), pintor.antecipar(&c, 2);
+        int vista = 0, escondido = 0;
+        for (Pintor::Feito f; (f = pintor.preparar_um()) != Pintor::Feito::Nada;)
+            (f == Pintor::Feito::AVista ? vista : escondido)++;
+        conferir(vista == 7 && escondido == 10, "faz primeiro os 7 a vista, depois os das outras paginas");
+        pintor.constelacao(&c, 2, -1);
+        conferir(pintor.preparar_um() == Pintor::Feito::Nada, "a outra pagina ja chega pronta");
+        conferir(pintor.rosto_de(*c.em(3)) != nullptr, "rosto inteiro de um guardado");
+    }
+    guardar(com_rostos(0, -1), "constelacao");
+    guardar(com_rostos(2, -1), "ultima pagina");
+    guardar(com_rostos(0, 2), "card do ativo");
+    guardar(com_rostos(0, 3), "card de outro meu");
+    guardar(com_rostos(0, 4), "card de amigo");
+    guardar(pintor.constelacao(&vazia, 0, -1), "constelacao vazia");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Dados, V), "eu: dados");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Diario, V), "eu: diario");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Dono, V), "eu: dono");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Ajustes, V), "eu: ajustes");
     {
         static Papel p;
         p.limpar({0, 0, 0});

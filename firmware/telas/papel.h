@@ -20,11 +20,6 @@ public:
     void texto(const char* t, float x, float y, float altura, desenho::Cor cor, float alfa = 1.f);
     static float largura_do_texto(const char* t, float altura);
 
-    // Copia outra lista (o rosto) encolhida em volta do centro, sobre um disco da cor de fundo dela.
-    void encolhida(const desenho::Lista& l, desenho::Cor fundo_dela, float zoom);
-    // Encolhe tudo que já está no papel. O fundo vira um disco, com preto em volta.
-    void encolher(float zoom);
-
     desenho::Lista lista() const { return {contornos_, caminhos_, formas_, n_formas_}; }
     desenho::Cor fundo() const { return fundo_; }
     bool estourou() const { return estourou_; }

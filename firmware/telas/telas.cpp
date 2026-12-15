@@ -13,9 +13,7 @@ using desenho::Cor;
 namespace {
 
 constexpr float C = 206.f, PI = 3.14159265f;
-constexpr double ENCOLHER = .18, CRESCER = .24;
-constexpr float ZOOM_MIN = .03f;
-constexpr float D_MINI = 108.f, D_GRANDE = 184.f;
+constexpr float D_MINI = 108.f, D_GRANDE = 184.f, Y_GRANDE = 130.f, Y_USAR = 362.f;
 
 constexpr Cor PRETO{0, 0, 0}, BRANCO{255, 255, 255}, CINZA{150, 156, 175}, ESTRELA{120, 130, 170};
 constexpr Cor DESTAQUE{255, 214, 102}, VAZIO{28, 31, 44};
@@ -51,67 +49,6 @@ void texto_que_cabe(Papel& p, const char* t, float y, float altura, float max, C
 
 }  // namespace
 
-const char* nome(Tela t) {
-    static const char* const N[] = {"rosto", "constelacao", "eu"};
-    return t < Tela::N ? N[int(t)] : "?";
-}
-
-// ---- Navegador ----
-
-float Navegador::zoom(double agora) const {
-    const double t = agora - inicio_;
-    float z = 1;
-    if (tela_ != destino_) z = float(1 - t / ENCOLHER);  // encolhendo a atual
-    else if (t < CRESCER) z = float(t / CRESCER);        // crescendo a nova
-    if (z >= 1) return 1;
-    if (z < 0) z = 0;
-    z = z * z * (3 - 2 * z);
-    return z < ZOOM_MIN ? ZOOM_MIN : z;
-}
-
-void Navegador::ir(Tela t, double agora) {
-    mexeu(agora);
-    if (t >= Tela::N || t == destino_) return;
-    if (tela_ == destino_) inicio_ = agora;  // se já estava encolhendo, só muda o destino
-    destino_ = t;
-    if (tela_ == destino_) inicio_ = agora - CRESCER;  // desistiu: a atual volta inteira
-}
-
-void Navegador::lado(int passo, double agora) {
-    const int n = int(Tela::N);
-    ir(Tela(((int(destino_) + passo) % n + n) % n), agora);
-}
-
-void Navegador::rolar(int passo, int total, double agora) {
-    mexeu(agora);
-    if (tela_ == Tela::Rosto || card_ >= 0) return;
-    int& v = tela_ == Tela::Eu ? parte_ : pagina_;
-    if (tela_ == Tela::Eu) total = int(Parte::N);
-    v += passo;
-    if (v >= total) v = total - 1;
-    if (v < 0) v = 0;
-}
-
-void Navegador::abrir_card(int vaga, double agora) {
-    mexeu(agora);
-    if (tela_ == Tela::Constelacao && vaga >= 0) card_ = vaga;
-}
-
-void Navegador::fechar_card(double agora) {
-    mexeu(agora);
-    card_ = -1;
-}
-
-void Navegador::passo(double agora) {
-    if (tela_ != destino_ && agora - inicio_ >= ENCOLHER) {
-        tela_ = destino_;
-        inicio_ = agora;
-        pagina_ = parte_ = 0;  // toda tela abre no começo
-        card_ = -1;
-    }
-    if (!presa_ && destino_ != Tela::Rosto && agora - ultimo_ >= VOLTA_AO_ROSTO) ir(Tela::Rosto, agora);
-}
-
 int paginas(int quantos) { return quantos <= 0 ? 1 : (quantos + POR_PAGINA - 1) / POR_PAGINA; }
 
 int vaga_na_posicao(const colecao::Colecao& c, int posicao) {
@@ -120,6 +57,17 @@ int vaga_na_posicao(const colecao::Colecao& c, int posicao) {
         if (c.em(i) && posicao-- == 0) return i;
     return -1;
 }
+
+int lugar_em(float px, float py) {
+    for (int i = 0; i < POR_PAGINA; i++) {
+        float x, y;
+        lugar(i, x, y);
+        if (std::hypot(px - x, py - y) <= D_MINI / 2 + 6) return i;
+    }
+    return -1;
+}
+
+bool no_usar_rosto(float x, float y) { return std::fabs(x - C) < 120 && std::fabs(y - Y_USAR) < 28; }
 
 // ---- Pintor ----
 
@@ -134,98 +82,120 @@ Pintor::Pintor(const nebulosa::Pacote& pacote, int largura_tela, void* (*reserva
     if (p) papel_ = new (p) Papel();
     if (c) cena_ = new (c) nebulosa::Cena();
     pronto_ = papel_ && cena_ && nascido_ && anim_ && quadro_;
-    for (int i = 0; i <= POR_PAGINA; i++) {
-        Miniatura& m = i < POR_PAGINA ? mini_[i] : grande_;
-        m.lado = i < POR_PAGINA ? lado : lado_g;
+    for (int i = 0; i <= GUARDADAS; i++) {
+        Miniatura& m = i < GUARDADAS ? mini_[i] : grande_;
+        m.lado = i < GUARDADAS ? lado : lado_g;
         m.px = static_cast<uint16_t*>(reservar(size_t(m.lado) * size_t(m.lado) * 2));
         pronto_ = pronto_ && m.px;
     }
 }
 
-void Pintor::esconder() {
-    for (auto& m : mini_) m.d = 0;
-    grande_.d = 0;
-}
-
-const Papel& Pintor::rosto(const nebulosa::Cena& cena, float zoom) {
-    esconder();
-    papel_->encolhida(cena.lista(), cena.fundo, zoom);
-    return *papel_;
-}
-
-void Pintor::pedir(Miniatura& m, const Registro& r, float x, float y, float d, float zoom) {
+void Pintor::dar_dono(Miniatura& m, const Registro& r) {
     const bool cinza = !(r.flags & contratos::MEU);
-    if (m.dna != r.dna || m.arquetipo != r.arquetipo || m.linha != r.linha || m.cinza != cinza) m.feita = false;
+    if (m.uso && m.dna == r.dna && m.arquetipo == r.arquetipo && m.linha == r.linha && m.cinza == cinza) return;
+    m.feita = false;
     m.dna = r.dna, m.arquetipo = r.arquetipo, m.linha = r.linha, m.cinza = cinza;
-    m.x = C + (x - C) * zoom, m.y = C + (y - C) * zoom, m.d = d * zoom;
+    m.nivel = -1;
 }
 
-bool Pintor::preparar_um() {
-    for (int i = 0; i <= POR_PAGINA; i++) {
-        Miniatura& m = i == 0 ? grande_ : mini_[i - 1];
-        if (m.d <= 0 || m.feita) continue;
-        const int n = m.lado * m.lado;
-        m.feita = true;  // se não der para nascer, fica o círculo vazio
-        m.nivel = -1;
-        for (int k = 0; k < n; k++) m.px[k] = 0;
-        char codigo[16];
-        contratos::codigo_do_dna(m.dna, codigo);
-        if (m.arquetipo >= pacote_.n_arquetipos || m.linha >= nebulosa::N_EDICOES ||
-            nebulosa::nascer(pacote_, codigo, m.arquetipo, m.linha, *nascido_))
-            return true;
-        m.nivel = nascido_->nivel;
-        auto* a = new (anim_) nebulosa::Animador(nascido_->b, 1);
-        a->passo(1.f / 60);
-        a->montar(*cena_);
-        a->~Animador();
-        desenho::Quadro q(m.lado, m.lado, quadro_);
-        q.definir_escala(float(m.lado) / 412);
-        q.limpar(cena_->fundo);
-        desenho::desenhar_lista(q, cena_->lista());
-        q.cantos_redondos();
-        q.para_rgb565(m.px);
-        if (m.cinza)
-            for (int k = 0; k < n; k++) {
-                const uint16_t v = uint16_t(m.px[k] << 8 | m.px[k] >> 8);
-                const int luz = ((v >> 11) * 8 * 77 + (v >> 5 & 63) * 4 * 150 + (v & 31) * 8 * 29) >> 8;
-                const uint16_t g = uint16_t(luz >> 3 << 11 | luz >> 2 << 5 | luz >> 3);
-                m.px[k] = uint16_t(g << 8 | g >> 8);
-            }
-        return true;
+int Pintor::pedir(const Registro& r) {
+    const bool cinza = !(r.flags & contratos::MEU);
+    int k = 0;
+    for (int i = 0; i < GUARDADAS; i++) {
+        const Miniatura& m = mini_[i];
+        if (m.uso && m.dna == r.dna && m.arquetipo == r.arquetipo && m.linha == r.linha && m.cinza == cinza) {
+            k = i;
+            break;
+        }
+        if (m.uso < mini_[k].uso) k = i;
     }
-    return false;
+    dar_dono(mini_[k], r);
+    mini_[k].uso = ++relogio_;
+    return k;
+}
+
+const nebulosa::Cena* Pintor::rosto_de(const Registro& r) {
+    char codigo[16];
+    contratos::codigo_do_dna(r.dna, codigo);
+    if (r.arquetipo >= pacote_.n_arquetipos || r.linha >= nebulosa::N_EDICOES ||
+        nebulosa::nascer(pacote_, codigo, r.arquetipo, r.linha, *nascido_))
+        return nullptr;
+    auto* a = new (anim_) nebulosa::Animador(nascido_->b, 1);
+    a->passo(1.f / 60);
+    a->montar(*cena_);
+    a->~Animador();
+    return cena_;
+}
+
+void Pintor::fazer(Miniatura& m) {
+    const int n = m.lado * m.lado;
+    m.feita = true;  // se não der para nascer, fica o círculo vazio
+    for (int k = 0; k < n; k++) m.px[k] = 0;
+    Registro r;
+    r.dna = m.dna, r.arquetipo = m.arquetipo, r.linha = m.linha;
+    if (!rosto_de(r)) return;
+    m.nivel = nascido_->nivel;
+    desenho::Quadro q(m.lado, m.lado, quadro_);
+    q.definir_escala(float(m.lado) / 412);
+    q.limpar(cena_->fundo);
+    desenho::desenhar_lista(q, cena_->lista());
+    q.cantos_redondos();
+    q.para_rgb565(m.px);
+    if (!m.cinza) return;
+    for (int k = 0; k < n; k++) {
+        const uint16_t v = uint16_t(m.px[k] << 8 | m.px[k] >> 8);
+        const int luz = ((v >> 11) * 8 * 77 + (v >> 5 & 63) * 4 * 150 + (v & 31) * 8 * 29) >> 8;
+        const uint16_t g = uint16_t(luz >> 3 << 11 | luz >> 2 << 5 | luz >> 3);
+        m.px[k] = uint16_t(g << 8 | g >> 8);
+    }
+}
+
+void Pintor::antecipar(const colecao::Colecao* c, int pagina) {
+    if (!c || pagina < 0) return;
+    for (int i = 0; i < POR_PAGINA; i++) {
+        const Registro* r = c->em(vaga_na_posicao(*c, pagina * POR_PAGINA + i));
+        if (r) pedir(*r);
+    }
+}
+
+Pintor::Feito Pintor::preparar_um() {
+    if (ver_grande_ && !grande_.feita) return fazer(grande_), Feito::AVista;
+    for (int i = 0; i < n_postos_; i++)
+        if (!mini_[postos_[i].mini].feita) return fazer(mini_[postos_[i].mini]), Feito::AVista;
+    for (auto& m : mini_)
+        if (m.uso && !m.feita) return fazer(m), Feito::Escondido;
+    return Feito::Nada;
 }
 
 void Pintor::colar(uint16_t* quadro) const {
     const float e = float(w_) / 412;
-    for (int i = 0; i <= POR_PAGINA; i++) {
-        const Miniatura& m = i < POR_PAGINA ? mini_[i] : grande_;
-        const int d = int(m.d * e + .01f);
-        if (d < 2 || !m.feita) continue;
-        const int x0 = int(m.x * e) - d / 2, y0 = int(m.y * e) - d / 2;
-        for (int y = 0; y < d; y++) {
-            if (y0 + y < 0 || y0 + y >= w_) continue;
-            const uint16_t* de = m.px + (y * m.lado / d) * m.lado;
-            uint16_t* para = quadro + (y0 + y) * w_;
-            for (int x = 0; x < d; x++) {
-                const uint16_t v = de[x * m.lado / d];
-                if (v && x0 + x >= 0 && x0 + x < w_) para[x0 + x] = v;  // preto = fora do rostinho
-            }
+    const auto por = [&](const Miniatura& m, float x, float y) {
+        if (!m.feita) return;
+        const int x0 = int(x * e) - m.lado / 2, y0 = int(y * e) - m.lado / 2;
+        for (int j = 0; j < m.lado; j++) {
+            const uint16_t* de = m.px + j * m.lado;
+            uint16_t* para = quadro + (y0 + j) * w_ + x0;
+            for (int i = 0; i < m.lado; i++)
+                if (de[i]) para[i] = de[i];  // preto = fora do rostinho
         }
-    }
+    };
+    if (ver_grande_) por(grande_, C, Y_GRANDE);
+    for (int i = 0; i < n_postos_; i++) por(mini_[postos_[i].mini], postos_[i].x, postos_[i].y);
 }
 
-const Papel& Pintor::constelacao(const colecao::Colecao* c, int pagina, int card, float zoom) {
+const Papel& Pintor::constelacao(const colecao::Colecao* c, int pagina, int card) {
     Papel& p = *papel_;
     p.limpar(PRETO);
-    esconder();
+    n_postos_ = 0;
     const Registro* r = c ? c->em(card) : nullptr;
+    ver_grande_ = r != nullptr;
     char t[40];
     if (r) {  // card
-        pedir(grande_, *r, C, 130, D_GRANDE, zoom);
+        dar_dono(grande_, *r);
+        grande_.uso = 1;
         const bool meu = r->flags & contratos::MEU, ativo = r->flags & contratos::ATIVO;
-        p.disco(C, 130, D_GRANDE / 2, VAZIO);
-        p.anel(C, 130, D_GRANDE / 2 + 5, 4, ativo ? DESTAQUE : meu ? ESTRELA : CINZA);
+        p.disco(C, Y_GRANDE, D_GRANDE / 2, VAZIO);
+        p.anel(C, Y_GRANDE, D_GRANDE / 2 + 5, 4, ativo ? DESTAQUE : meu ? ESTRELA : CINZA);
         contratos::codigo_do_dna(r->dna, t);
         texto_que_cabe(p, t, 258, 24, 290, BRANCO);
         if (r->arquetipo < pacote_.n_arquetipos)
@@ -233,8 +203,8 @@ const Papel& Pintor::constelacao(const colecao::Colecao* c, int pagina, int card
         const char* nivel = grande_.feita ? nome_nivel(grande_.nivel) : "";
         std::snprintf(t, sizeof(t), "%s%s%s", nome_tipo(r->tipo), *nivel ? " - " : "", nivel);
         texto_que_cabe(p, t, 324, 17, 240, CINZA);
-        if (ativo) p.texto("Ativo", C, 362, 18, DESTAQUE);
-        else if (meu) p.texto("Usar rosto", C, 362, 18, BRANCO);
+        if (ativo) p.texto("Ativo", C, Y_USAR, 18, DESTAQUE);
+        else if (meu) p.texto("Usar rosto", C, Y_USAR, 18, BRANCO);
     } else {
         const int n = c ? c->quantos() : 0, inicio = pagina * POR_PAGINA;
         float x, y, ux = 0, uy = 0;
@@ -253,20 +223,18 @@ const Papel& Pintor::constelacao(const colecao::Colecao* c, int pagina, int card
             }
             p.disco(x, y, D_MINI / 2, VAZIO);  // enquanto o rostinho não fica pronto
             if (q->flags & contratos::ATIVO) p.anel(x, y, D_MINI / 2 + 4, 4, DESTAQUE);
-            pedir(mini_[i], *q, x, y, D_MINI, zoom);
+            postos_[n_postos_++] = {pedir(*q), x, y};
         }
         if (n > POR_PAGINA) {
             std::snprintf(t, sizeof(t), "%d/%d", pagina + 1, paginas(n));
             p.texto(t, C, 388, 13, CINZA);
         }
     }
-    if (zoom < 1) p.encolher(zoom);
     return p;
 }
 
-const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte parte, const char* versao, float zoom) {
+const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte parte, const char* versao) {
     Papel& p = *papel_;
-    esconder();
     const Cor f = n.b.fundo;
     p.limpar(f);
     // letra escura ou branca: a que der mais contraste com a cor do DNA
@@ -311,7 +279,6 @@ const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte p
         }
         case Parte::N: break;
     }
-    if (zoom < 1) p.encolher(zoom);
     return p;
 }
 

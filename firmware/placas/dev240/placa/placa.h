@@ -25,8 +25,9 @@ void esperar_envio();
 // Botão BOOT: true enquanto está apertado.
 bool botao_boot();
 
-// Sensor de toque (TTP223): true enquanto alguém encosta.
-bool toque();
+// Toque: true enquanto alguém encosta, e onde, em pixels da tela. O sensor da dev240 (TTP223) não
+// sabe a posição: diz sempre o meio, que é carinho.
+bool toque(int& x, int& y);
 
 // ---- Som (etapa 5) ----
 // Microfone: 16 000 amostras por segundo, mono. O som só é lido para medir volume e batida,

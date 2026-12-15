@@ -26,8 +26,9 @@ void esperar_envio();
 // Botão BOOT: true enquanto está apertado.
 bool botao_boot();
 
-// Toque: true enquanto alguém encosta. Na ws146c vem do touch da tela (SPD2010), em qualquer ponto.
-bool toque();
+// Toque: true enquanto alguém encosta, e onde, em pixels da tela. Na ws146c vem do touch da tela
+// (SPD2010).
+bool toque(int& x, int& y);
 
 // ---- Som (etapa 5) ----
 // Microfone: 16 000 amostras por segundo, mono. O som só é lido para medir volume e batida,

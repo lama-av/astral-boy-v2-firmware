@@ -444,9 +444,11 @@ bool botao_boot() { return gpio_get_level(GPIO_NUM_0) == 0; }
 
 // Toque: o dedo em qualquer ponto da tela. O touch é lido no máximo a cada 25 ms (o I2C é
 // dividido com o sensor de movimento); entre leituras vale a última.
-bool toque() {
+bool toque(int& x, int& y) {
     static bool ultimo = false;
+    static int ux = 0, uy = 0;
     static int64_t lido_em = 0;
+    x = ux, y = uy;
     if (!touch) return false;
     const int64_t agora = esp_timer_get_time();
     if (agora - lido_em < 25000) return ultimo;
@@ -456,6 +458,7 @@ bool toque() {
     uint8_t n = 0;
     esp_lcd_touch_get_data(touch, p, &n, 1);
     ultimo = n > 0;
+    if (ultimo) ux = x = p[0].x, uy = y = p[0].y;
     return ultimo;
 }
 

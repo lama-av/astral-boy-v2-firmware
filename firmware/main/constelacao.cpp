@@ -223,10 +223,21 @@ const colecao::Colecao* colecao_de_teste() {
     return teste;
 }
 
-const Registro* registro_de(const nebulosa::Nascido& n) {
+int vaga_de(const nebulosa::Nascido& n) {
     Registro r;
-    if (!minha || !registro_novo(n, r)) return nullptr;
-    return minha->em(minha->achar(r.dna, r.linha, r.origem));
+    if (!minha || !registro_novo(n, r)) return -1;
+    return minha->achar(r.dna, r.linha, r.origem);
+}
+
+int proximo_meu(const nebulosa::Nascido& n) {
+    if (!minha) return -1;
+    const int esta = vaga_de(n), cap = minha->capacidade();
+    for (int k = 1; k <= cap; k++) {
+        const int i = (esta + k + cap) % cap;
+        const Registro* r = minha->em(i);
+        if (r && i != esta && (r->flags & contratos::MEU)) return i;
+    }
+    return -1;
 }
 
 bool iniciar() {

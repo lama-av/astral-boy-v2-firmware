@@ -1,0 +1,242 @@
+#include "navegador.h"
+
+#include <cmath>
+#include <cstddef>
+#include <cstring>
+
+namespace telas {
+
+namespace {
+constexpr float C = 206.f, LADO = 412.f;
+constexpr float ANDAR_MIN = 14.f;                    // menos que isto ainda é um toque parado
+constexpr float METADE = .25f, RAPIDO = .8f;         // passou de 1/4 da tela, ou foi rápido: troca
+constexpr double SEM_DEDO = .07;                     // o touch às vezes falha uma leitura
+constexpr double DECIDIR_CARINHO = .35;              // dedo parado na borda do rosto: é carinho
+}  // namespace
+
+const char* nome(Tela t) {
+    static const char* const N[] = {"rosto", "constelacao", "eu"};
+    return t < Tela::N ? N[int(t)] : "?";
+}
+
+// ---- Navegador ----
+
+float Navegador::avanco(double agora) const {
+    if (!em_troca()) return 0;
+    if (dedo_) return de_;
+    float k = dura_ > 0 ? float((agora - inicio_) / dura_) : 1.f;
+    if (k > 1) k = 1;
+    if (k < 0) k = 0;
+    k = 1 - (1 - k) * (1 - k) * (1 - k);  // chega freando
+    return de_ + (ate_ - de_) * k;
+}
+
+bool Navegador::comecar(Dir d, const Contexto& c, double agora) {
+    mexeu(agora);
+    if (em_troca() || d == Dir::Nenhuma) return false;
+    Lugar p = atual_;
+    if (d == Dir::Esquerda || d == Dir::Direita) {
+        const int n = int(Tela::N);
+        p = Lugar();  // toda tela abre no começo
+        p.tela = Tela((int(atual_.tela) + (d == Dir::Esquerda ? 1 : n - 1)) % n);
+    } else {
+        const int passo = d == Dir::Cima ? 1 : -1;
+        switch (atual_.tela) {
+            case Tela::Rosto:
+                if (d == Dir::Baixo) return false;  // a borda de cima será o relógio
+                p.rosto = c.proximo_rosto;
+                break;
+            case Tela::Constelacao:
+                if (atual_.card >= 0) {
+                    if (d == Dir::Baixo) p.card = -1;
+                } else if (atual_.pagina + passo >= 0 && atual_.pagina + passo < c.paginas) {
+                    p.pagina += passo;
+                }
+                break;
+            case Tela::Eu:
+                if (atual_.parte + passo >= 0 && atual_.parte + passo < int(Parte::N)) p.parte += passo;
+                break;
+            case Tela::N: break;
+        }
+    }
+    destino_ = p;
+    tem_destino_ = !(p == atual_);
+    dir_ = d;
+    dedo_ = true;
+    de_ = 0;
+    return true;
+}
+
+void Navegador::arrastar(float f, double agora) {
+    mexeu(agora);
+    if (!em_troca() || !dedo_) return;
+    if (f < 0) f = 0;
+    if (!tem_destino_) f = .12f * (1 - std::exp(-2 * f));  // fim da linha: estica pouco
+    de_ = f > 1 ? 1 : f;
+}
+
+void Navegador::soltar(float v, double agora) {
+    mexeu(agora);
+    if (!em_troca() || !dedo_) return;
+    ate_ = tem_destino_ && v > -RAPIDO / 2 && (de_ > METADE || v > RAPIDO) ? 1.f : 0.f;
+    dedo_ = false;
+    inicio_ = agora;
+    dura_ = .12 + .2 * std::fabs(ate_ - de_);
+}
+
+void Navegador::sozinho(const Lugar& para, Dir d, double agora) {
+    destino_ = para;
+    tem_destino_ = true;
+    dir_ = d;
+    dedo_ = false;
+    de_ = 0, ate_ = 1;
+    inicio_ = agora;
+    dura_ = .32;
+}
+
+bool Navegador::passar(Dir d, const Contexto& c, double agora) {
+    if (!comecar(d, c, agora)) return false;
+    if (tem_destino_) {
+        sozinho(destino_, d, agora);
+    } else {
+        de_ = .06f;  // dá só uma esticadinha
+        soltar(0, agora);
+    }
+    return true;
+}
+
+void Navegador::ir(Tela t, double agora) {
+    mexeu(agora);
+    if (em_troca() || t >= Tela::N || t == atual_.tela) return;
+    Lugar p;
+    p.tela = t;
+    const int n = int(Tela::N);
+    sozinho(p, (int(t) - int(atual_.tela) + n) % n == 1 ? Dir::Esquerda : Dir::Direita, agora);
+}
+
+void Navegador::abrir_card(int vaga, double agora) {
+    mexeu(agora);
+    if (em_troca() || atual_.tela != Tela::Constelacao || vaga < 0) return;
+    Lugar p = atual_;
+    p.card = vaga;
+    sozinho(p, Dir::Cima, agora);
+}
+
+void Navegador::fechar_card(double agora) {
+    mexeu(agora);
+    if (em_troca() || atual_.card < 0) return;
+    Lugar p = atual_;
+    p.card = -1;
+    sozinho(p, Dir::Baixo, agora);
+}
+
+Navegador::Fim Navegador::passo(double agora) {
+    if (em_troca()) {
+        if (dedo_ || agora - inicio_ < dura_) return Fim::Nada;
+        dir_ = Dir::Nenhuma;
+        if (ate_ < .5f) return Fim::Voltou;
+        atual_ = destino_;
+        atual_.rosto = -1;
+        return Fim::Chegou;
+    }
+    if (!presa_ && atual_.tela != Tela::Rosto && agora - ultimo_ >= VOLTA_AO_ROSTO) ir(Tela::Rosto, agora);
+    return Fim::Nada;
+}
+
+// ---- Gestos ----
+
+Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, bool no_rosto, bool ocupado) {
+    Saida s;
+    if (encostou) {
+        visto_ = agora;
+        x_ = x, y_ = y;
+    } else if (fase_ != Fase::Solto && agora - visto_ < SEM_DEDO) {
+        encostou = true;  // pode ser só uma leitura que falhou: espera um pouco
+    }
+    if (!encostou) {
+        if (fase_ == Fase::Arraste) {
+            s.tipo = Tipo::Soltou;
+            s.valor = vel_;
+        } else if (fase_ == Fase::Espera) {
+            s.tipo = Tipo::Tocou;
+            s.x = x_, s.y = y_;
+        }
+        fase_ = Fase::Solto;
+        return s;
+    }
+    if (fase_ == Fase::Solto) {
+        x0_ = x, y0_ = y, t0_ = agora;
+        const bool no_meio = std::hypot(x - C, y - C) < C - FAIXA_BORDA_PX;
+        fase_ = ocupado ? Fase::Ignora : no_rosto && no_meio ? Fase::Carinho : Fase::Espera;
+    }
+    const float dx = x_ - x0_, dy = y_ - y0_;
+    if (fase_ == Fase::Espera) {
+        if (std::hypot(dx, dy) >= ANDAR_MIN) {
+            // no rosto, precisa vir da borda para dentro; andar pela beirada é carinho
+            if (no_rosto && dx * (C - x0_) + dy * (C - y0_) <= 0) {
+                fase_ = Fase::Carinho;
+            } else {
+                dir_ = std::fabs(dx) > std::fabs(dy) ? (dx < 0 ? Dir::Esquerda : Dir::Direita)
+                                                     : (dy < 0 ? Dir::Cima : Dir::Baixo);
+                fase_ = Fase::Arraste;
+                andou_ = vel_ = 0;
+                antes_ = agora;
+                s.tipo = Tipo::Comecou;
+                s.dir = dir_;
+                return s;
+            }
+        } else if (no_rosto && agora - t0_ > DECIDIR_CARINHO) {
+            fase_ = Fase::Carinho;
+        }
+    }
+    if (fase_ == Fase::Arraste) {
+        const float d = dir_ == Dir::Esquerda ? -dx : dir_ == Dir::Direita ? dx : dir_ == Dir::Cima ? -dy : dy;
+        const float f = (d - ANDAR_MIN) / LADO;
+        const float dt = float(agora - antes_);
+        if (f != andou_ && dt > .001f) {  // só leituras novas: a falta de leitura não é dedo parado
+            vel_ = .5f * vel_ + .5f * (f - andou_) / dt;
+            andou_ = f;
+            antes_ = agora;
+        } else if (dt > .12f) {
+            vel_ = 0;  // aí sim, parou
+        }
+        s.tipo = Tipo::Arrastou;
+        s.valor = f;
+    }
+    s.carinho = fase_ == Fase::Carinho;
+    return s;
+}
+
+// ---- Fotos ----
+
+void deslizar(uint16_t* para, const uint16_t* a, const uint16_t* b, int w, Dir d, float avanco) {
+    int n = int(avanco * float(w) + .5f);
+    n = n < 0 ? 0 : n > w ? w : n;
+    const size_t px = sizeof(uint16_t);
+    const auto copiar = [&](uint16_t* p, const uint16_t* de, int quantos) {
+        if (quantos <= 0) return;
+        if (de) std::memcpy(p, de, size_t(quantos) * px);
+        else std::memset(p, 0, size_t(quantos) * px);
+    };
+    if (d == Dir::Cima) {
+        copiar(para, a + n * w, (w - n) * w);
+        copiar(para + (w - n) * w, b, n * w);
+    } else if (d == Dir::Baixo) {
+        copiar(para + n * w, a, (w - n) * w);
+        copiar(para, b ? b + (w - n) * w : nullptr, n * w);
+    } else {
+        for (int y = 0; y < w; y++) {
+            uint16_t* p = para + y * w;
+            const uint16_t *la = a + y * w, *lb = b ? b + y * w : nullptr;
+            if (d == Dir::Esquerda) {
+                copiar(p, la + n, w - n);
+                copiar(p + w - n, lb, n);
+            } else {
+                copiar(p + n, la, w - n);
+                copiar(p, lb ? lb + w - n : nullptr, n);
+            }
+        }
+    }
+}
+
+}  // namespace telas

@@ -82,18 +82,18 @@ O meio da tela é sempre do bichinho. Instrumentos só aparecem quando a pessoa 
 | Dedo parado | Carinho (ronrona); nunca tem outro sentido |
 | Cutucar várias vezes | Escala: olha, fecha os olhos, fica irritado |
 | Da borda de cima para baixo | Relógio por cima do rosto, some em 3 s (virar o aparelho também mostra) |
-| De uma lateral | Troca de tela: a atual encolhe até um pontinho e a escolhida cresce |
+| De uma lateral | Troca de tela: swipe na direção do dedo, com as duas telas coladas |
 | Da borda de baixo para cima | Troca de rosto entre os seus bichinhos coloridos |
 | 8 s sem tocar | Volta ao rosto |
 
 - **Telas laterais, em carrossel:** Rosto → Constelação → Astrolábio → Nebulosa → Eu → Rosto; dá a volta nos dois sentidos. Na v2.0: Rosto → Constelação → Eu → Rosto.
-- **Gesto de borda:** deslize que começa na faixa `FAIXA_BORDA_PX` (proposta: 40 px, calibrar no case F2) e entra na tela.
+- **Gesto de borda:** deslize que começa na faixa `FAIXA_BORDA_PX` (em teste: 55 px, calibrar no case F2) e entra na tela.
 - **Não existem:** menu radial, menu de cima, tela Rave.
 - **Vocabulário dos canais:** o Rosto só mostra emoção (sem texto, números ou ícones). Relógio e telas laterais são instrumentos.
 - **Qualquer coisa em no máximo dois gestos** a partir do rosto.
 - **Estados automáticos** (dormir, dança, marco, medalha) interrompem só o rosto, nunca uma tela aberta pelo dono.
 - **Teste pendente:** medir na 1.46C se o touch tem ruído perto da borda do case; um deslize de borda não pode disparar sozinho.
-- Na dev240, sem touch, os gestos vêm do monitor serial (`borda cima`, `borda esquerda`...).
+- Na dev240, sem touch, os gestos vêm do monitor serial (`swipe cima`, `swipe esquerda`...).
 - Wireframe das 13 telas: aba UX do toy da Bíblia.
 
 | Tela | O que tem |

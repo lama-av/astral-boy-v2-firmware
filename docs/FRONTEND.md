@@ -74,7 +74,7 @@ Na dev240, o módulo de toque (TTP223, só na protoboard) faz o papel do touch, 
 
 ### Navegação
 
-Deslizes que começam na borda: cima mostra o relógio; laterais trocam entre Rosto, Constelação, Astrolábio, Nebulosa e Eu, dando a volta (na v2.0 só Rosto, Constelação e Eu), com a tela encolhendo até um pontinho; baixo troca de rosto. O meio da tela é sempre carinho. Sem menu radial nem menu de cima. Detalhes em `ux/toy.md`.
+Deslizes que começam na borda: cima mostra o relógio; laterais trocam entre Rosto, Constelação, Astrolábio, Nebulosa e Eu, dando a volta (na v2.0 só Rosto, Constelação e Eu), com swipe na direção do dedo; baixo troca de rosto. O meio da tela é sempre carinho. Sem menu radial nem menu de cima. Detalhes em `ux/toy.md`.
 
 Tudo começa e termina no rosto. Estados automáticos (dormir, dança, marco, medalha) interrompem só o rosto, nunca uma tela aberta pelo dono. 8 s sem toque volta ao rosto. O mapa de estados está na aba Sistemas em detalhe do doc de arquitetura.
 

@@ -235,7 +235,10 @@ void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
 
 bool botao_boot() { return gpio_get_level(GPIO_NUM_0) == 0; }
 
-bool toque() { return gpio_get_level(GPIO_NUM_13) == 1; }
+bool toque(int& x, int& y) {
+    x = largura() / 2, y = altura() / 2;
+    return gpio_get_level(GPIO_NUM_13) == 1;
+}
 
 int ler_microfone(int16_t* destino, int n) {
     static int32_t bruto[256];

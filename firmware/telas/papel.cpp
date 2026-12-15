@@ -237,53 +237,6 @@ void Papel::texto(const char* t, float x, float y, float altura, Cor cor, float 
     if (n_contornos_ > ini_caminho_) tracar(fechar_caminho(), altura * .15f, cor, alfa);
 }
 
-void Papel::encolhida(const desenho::Lista& l, Cor fundo_dela, float zoom) {
-    limpar({0, 0, 0});
-    disco(C, C, 207.f * zoom, fundo_dela);
-    int n_cam = 0;  // a lista não diz quantos caminhos tem: vale o maior que as formas usam
-    for (int i = 0; i < l.n_formas; i++) {
-        if (l.formas[i].caminho >= n_cam) n_cam = l.formas[i].caminho + 1;
-        for (int k = 0; k < l.formas[i].n_recortes; k++)
-            if (l.formas[i].recortes[k] >= n_cam) n_cam = l.formas[i].recortes[k] + 1;
-    }
-    const int base = n_caminhos_;
-    for (int i = 0; i < n_cam; i++) {
-        for (int k = l.caminhos[i].contorno; k < l.caminhos[i].contorno + l.caminhos[i].n; k++) {
-            const desenho::Contorno& c = l.contornos[k];
-            for (int p = 0; p < c.n; p++) ponto(C + (c.pontos[p].x - C) * zoom, C + (c.pontos[p].y - C) * zoom);
-            fechar_contorno(c.fechado);
-        }
-        fechar_caminho();
-    }
-    for (int i = 0; i < l.n_formas && !estourou_; i++) {
-        if (n_formas_ >= MAX_FORMAS) {
-            estourou_ = true;
-            break;
-        }
-        desenho::Forma f = l.formas[i];
-        f.caminho = uint16_t(f.caminho + base);
-        f.largura *= zoom;
-        for (int k = 0; k < f.n_recortes; k++) f.recortes[k] = int16_t(f.recortes[k] + base);
-        formas_[n_formas_++] = f;
-    }
-    // o que passa do círculo (bochechas, olhos) some atrás de um anel preto
-    if (zoom < 1) anel(C, C, 270.f * zoom, 127.f * zoom, {0, 0, 0});
-}
-
-void Papel::encolher(float zoom) {
-    for (int i = 0; i < n_pontos_; i++)
-        pontos_[i] = {C + (pontos_[i].x - C) * zoom, C + (pontos_[i].y - C) * zoom};
-    for (int i = 0; i < n_formas_; i++) formas_[i].largura *= zoom;
-    const Cor f = fundo_;
-    fundo_ = {0, 0, 0};
-    if (!(f.r | f.g | f.b)) return;
-    disco(C, C, 207.f * zoom, f);  // o disco do fundo precisa ser a primeira forma
-    if (estourou_) return;
-    const desenho::Forma d = formas_[n_formas_ - 1];
-    for (int i = n_formas_ - 1; i > 0; i--) formas_[i] = formas_[i - 1];
-    formas_[0] = d;
-}
-
 float Papel::alcance() const {
     float m = 0;
     for (int i = 0; i < n_formas_; i++) {

@@ -218,93 +218,131 @@ bool nascer(const char* codigo, int arquetipo, int edicao) {
     return true;
 }
 
-// ---- Telas do dono (etapa 9): Constelação e Eu. Por enquanto os gestos vêm do monitor serial. ----
+// ---- Telas do dono (etapa 9): Constelação e Eu, com o dedo no vidro ou pelo monitor serial ----
 telas::Navegador nav;
-telas::Pintor* pintor = nullptr;  // criado na primeira vez que sai do rosto (memória na PSRAM)
-bool mostrar_teste = false;       // a Constelação mostra os 300 registros de mentira
-int64_t maior_rostinho = 0;       // o rostinho mais demorado, em microssegundos
+telas::Gestos gestos;
+telas::Pintor* pintor = nullptr;
+// As "fotos" das duas telas de um swipe: a que sai e a que entra. O swipe só desliza as fotos.
+uint16_t* foto[2] = {nullptr, nullptr};
+bool mostrar_teste = false;  // a Constelação mostra os 300 registros de mentira
 
 const colecao::Colecao* colecao_na_tela() {
     return mostrar_teste ? constelacao::colecao_de_teste() : constelacao::minha_colecao();
 }
 
-// Constelação e Eu são imagens paradas: só são redesenhadas quando algo nelas muda (poupa bateria).
-// true = a tela já mostra exatamente isto.
-bool nada_mudou(bool no_rosto, float zoom) {
-    static int antes[8] = {-1};
-    const colecao::Colecao* c = colecao_na_tela();
-    const int agora[8] = {no_rosto || zoom < 1 ? -1 : int(nav.tela()), nav.pagina(), nav.card(), int(nav.parte()),
-                          mostrar_teste, atual, c ? c->quantos() : 0, c ? c->ativo() : -1};
-    const bool igual = agora[0] >= 0 && std::memcmp(antes, agora, sizeof(agora)) == 0;
-    std::memcpy(antes, agora, sizeof(agora));
-    return igual;
+void iniciar_telas() {
+    const auto psram = [](size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM); };
+    pintor = new telas::Pintor(PACOTE, placa::largura(), psram);
+    for (auto& f : foto)
+        f = static_cast<uint16_t*>(heap_caps_aligned_alloc(64, placa::largura() * placa::altura() * 2, MALLOC_CAP_SPIRAM));
+    if (pintor->pronto() && foto[0] && foto[1]) return;
+    ESP_LOGW(TAG, "Sem memoria para as telas: so o rosto");
+    pintor = nullptr;
 }
 
-bool abrir_pintor() {
-    if (!pintor)
-        pintor = new telas::Pintor(PACOTE, placa::largura(),
-                                   [](size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM); });
-    if (!pintor->pronto()) ESP_LOGW(TAG, "Sem memoria para as telas");
-    return pintor->pronto();
+telas::Navegador::Contexto contexto() {
+    const colecao::Colecao* c = colecao_na_tela();
+    return {telas::paginas(c ? c->quantos() : 0), constelacao::proximo_meu(*nascidos[atual])};
 }
 
-// O card aberto vira o rosto da tela. O bichinho que estava na tela é guardado antes, para não se perder.
-void usar_rosto(double agora) {
-    const colecao::Colecao* c = colecao_na_tela();
-    const contratos::Registro* r = c ? c->em(nav.card()) : nullptr;
-    if (!r || !(r->flags & contratos::MEU)) {
-        ESP_LOGW(TAG, "Abra antes o card de um bichinho seu (card <1 a 7>)");
-        return;
-    }
-    if (mostrar_teste) {
-        ESP_LOGW(TAG, "Este e de mentira: nao vira rosto (tela teste volta para os seus)");
-        return;
-    }
+// Um bichinho guardado vira o rosto. O que estava na tela é guardado antes, para não se perder.
+bool usar_rosto(int vaga, double agora) {
+    const colecao::Colecao* c = constelacao::minha_colecao();
+    const contratos::Registro* r = c ? c->em(vaga) : nullptr;
+    if (!r || !(r->flags & contratos::MEU)) return false;
     const contratos::Registro novo = *r;
-    const int vaga = nav.card();
     placa::esperar_envio();  // gravar na flash para os dois núcleos por um instante
-    if (constelacao::guardar(*nascidos[atual]) < 0) return;
+    if (constelacao::guardar(*nascidos[atual]) < 0) return false;
     char codigo[16];
     contratos::codigo_do_dna(novo.dna, codigo);
-    if (!nascer(codigo, novo.arquetipo, novo.linha)) return;
+    if (!nascer(codigo, novo.arquetipo, novo.linha)) return false;
     if (!constelacao::ativar(vaga)) ESP_LOGW(TAG, "Trocou na tela, mas nao gravou qual e o ativo");
     comp->evento(Evento::Chamado, agora);
-    nav.ir(telas::Tela::Rosto, agora);
+    return true;
+}
+
+// "Usar rosto" no card aberto.
+void usar_card(double agora) {
+    if (mostrar_teste) {
+        ESP_LOGW(TAG, "Este e de mentira: nao vira rosto (tela teste volta para os seus)");
+    } else if (usar_rosto(nav.lugar().card, agora)) {
+        nav.ir(telas::Tela::Rosto, agora);
+    } else {
+        ESP_LOGW(TAG, "Abra antes o card de um bichinho seu (card <1 a 7>)");
+    }
+}
+
+void abrir_card(int lugar, double agora) {
+    const colecao::Colecao* c = colecao_na_tela();
+    const int vaga = c && lugar >= 0 ? telas::vaga_na_posicao(*c, nav.lugar().pagina * telas::POR_PAGINA + lugar) : -1;
+    if (vaga >= 0) nav.abrir_card(vaga, agora);
+}
+
+// O dedo no vidro. Devolve true se ele está fazendo carinho no bichinho.
+bool dedo(double agora) {
+    using telas::Tela;
+    using Tipo = telas::Gestos::Tipo;
+    int px = 0, py = 0;
+    const bool encostou = placa::toque(px, py);
+    const float e = 412.f / placa::largura();
+    const telas::Lugar onde = nav.lugar();
+    const auto g = gestos.passo(encostou, px * e, py * e, agora, onde.tela == Tela::Rosto, nav.em_troca());
+    if (!pintor) return encostou;
+    if (encostou) nav.mexeu(agora);
+    switch (g.tipo) {
+        case Tipo::Comecou: {
+            static const char* const D[] = {"", "esquerda", "direita", "cima", "baixo"};
+            if (nav.comecar(g.dir, contexto(), agora)) ESP_LOGI(TAG, "Swipe para %s (%d, %d)", D[int(g.dir)], px, py);
+            break;
+        }
+        case Tipo::Arrastou: nav.arrastar(g.valor, agora); break;
+        case Tipo::Soltou: nav.soltar(g.valor, agora); break;
+        case Tipo::Tocou:
+            ESP_LOGI(TAG, "Toque em (%.0f, %.0f)", g.x, g.y);
+            if (onde.tela == Tela::Rosto) {
+                comp->evento(Evento::Cutucada, agora);
+            } else if (onde.tela == Tela::Constelacao) {
+                if (onde.card < 0) abrir_card(telas::lugar_em(g.x, g.y), agora);
+                else if (telas::no_usar_rosto(g.x, g.y)) usar_card(agora);
+                else nav.fechar_card(agora);
+            }
+            break;
+        case Tipo::Nada: break;
+    }
+    return g.carinho;
 }
 
 // true se o comando era das telas.
 bool comando_telas(const char* cmd, double agora) {
+    using telas::Dir;
     using telas::Tela;
     int n = 0;
     const auto e = [&](const char* s) { return std::strcmp(cmd, s) == 0; };
-    const colecao::Colecao* c = colecao_na_tela();
-    const int paginas = telas::paginas(c ? c->quantos() : 0);
     if (e("tela rosto")) nav.ir(Tela::Rosto, agora);
     else if (e("tela constelacao")) nav.ir(Tela::Constelacao, agora);
     else if (e("tela eu")) nav.ir(Tela::Eu, agora);
-    else if (e("borda direita")) nav.lado(1, agora);
-    else if (e("borda esquerda")) nav.lado(-1, agora);
-    else if (e("mais")) nav.rolar(1, paginas, agora);
-    else if (e("menos")) nav.rolar(-1, paginas, agora);
-    else if (e("voltar")) nav.fechar_card(agora);
-    else if (e("usar")) usar_rosto(agora);
+    else if (e("swipe esquerda")) nav.passar(Dir::Esquerda, contexto(), agora);
+    else if (e("swipe direita")) nav.passar(Dir::Direita, contexto(), agora);
+    else if (e("swipe cima")) nav.passar(Dir::Cima, contexto(), agora);
+    else if (e("swipe baixo")) nav.passar(Dir::Baixo, contexto(), agora);
+    else if (std::sscanf(cmd, "card %d", &n) == 1) abrir_card(n - 1, agora);
+    else if (e("usar")) usar_card(agora);
     else if (e("tela fica")) {
         nav.segurar(!nav.presa());
         nav.mexeu(agora);
         ESP_LOGI(TAG, "Voltar sozinho ao rosto em 8 s: %s", nav.presa() ? "desligado" : "ligado");
     } else if (e("tela teste")) {
-        mostrar_teste = !mostrar_teste;
-        nav.fechar_card(agora);
-        nav.rolar(-1000, 1, agora);
-        ESP_LOGI(TAG, "Constelacao: %s", mostrar_teste ? "bichinhos de mentira" : "os seus bichinhos");
-    } else if (std::sscanf(cmd, "card %d", &n) == 1) {
-        const int vaga = c ? telas::vaga_na_posicao(*c, nav.pagina() * telas::POR_PAGINA + n - 1) : -1;
-        if (n < 1 || n > telas::POR_PAGINA || vaga < 0) ESP_LOGW(TAG, "Nao tem bichinho nesse lugar");
-        else nav.abrir_card(vaga, agora);
+        if (nav.em_troca() || nav.lugar().tela != Tela::Rosto) {
+            ESP_LOGW(TAG, "Volte antes ao rosto (tela rosto)");
+        } else {
+            mostrar_teste = !mostrar_teste;
+            ESP_LOGI(TAG, "Constelacao: %s", mostrar_teste ? "bichinhos de mentira" : "os seus bichinhos");
+        }
     } else if (e("tela")) {
-        ESP_LOGI(TAG, "Tela %s | rostinho mais demorado %.1f ms", telas::nome(nav.tela()), maior_rostinho / 1000.f);
-        ESP_LOGI(TAG, "tela rosto | constelacao | eu | fica | teste; borda direita | esquerda; mais | menos; "
-                      "card <1 a 7>; usar; voltar");
+        const telas::Lugar& l = nav.lugar();
+        ESP_LOGI(TAG, "Tela %s | pagina %d | card %d | parte %d", telas::nome(l.tela), l.pagina + 1, l.card, l.parte + 1);
+        ESP_LOGI(TAG, "tela rosto | constelacao | eu | fica | teste; swipe esquerda | direita | cima | baixo; "
+                      "card <1 a 7>; usar");
     } else return false;
     return true;
 }
@@ -629,6 +667,7 @@ extern "C" void app_main(void) {
              unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
     constelacao::iniciar();
     ESP_LOGI(TAG, "RAM interna livre com a colecao: %u KB", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+    iniciar_telas();
     ajuda();
     audio::tocar(sons::Som::Jingle);  // v1: "tô pronto!"
 
@@ -640,6 +679,47 @@ extern "C" void app_main(void) {
     // Feature de teste: segurar o BOOT por SEGURAR_NASCER s = bichinho novo (ver TESTE_NASCER_NO_BOOT).
     double boot_desde = -1;   // quando o BOOT foi apertado (-1 = solto)
     bool boot_preso = false;  // já fez nascer neste aperto: espera soltar
+    // Desenha nos dois núcleos.
+    const auto desenhar = [&](const desenho::Lista& lista, desenho::Cor fundo, uint16_t* destino) {
+        trabalho = {&lista, &cantos, fundo, destino, w, h};
+        proxima_faixa = 0;
+        xSemaphoreGive(comecar_ajudante);
+        const int64_t t = esp_timer_get_time();
+        desenhar_faixas(trabalho, memoria);
+        const int64_t tm = esp_timer_get_time();
+        xSemaphoreTake(ajudante_pronto, portMAX_DELAY);
+        t_cantos += tm - t;                        // o tempo do núcleo 0 sozinho
+        t_conversao += esp_timer_get_time() - tm;  // quanto esperou o núcleo 1
+    };
+    // Desenha um lugar inteiro da navegação (o rosto, como está na cena).
+    const auto desenhar_lugar = [&](const telas::Lugar& l, uint16_t* destino) {
+        if (l.tela == telas::Tela::Constelacao) {
+            const telas::Papel& p = pintor->constelacao(colecao_na_tela(), l.pagina, l.card);
+            desenhar(p.lista(), p.fundo(), destino);
+            pintor->colar(destino);
+        } else if (l.tela == telas::Tela::Eu) {
+            const colecao::Colecao* c = constelacao::minha_colecao();
+            const telas::Papel& p = pintor->eu(*nascidos[atual], c ? c->em(constelacao::vaga_de(*nascidos[atual])) : nullptr,
+                                               telas::Parte(l.parte), esp_app_get_description()->version);
+            desenhar(p.lista(), p.fundo(), destino);
+        } else {
+            const colecao::Colecao* c = constelacao::minha_colecao();
+            const contratos::Registro* r = l.rosto >= 0 && c ? c->em(l.rosto) : nullptr;
+            const nebulosa::Cena* outra = r ? pintor->rosto_de(*r) : nullptr;
+            if (!outra) anim->montar(*cena);
+            const nebulosa::Cena& x = outra ? *outra : *cena;
+            desenhar(x.lista(), x.fundo, destino);
+        }
+    };
+    const auto enviar = [&] {
+        placa::enviar_faixa(0, h, envio[quadro_envio]);  // o quadro inteiro (espera o anterior terminar)
+        quadro_envio ^= 1;
+    };
+    bool deslizando = false;       // as fotos são deste swipe
+    bool parada = false;           // Constelação e Eu são imagens paradas: só redesenha se algo mudou
+    int64_t prox_antecipar = 0;    // no rosto, faz um rostinho da Constelação de vez em quando
+    int sw_quadros = 0;
+    int64_t sw_inicio = 0, sw_foto = 0;
     while (true) {
         const int64_t t0 = esp_timer_get_time();
         const double agora = audio::agora();  // o mesmo relógio dos ouvidos
@@ -653,7 +733,7 @@ extern "C" void app_main(void) {
             if (nascer(codigo, velho.arquetipo, velho.edicao)) {
                 ESP_LOGI(TAG, "Nasceu um bichinho novo! (para voltar ao padrao: nascer padrao)");
                 comp->evento(Evento::Chamado, agora);  // olha para você: "oi!"
-                nav.ir(telas::Tela::Rosto, agora);
+                nav.ir(telas::Tela::Rosto, agora);  // se ele estava em outra tela
                 audio::tocar(sons::Som::Jingle);
             }
             boot_preso = true;
@@ -672,10 +752,39 @@ extern "C" void app_main(void) {
             sensores::olhar(ox, oy);
             comp->olhos_movimento(ox, oy);
         }
-        nav.passo(agora);
-        const bool no_rosto = nav.tela() == telas::Tela::Rosto, encostou = placa::toque();
-        if (encostou && !no_rosto) nav.mexeu(agora);
-        comp->entradas(encostou && no_rosto, agora);  // nas outras telas o toque não é carinho
+        const telas::Lugar pedido = nav.destino();
+        const auto fim = nav.passo(agora);
+        if (fim != telas::Navegador::Fim::Nada) parada = false;
+        if (fim == telas::Navegador::Fim::Chegou && pedido.rosto >= 0) usar_rosto(pedido.rosto, agora);
+        const bool carinho = dedo(agora);
+        comp->entradas(carinho, agora);
+        if (nav.em_troca()) {
+            // O swipe: o rosto congela na foto e as duas fotos deslizam coladas, na direção do dedo.
+            if (!deslizando) {
+                deslizando = true;
+                std::memcpy(foto[0], envio[quadro_envio ^ 1], size_t(w) * h * 2);  // o que está na tela
+                if (nav.tem_destino()) desenhar_lugar(nav.destino(), foto[1]);
+                sw_quadros = 0;
+                sw_inicio = esp_timer_get_time();
+                sw_foto = sw_inicio - t0;
+            }
+            telas::deslizar(envio[quadro_envio], foto[0], nav.tem_destino() ? foto[1] : nullptr, w, nav.dir(),
+                            nav.avanco(audio::agora()));
+            enviar();
+            sw_quadros++;
+            ultimo = esp_timer_get_time();  // o rosto continua de onde parou
+            vTaskDelay(1);
+            continue;
+        }
+        if (deslizando) {
+            deslizando = false;
+            const int64_t d = esp_timer_get_time() - sw_inicio;
+            ESP_LOGI(TAG, "Swipe: fotos em %.0f ms, %d quadros em %.0f ms (%.0f por segundo)", sw_foto / 1000.f, sw_quadros,
+                     d / 1000.f, sw_quadros * 1e6f / d);
+            quadros = 0;
+            t_animar = t_desenho = t_espera = t_cantos = t_conversao = 0;
+            ultimo_aviso = esp_timer_get_time();
+        }
         comp->passo(agora);
         forcas_da_fisica(agora, std::fmin(.05f, float(t0 - ultimo) / 1e6f));
         {
@@ -691,53 +800,33 @@ extern "C" void app_main(void) {
             ESP_LOGW(TAG, "A cena estourou (pontos ou formas demais): o rosto pode sair incompleto");
             avisou_estouro = true;
         }
-        desenho::Lista lista = cena->lista();
-        desenho::Cor fundo = cena->fundo;
-        const float zoom = nav.zoom(agora);
-        bool com_rostinhos = false;
-        static bool faltava = false;  // ainda havia rostinho por fazer no quadro anterior
-        if (nada_mudou(no_rosto, zoom) && !faltava) {
-            ultimo_aviso = esp_timer_get_time();
-            quadros = 0;
-            t_animar = t_desenho = t_espera = t_cantos = t_conversao = 0;
-            vTaskDelay(pdMS_TO_TICKS(30));
+        const telas::Lugar& onde = nav.lugar();
+        if (onde.tela != telas::Tela::Rosto) {
+            if (!parada) {
+                desenhar_lugar(onde, envio[quadro_envio]);
+                enviar();
+                parada = true;
+                if (onde.tela == telas::Tela::Constelacao && onde.card < 0) {
+                    pintor->antecipar(colecao_na_tela(), onde.pagina + 1);
+                    pintor->antecipar(colecao_na_tela(), onde.pagina - 1);
+                }
+            }
+            if (pintor->preparar_um() == telas::Pintor::Feito::AVista) parada = false;
+            vTaskDelay(pdMS_TO_TICKS(10));
             continue;
         }
-        faltava = false;
-        if ((!no_rosto || zoom < 1) && abrir_pintor()) {
-            const telas::Papel* papel;
-            if (no_rosto) {
-                papel = &pintor->rosto(*cena, zoom);
-            } else if (nav.tela() == telas::Tela::Constelacao) {
-                papel = &pintor->constelacao(colecao_na_tela(), nav.pagina(), nav.card(), zoom);
-                const int64_t tr = esp_timer_get_time();
-                if (pintor->preparar_um()) {
-                    maior_rostinho = std::max(maior_rostinho, esp_timer_get_time() - tr);
-                    faltava = true;
-                }
-                com_rostinhos = true;
-            } else {
-                papel = &pintor->eu(*nascidos[atual], constelacao::registro_de(*nascidos[atual]), nav.parte(),
-                                    esp_app_get_description()->version, zoom);
-            }
-            lista = papel->lista();
-            fundo = papel->fundo();
+        parada = false;
+        if (pintor && t0 >= prox_antecipar) {
+            // Deixa a primeira página pronta, um rostinho por vez, para o swipe não esperar.
+            pintor->antecipar(colecao_na_tela(), 0);
+            const bool fez = pintor->preparar_um() != telas::Pintor::Feito::Nada;
+            prox_antecipar = t0 + (fez ? 400000 : 1000000);
         }
         const int64_t t1 = esp_timer_get_time();
-        int64_t espera = 0;
-        trabalho = {&lista, &cantos, fundo, envio[quadro_envio], w, h};
-        proxima_faixa = 0;
-        xSemaphoreGive(comecar_ajudante);
-        desenhar_faixas(trabalho, memoria);
-        const int64_t tm = esp_timer_get_time();
-        xSemaphoreTake(ajudante_pronto, portMAX_DELAY);
-        if (com_rostinhos) pintor->colar(envio[quadro_envio]);
-        t_cantos += tm - t1;                          // agora: o tempo do núcleo 0 sozinho
-        t_conversao += esp_timer_get_time() - tm;     // agora: quanto esperou o núcleo 1
+        desenhar(cena->lista(), cena->fundo, envio[quadro_envio]);
         const int64_t te = esp_timer_get_time();
-        placa::enviar_faixa(0, h, envio[quadro_envio]);  // o quadro inteiro (espera o anterior terminar)
-        espera += esp_timer_get_time() - te;
-        quadro_envio ^= 1;
+        enviar();
+        const int64_t espera = esp_timer_get_time() - te;
         const int64_t t2 = esp_timer_get_time();
         t_animar += t1 - t0;
         t_desenho += t2 - t1 - espera;
