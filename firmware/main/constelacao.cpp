@@ -27,18 +27,29 @@ using contratos::Registro;
 const char* TAG = "constelacao";
 constexpr const char* PARTICAO = "colecao";
 
-// Cada registro é um blob do NVS, que troca o valor inteiro ou deixa o antigo.
+// Cada registro é um TEXTO do NVS (os 32 bytes em hexadecimal), de propósito, e não um blob.
+// O blob são duas gravações (dados e índice). Se a energia cai entre elas e a versão anterior está
+// na mesma página, o NVS do ESP-IDF v6.1 apaga a versão BOA ao ligar (Page::mLoadEntryTable procura
+// a repetida sem olhar a versão) e o registro some. O texto é um item só: não passa por isso.
 class NaFlash : public colecao::Memoria {
 public:
     bool abrir(const char* gaveta) { return nvs_open_from_partition(PARTICAO, gaveta, NVS_READWRITE, &h_) == ESP_OK; }
     Leitura ler(int vaga, uint8_t b[contratos::TAM_REGISTRO]) override {
-        size_t n = contratos::TAM_REGISTRO;
-        const esp_err_t e = nvs_get_blob(h_, Chave(vaga).t, b, &n);
+        char hex[TAM_TEXTO];
+        size_t n = sizeof(hex);
+        esp_err_t e = nvs_get_str(h_, Chave(vaga).t, hex, &n);
+        if (e == ESP_OK) return n == sizeof(hex) && de_hex(hex, b) ? Leitura::Boa : Leitura::Falhou;
+        if (e != ESP_ERR_NVS_NOT_FOUND && e != ESP_ERR_NVS_TYPE_MISMATCH) return Leitura::Falhou;
+        // Coleção gravada pela etapa 8.3 (blob): ainda lida; vira texto na próxima gravação.
+        n = contratos::TAM_REGISTRO;
+        e = nvs_get_blob(h_, Chave(vaga).t, b, &n);
         if (e == ESP_ERR_NVS_NOT_FOUND) return Leitura::Vazia;
         return e == ESP_OK && n == contratos::TAM_REGISTRO ? Leitura::Boa : Leitura::Falhou;
     }
     bool gravar(int vaga, const uint8_t b[contratos::TAM_REGISTRO]) override {
-        return valeu(nvs_set_blob(h_, Chave(vaga).t, b, contratos::TAM_REGISTRO));
+        char hex[TAM_TEXTO];
+        for (int i = 0; i < contratos::TAM_REGISTRO; i++) std::snprintf(hex + 2 * i, 3, "%02x", unsigned(b[i]));
+        return valeu(nvs_set_str(h_, Chave(vaga).t, hex));
     }
     int ler_ativo() override {
         int32_t v = -1;
@@ -48,6 +59,16 @@ public:
     bool limpar() { return valeu(nvs_erase_all(h_)); }
 
 private:
+    static constexpr int TAM_TEXTO = 2 * contratos::TAM_REGISTRO + 1;
+    static int digito(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
+    static bool de_hex(const char* hex, uint8_t* b) {
+        for (int i = 0; i < contratos::TAM_REGISTRO; i++) {
+            const int alto = digito(hex[2 * i]), baixo = digito(hex[2 * i + 1]);
+            if (alto < 0 || baixo < 0) return false;
+            b[i] = uint8_t(alto << 4 | baixo);
+        }
+        return true;
+    }
     struct Chave {
         char t[16];
         explicit Chave(int vaga) { std::snprintf(t, sizeof(t), "r%d", vaga); }
@@ -126,7 +147,8 @@ void encher_teste() {
 }
 
 // Regrava sem parar, para a energia ser cortada no meio. A tela fica parada de propósito.
-void tortura() {
+// Com poucas vagas o mesmo registro é regravado várias vezes seguidas, o caso mais perigoso.
+void tortura(int vagas) {
     if (teste->quantos() != MAX_REGISTROS) {
         ESP_LOGW(TAG, "Primeiro: colecao teste");
         return;
@@ -136,9 +158,10 @@ void tortura() {
     for (int i = 0; i < MAX_REGISTROS; i++)
         if (teste->em(i)->data > rodada) rodada = teste->em(i)->data;
     for (uint32_t n = 1;; n++) {
-        const int vaga = int(esp_random() % MAX_REGISTROS);
+        const int vaga = int(esp_random() % uint32_t(vagas));
         if (!teste->mudar(vaga, de_teste(vaga, ++rodada))) return;
-        if (n % 100 == 0) ESP_LOGI(TAG, "Tortura: %lu gravacoes", (unsigned long)n);
+        if (n % 100) continue;  // quase sem pausa: a queda cai no meio de uma gravação
+        ESP_LOGI(TAG, "Tortura: %lu gravacoes", (unsigned long)n);
         vTaskDelay(1);
     }
 }
@@ -207,7 +230,7 @@ void comando(const char* args, const nebulosa::Nascido& atual) {
     int n = 0;
     if (!*args) {
         resumo("Constelacao", *minha);
-        ESP_LOGI(TAG, "colecao lista | guardar (o bichinho da tela) | ativar <n> | teste | conferir | tortura | limpar (so o teste)");
+        ESP_LOGI(TAG, "colecao lista | guardar (o bichinho da tela) | ativar <n> | teste | conferir | tortura [vagas] | limpar (so o teste)");
         return;
     }
     if (std::strcmp(args, "lista") == 0) return listar();
@@ -223,7 +246,8 @@ void comando(const char* args, const nebulosa::Nascido& atual) {
     }
     if (std::strcmp(args, "teste") == 0) return encher_teste();
     if (std::strcmp(args, "conferir") == 0) return conferir_teste();
-    if (std::strcmp(args, "tortura") == 0) return tortura();
+    if (std::strcmp(args, "tortura") == 0) return tortura(MAX_REGISTROS);
+    if (std::sscanf(args, "tortura %d", &n) == 1 && n >= 1 && n <= MAX_REGISTROS) return tortura(n);
     if (std::strcmp(args, "limpar") == 0) {
         flash_teste.limpar();
         teste->carregar();

@@ -2,9 +2,16 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.8.3 — em teste, com pendência (Constelação guardada na placa)
+## 2.0.0-etapa.8.4 — em teste, com pendência (registro que sumia na queda de energia)
 
-- A coleção fica numa área só dela da flash, até 300 registros, e aguenta reinício no meio da gravação (27 de 27). Comando `colecao`.
+- Corrigido: na 8.3, um registro guardado podia sumir se a placa reiniciasse no meio da gravação (4 de 80 quedas no teste pesado). Agora cada registro é um item só na memória: 166 quedas, nenhuma perda. A causa está no `HANDOFF.md`.
+- `colecao tortura [vagas]`: regrava poucas vagas, o caso mais perigoso.
+- Testado: PC (todos os testes) e Waveshare. A dev240 compilou, mas não foi gravada.
+- **Pendência:** a trava no reinício apareceu de novo (no 166º); causa em aberto. Falta cortar a energia de verdade.
+
+## 2.0.0-etapa.8.3 — substituída pela 8.4 (Constelação guardada na placa)
+
+- A coleção fica numa área só dela da flash, até 300 registros. Comando `colecao`.
 - Mapa da flash próprio (`partitions.csv`); o bichinho de teste guardado não se perde.
 - **Pendência:** num dos reinícios do teste a placa não voltou sozinha; causa em investigação (ver `HANDOFF.md`). Falta cortar a energia de verdade.
 
