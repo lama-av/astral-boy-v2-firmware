@@ -512,7 +512,7 @@ void ajuda() {
                   "testar ouvidos (ele escuta a propria musica)");
     ESP_LOGI(TAG, "Bichinho: nascer (mostra) | nascer <codigo> [arquetipo] [edicao] | nascer novo | nascer padrao | nativo (o codigo desta placa) | colecao%s",
              TESTE_NASCER_NO_BOOT ? " | segurar o BOOT = bichinho novo" : "");
-    ESP_LOGI(TAG, "Movimento: movimento (numeros do sensor) | calibrar | cair | virar | sacudir | chacoalhar | "
+    ESP_LOGI(TAG, "Movimento: movimento (numeros do sensor) | calibrar | cair | virar | levantar | ociosa | sacudir | chacoalhar | "
                   "gravidade");
     listar_poses();
 }
@@ -588,6 +588,12 @@ void gesto(movimento::Gesto g, double agora) {
         case movimento::Gesto::Caiu: comp->evento(Evento::Queda, agora); break;
         case movimento::Gesto::Batida: comp->evento(Evento::Cutucada, agora); break;
         case movimento::Gesto::Virou: comp->evento(Evento::Virado, agora); break;
+        case movimento::Gesto::Levantou: {  // mostra a hora, se o toy souber e estiver no rosto
+            tm d;
+            if (nav.lugar().tela == telas::Tela::Rosto && !nav.em_troca() && hora::agora(d))
+                nav.ir(telas::Tela::Relogio, agora);
+            break;
+        }
         case movimento::Gesto::Nada: break;
     }
 }
@@ -666,6 +672,10 @@ void ler_comandos(double agora) {
         } else if (std::strcmp(cmd, "virar") == 0) {
             virado_teste = !virado_teste;
             if (virado_teste) gesto(movimento::Gesto::Virou, agora);
+        } else if (std::strcmp(cmd, "levantar") == 0) {
+            gesto(movimento::Gesto::Levantou, agora);
+        } else if (std::strcmp(cmd, "ociosa") == 0) {
+            c.ociosa(agora);
         } else if (std::strcmp(cmd, "sacudir") == 0) {
             chacoalhar(agora);
             gesto(movimento::Gesto::Sacudiu, agora);
@@ -968,6 +978,7 @@ extern "C" void app_main(void) {
             t_animar = t_desenho = t_espera = t_cantos = t_conversao = 0;
             ultimo_aviso = esp_timer_get_time();
         }
+        if (tm d; hora::agora(d)) comp->noite(d.tm_hour >= 21 || d.tm_hour < 6);
         comp->passo(agora);
         if (nav.lugar().tela == telas::Tela::Rosto) {  // nas outras telas ele espera parado
             forcas_da_fisica(agora, std::fmin(.05f, float(t0 - ultimo) / 1e6f));

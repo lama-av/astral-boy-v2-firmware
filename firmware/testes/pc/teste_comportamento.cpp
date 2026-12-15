@@ -157,21 +157,43 @@ int main() {
         confere(!m.c.com_saudade() && m.rosto() == "carinho", "carinho: 'voce voltou!' (carinho)", m.rosto());
     }
     {
-        std::printf("vida propria (v1)\n");
+        std::printf("animacoes ociosas\n");
         Mundo m;
+        m.c.ao_tocar([](sons::Som) { falhas++; });  // nenhuma toca som
         mostrar_avisos = false;
-        int trocas = 0;
-        std::string antes = m.rosto();
-        for (int i = 0; i < 30 * 600; i++) {
-            m.anda(1.0 / 30);
-            if (m.rosto() != antes) {
-                trocas++;
-                antes = m.rosto();
+        int vezes = 0, repetidas = 0, tipos[4] = {}, menos = 99;
+        double em = 0;
+        auto antes = Comportamento::Ociosa::Nada;
+        std::string rosto = m.rosto();
+        for (int bloco = 0; bloco < 4; bloco++) {  // 4 vezes 5 min
+            int aqui = 0;
+            for (int i = 0; i < 30 * 300; i++) {
+                m.anda(1.0 / 30);
+                const std::string novo = m.rosto();
+                if (novo != rosto && novo != "neutro") {
+                    const auto o = m.c.ultima_ociosa();
+                    repetidas += o == antes;
+                    antes = o;
+                    tipos[int(o)]++;
+                    aqui++;
+                    em = m.agora;
+                }
+                rosto = novo;
             }
+            vezes += aqui;
+            menos = aqui < menos ? aqui : menos;
         }
         mostrar_avisos = true;
-        confere(trocas >= 10 && trocas <= 40, "10 min parado: olha em volta, boceja ou assobia de vez em quando",
-                std::to_string(trocas / 2) + " vezes");
+        confere(menos >= 5 && em > 0, "5 min parado: pelo menos 5 ociosas", "no pior de 4, " + std::to_string(menos));
+        confere(repetidas == 0, "nunca a mesma duas vezes seguidas", std::to_string(vezes) + " ociosas");
+        confere(tipos[1] && tipos[2] && tipos[3], "as tres aparecem",
+                std::to_string(tipos[1]) + " olhar, " + std::to_string(tipos[2]) + " bocejo, " + std::to_string(tipos[3]) + " cantarolar");
+        while (m.c.ultima_ociosa() != Comportamento::Ociosa::Cantarolar) m.c.ociosa(m.agora);
+        m.anda(1);
+        confere(m.anim.dancando() && m.rosto() == "feliz", "cantarolar: balanca com a cara feliz", m.rosto());
+        m.toca(.1);
+        m.anda(.5);
+        confere(!m.anim.dancando() && m.rosto() == "curioso", "cutucou: para de cantarolar e reage", m.rosto());
     }
     {
         std::printf("pose fixa (comando pose)\n");

@@ -30,6 +30,7 @@ const char* nome(Gesto g) {
         case Gesto::Caiu: return "caiu";
         case Gesto::Batida: return "batida";
         case Gesto::Virou: return "virou";
+        case Gesto::Levantou: return "levantou";
     }
     return "?";
 }
@@ -233,6 +234,25 @@ Gesto Movimento::amostra(const Amostra& s, double agora) {
         if (bruco_ && peso_[2] > BRUCO_Z + .2f) {
             bruco_ = false;
             avisar("Movimento: desvirou a tela");
+        }
+    }
+
+    // LEVANTOU: de baixo para a frente do rosto
+    if (peso_[1] < (abaixado_desde_ < 0 ? ABAIXADO_Y : ABAIXADO_Y + .2f) && peso_[2] < ABAIXADO_Z) {
+        if (abaixado_desde_ < 0) abaixado_desde_ = agora;
+        if (agora - abaixado_desde_ >= ABAIXADO_TEMPO) abaixado_em_ = agora;
+        olhando_desde_ = -1;
+    } else {
+        abaixado_desde_ = -1;
+        const bool olhando = peso_[1] > OLHANDO_Y && std::fabs(peso_[0]) < OLHANDO_X && agitacao_ < OLHANDO_QUIETO;
+        if (!olhando) olhando_desde_ = -1;
+        else if (olhando_desde_ < 0) olhando_desde_ = agora;
+        if (abaixado_em_ >= 0 && olhando && agora - olhando_desde_ >= OLHANDO_TEMPO) {
+            const double levou = olhando_desde_ - abaixado_em_;
+            abaixado_em_ = -1;
+            const bool vale = levou <= LEVANTAR_TEMPO && agora - ultimo_sacudir_ > 5;
+            avisar("Movimento: levantou em %.1f s%s", levou, vale ? "" : " (nao conta: devagar ou tonto)");
+            if (vale && g == Gesto::Nada) g = Gesto::Levantou;
         }
     }
 

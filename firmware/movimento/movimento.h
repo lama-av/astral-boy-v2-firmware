@@ -14,6 +14,8 @@
 //  - CAIU: queda livre (quase sem peso) por 80 ms.
 //  - BATIDA: um tranco curto e isolado (bater de leve no aparelho), com sossego antes e depois.
 //  - VIROU: de cabeça para baixo (mais de 135 graus) por 1 s.
+//  - LEVANTOU: estava abaixado (pendurado na mão, de lado ou de bruços) por 1 s e veio rápido para
+//    a frente do rosto, onde parou: é para ver a hora. Pegar da mesa, com a tela para cima, não conta.
 //  - TELA PARA BAIXO: deitado com o vidro na mesa, imóvel, por 2 s.
 //
 // Eixos da TELA: x para a direita, y para cima, z saindo da tela. Parado em pé, o sensor lê
@@ -31,7 +33,7 @@ struct Amostra {
     float gx, gy, gz;  // giro em graus por segundo
 };
 
-enum class Gesto { Nada, Sacudiu, Caiu, Batida, Virou };
+enum class Gesto { Nada, Sacudiu, Caiu, Batida, Virou, Levantou };
 const char* nome(Gesto g);
 
 // Para cada eixo da tela (x, y, z): qual eixo do sensor (1, 2 ou 3) e o sinal. {1, 2, 3} = igual.
@@ -99,6 +101,15 @@ public:
     static constexpr float BRUCO_QUIETO = .04f;     // g: na mesa; na mão sempre treme mais
     static constexpr double BRUCO_TEMPO = 2;        // s
 
+    static constexpr float ABAIXADO_Y = .2f;        // g: menos que isso no y = não está de frente para ninguém
+    static constexpr float ABAIXADO_Z = .7f;        // g: mais que isso = deitado com a tela para cima
+    static constexpr double ABAIXADO_TEMPO = 1;     // s
+    static constexpr float OLHANDO_Y = .5f;         // g: de frente para o rosto, até uns 60 graus deitado
+    static constexpr float OLHANDO_X = .5f;         // g: até 30 graus de lado
+    static constexpr float OLHANDO_QUIETO = .25f;   // g de agitação
+    static constexpr double OLHANDO_TEMPO = .2;     // s parado na frente do rosto
+    static constexpr double LEVANTAR_TEMPO = 1.8;   // s de sair de baixo até parar
+
 private:
     void avisar(const char* fmt, ...) const;
 
@@ -135,6 +146,7 @@ private:
     bool virado_ = false;
     double bruco_desde_ = -1;
     bool bruco_ = false;
+    double abaixado_desde_ = -1, abaixado_em_ = -1, olhando_desde_ = -1;
     double prox_numeros_ = 0;
 };
 

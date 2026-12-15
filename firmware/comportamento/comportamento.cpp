@@ -74,6 +74,7 @@ void Comportamento::avisar(const char* fmt, ...) const {
 
 void Comportamento::reagir(int pose, double segundos, double agora, const char* texto) {
     if (pose < 0) return;
+    ociosa_ = Ociosa::Nada;
     reacao_ = pose;
     reacao_ate_ = agora + segundos;
     if (fixa_ < 0) anim_.escolher_pose(pose);
@@ -253,6 +254,24 @@ void Comportamento::entradas(bool toque, double agora) {
     toque_.antes = toque;
 }
 
+void Comportamento::ociosa(double agora) {
+    const float r = limitar(b_.pers.restless, 0, 1);
+    float peso[4] = {0, .5f + r, (1.5f - r) * (noite_ ? 2.f : 1.f), humor_ >= 60 ? .5f + humor_ / 100 : 0};
+    peso[int(ultima_ociosa_)] = 0;
+    float s = sortear() * (peso[1] + peso[2] + peso[3]);
+    int k = 1;
+    while (k < 3 && (peso[k] <= 0 || s >= peso[k])) s -= peso[k++];
+    if (peso[k] <= 0) k = peso[1] > 0 ? 1 : 2;
+    const Ociosa o = Ociosa(k);
+    if (o == Ociosa::Olhar) reagir(p_curioso_, 5.6, agora, "ocioso: olhando em volta");
+    if (o == Ociosa::Bocejo) reagir(p_sono_, 3, agora, "ocioso: bocejo");
+    if (o == Ociosa::Cantarolar) reagir(p_feliz_, 6, agora, "ocioso: cantarolando");
+    ociosa_ = ultima_ociosa_ = o;
+    ociosa_em_ = agora;
+    olhada_ = -1;
+    lado_ = sortear() < .5f ? -1.f : 1.f;
+}
+
 void Comportamento::passo(double agora) {
     const double dt = ultimo_passo_ < 0 ? 0 : agora - ultimo_passo_;
     ultimo_passo_ = agora;
@@ -270,21 +289,19 @@ void Comportamento::passo(double agora) {
         reagir(p_saudade_, 6, agora, "Cade voce? To com saudade...");
     }
 
-    // v1 MaybeIdleAnimation(): de vez em quando, parado e tranquilo, olha em volta, boceja ou assobia
+    // v1 MaybeIdleAnimation(): de vez em quando, parado e tranquilo, faz uma coisinha sozinho
     if (agora >= prox_vida_) {
-        prox_vida_ = agora + 40 + sortear() * 50;  // a cada 40 a 90 s
-        const bool reagindo = reacao_ >= 0 && agora < reacao_ate_;
-        if (!reagindo && fixa_ < 0 && !saudade_ && humor_ >= 30) {
-            const int n = humor_ >= 60 ? 3 : 2;
-            const int k = int(sortear() * n);
-            if (k == 0) {
-                reagir(p_curioso_, 4, agora, "vida propria: olhando em volta");
-                anim_.olhar_para(sortear() < .5f ? -.8f : .8f, sortear() * .6f - .3f, 2);
-            } else if (k == 1) {
-                reagir(p_sono_, 3, agora, "vida propria: bocejo");
-            } else {
-                reagir(p_feliz_, 3, agora, "vida propria: assobiando");
-            }
+        prox_vida_ = agora + 20 + sortear() * 40;  // a cada 20 a 60 s
+        const bool ocupado = (reacao_ >= 0 && agora < reacao_ate_) || dancando(agora);
+        if (!ocupado && fixa_ < 0 && !saudade_ && humor_ >= 30) ociosa(agora);
+    }
+    if (ociosa_ != Ociosa::Nada && dancando(agora)) ociosa_ = Ociosa::Nada, reacao_ate_ = agora;  // música de verdade
+    if (ociosa_ == Ociosa::Olhar && agora < reacao_ate_) {  // um lado, o alto, o outro lado, o meio
+        static constexpr float OLHADAS[4][2] = {{.85f, .1f}, {.3f, -.6f}, {-.85f, .05f}, {0, 0}};
+        const int k = int((agora - ociosa_em_) / 1.4);
+        if (k != olhada_ && k < 4) {
+            olhada_ = k;
+            anim_.olhar_para(lado_ * OLHADAS[k][0], OLHADAS[k][1], 1.5f);
         }
     }
 
@@ -298,6 +315,8 @@ void Comportamento::passo(double agora) {
     if (quer != anim_.pose()) anim_.escolher_pose(quer);
     if (danca)  // batida no relógio do animador
         anim_.dancar(danca_bpm_, anim_.tempo() + float(danca_batida_ - agora), float(danca_ate_ - agora));
+    else if (ociosa_ == Ociosa::Cantarolar && reagindo && reacao_ == p_feliz_ && fixa_ < 0)
+        anim_.dancar(76, anim_.tempo() + float(ociosa_em_ - agora), float(reacao_ate_ - agora));
     else if (anim_.dancando())
         anim_.parar_danca();
 }

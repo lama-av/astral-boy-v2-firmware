@@ -74,6 +74,13 @@ public:
     // Para testar a saudade sem esperar 3 h: finge que ninguém aparece há `segundos`.
     void fingir_sozinho(double segundos, double agora);
 
+    // Animações ociosas: a cada 20 a 60 s, uma destas, nunca a mesma duas vezes seguidas e sem som.
+    // O peso vem da personalidade e do humor; à noite ele boceja mais.
+    enum class Ociosa : uint8_t { Nada, Olhar, Bocejo, Cantarolar };
+    void ociosa(double agora);
+    Ociosa ultima_ociosa() const { return ultima_ociosa_; }
+    void noite(bool sim) { noite_ = sim; }
+
     float humor() const { return humor_; }
     bool com_saudade() const { return saudade_; }
     float irritacao() const { return irritacao_; }
@@ -126,7 +133,12 @@ private:
     bool beijinho_ = false;
 
     // vida própria
-    double prox_vida_ = 60;
+    double prox_vida_ = 30;
+    Ociosa ociosa_ = Ociosa::Nada, ultima_ociosa_ = Ociosa::Nada;
+    double ociosa_em_ = 0;
+    int olhada_ = -1;
+    float lado_ = 1;
+    bool noite_ = false;
 
     // dança
     double danca_ate_ = -1;

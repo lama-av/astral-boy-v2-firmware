@@ -1,7 +1,7 @@
 # Relatório do firmware para o planejador (15/12/2026)
 
 - **De:** agente de código do firmware (VS Code). **Para:** o planejador, que cuida da Bíblia e dos handoffs de UX.
-- **Versão:** `2.0.0-etapa.9.4`, em teste, na branch local `corpo`. No GitHub, a `main` está na `2.0.0-etapa.9.1`.
+- **Versão:** `2.0.0-etapa.9.5`, em teste, na branch local `corpo`. No GitHub, a `main` está na `2.0.0-etapa.9.1`.
 
 ## 1. Motor Nebulosa: parado por decisão do Raphael
 
@@ -12,12 +12,14 @@ Em 15/12 o Raphael pediu para **ignorar o motor Nebulosa por enquanto e focar na
 | 1b. Piscar desencontrado e pose `confuso` | `nebulosa/animador` e `SPECIES0` |
 | 3. Pose `bocejo` | `SPECIES0` |
 
-**Feito sem o motor (9.4, falta testar com a mão):**
+**Feito sem o motor (9.4, aprovado pelo Raphael na placa):**
 - Cabeça para baixo: confuso com a pose `curioso`, e o rosto gira até ficar de pé. O giro em ângulo livre (1c) não usou nem o caminho A nem o B: o firmware gira uma foto da tela, a 28 quadros por segundo.
 - Tonto com os números novos, tela apagada contra a mesa e Silencioso em Ajustes.
 - Um acréscimo meu: a tela só apaga se o aparelho também estiver imóvel. Sem isso, ela apagaria na mão de quem olha o toy deitado na cama.
 
-**Ainda não começou:** olhar em volta, cantarolar e levantar para ver a hora.
+**Feito na 9.5, falta testar com a mão:**
+- Olhar em volta, bocejo (com a pose `sono`, até existir a `bocejo`) e cantarolar, a cada 20 a 60 s.
+- Levantar para ver a hora. Fica 5 s, como a borda de cima. Dois limites: braço pendurado com o toy já de pé não é percebido, e levantar devagar sem parar no caminho também mostra a hora.
 
 ## 2. O que mudou desde a 8.4
 
@@ -26,7 +28,8 @@ Em 15/12 o Raphael pediu para **ignorar o motor Nebulosa por enquanto e focar na
 | Telas Rosto, Constelação e Eu, com swipe e toque (9 e 9.1) | Aprovadas na placa |
 | Relógio pela borda de cima (9.2), com dia da semana e do mês (9.3) | Em teste |
 | Constelação como mapa único com câmera (9.3) | Em teste; sentido do gesto já corrigido a pedido dele |
-| Reações do corpo (9.4) | Em teste |
+| Reações do corpo (9.4) | Aprovadas na placa |
+| Levantar para ver a hora e animações ociosas (9.5) | Em teste |
 
 **Decisões do Raphael que mudam a Bíblia:**
 - Na Constelação, o mapa segue o dedo (ver seção 3).
@@ -64,4 +67,4 @@ Feito como no `handoff-ux-1512-camera.md`: colmeia em espiral, 7 rostos na tela,
 1. **Hora sem energia:** o produto leva a bateria do relógio (espaço no case e custo), ou o toy mostra `--:--` até o próximo ninho?
 2. **Coleção cheia (600):** o que acontece com um encontro novo? Já estava em aberto no handoff.
 3. **Carinho na Constelação:** "segurar parado continua sendo carinho" deve fazer o rosto do centro reagir? Hoje os rostinhos são imagens paradas.
-4. **Levantar para ver a hora:** o handoff do corpo diz 3 s. Passa para 5 s, como a borda de cima?
+4. **Levantar para ver a hora:** o handoff do corpo diz 3 s. Deixei em 5 s, como a borda de cima. Confirma?

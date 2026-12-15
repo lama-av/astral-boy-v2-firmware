@@ -6,7 +6,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.9.4`, **em teste**: reações do corpo (cabeça para baixo, tela na mesa, tonto, Silencioso). Branch local `corpo`, não publicada; ela inclui a `relogio` (9.2 a 9.3.1, também em teste). A `main` do GitHub está na `2.0.0-etapa.9.1`, aprovada em 15/12/2026.
+- **Versão:** `2.0.0-etapa.9.5`, **em teste**: levantar para ver a hora e animações ociosas. Branch local `corpo`, não publicada; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.1`, aprovada em 15/12/2026.
 - **Antes:** `2.0.0-etapa.8.4`, **aprovada pelo Raphael em 15/12/2026** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Já na `main`; falta a tag.
 - **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
@@ -17,6 +17,11 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Repositório da Nebulosa:** exportadores na branch local `toy/exportador` (editor 0.15.0, commit `ffe7440`; 0.14.0 era `0f927a9`; 0.13.0 era `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
 - **Respostas do coder da Nebulosa (10/12/2026)** ao `docs/handout-para-coder-nebulosa.md`: (1) trazer `firmware/nebulosa/` para o `core/` da Nebulosa: sim, e **o Raphael autorizou em 10/12/2026, nos dois repositórios** (o firmware continua com a cópia dele até a Nebulosa ter uma tag com o `core/`; aí troca, rodando o teste dourado antes); (2) teste dourado: por enquanto fica com o editor, que guarda o arquivo dos 1.003 bichinhos e o `tools/verificar.mjs` passa a comparar com ele (o C++ lê o mesmo arquivo depois). Se o firmware exportar o `dourado_sorteio.txt` de novo, a cópia da Nebulosa precisa ser a mesma; (3) pacote em binário: ainda não, decide com o planejador do web app quando o site precisar; (4) `toy/exportador` na `main`: **publicada a pedido do Raphael em 10/12/2026** (commit `bd25ec1` na `main` da Nebulosa, enviado ao GitHub; o editor no GitHub Pages passa a ser a 0.15.0). Tags `v0.13.0`, `v0.14.0` e `v0.15.0` criadas e enviadas a pedido do Raphael em 10/12/2026; o firmware usa a Nebulosa `v0.15.0`.
 
+### Levantar e ociosas (2.0.0-etapa.9.5)
+
+- **Levantar:** `Gesto::Levantou` em `movimento/`, constantes `ABAIXADO_*`, `OLHANDO_*` e `LEVANTAR_TEMPO`. O monitor mostra `levantou em X s` a cada vez, para calibrar. Limites: braço pendurado com o toy já de pé não é percebido (o peso não muda de lado); levantar devagar, sem parar no caminho, também mostra a hora.
+- **Ociosas:** `Comportamento::ociosa`. Bocejo usa a pose `sono` até existir a `bocejo`; cantarolar usa `feliz` com o balanço da dança. Nada do motor mudou.
+
 ### Reações do corpo (2.0.0-etapa.9.4)
 
 - **Fonte:** `docs/origem/handoff-ux-1512-corpo.md`, só o que não mexe no motor. Vale sobre a "Etapa 7" abaixo no sacudir, no virar e no silencioso.
@@ -24,7 +29,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Imagem de pé:** em `main.cpp`, `de_ponta` inverte a ordem dos pixels do quadro pronto, o toque e as forças da física. A animação (`meia_volta`) gira uma foto da tela com `telas::girar`; o motor não muda. Virado, o rosto cai de 30 para 25 quadros por segundo.
 - **Tela apagada:** só desliga a luz (`placa::luz`) e para de desenhar. O chip continua ligado; a economia de bateria não foi medida.
 - **Silencioso:** NVS `ajustes`/`silencioso`. Vale para todos os bichinhos.
-- **Falta:** testar com a mão; pose `confuso` e piscar desencontrado (motor parado); olhar em volta e cantarolar; levantar para ver a hora (precisa calibrar com o movimento do Raphael).
+- **Falta:** pose `confuso` e piscar desencontrado (motor parado).
 
 ### Mapa da Constelação (2.0.0-etapa.9.3)
 

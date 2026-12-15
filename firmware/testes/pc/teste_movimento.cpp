@@ -191,6 +191,40 @@ void testar_gestos() {
         confere(!r.m.tela_para_baixo(), "na mao, olhando deitado na cama: nao apaga");
     }
     {
+        // LEVANTOU: de uma posição abaixada até a frente do rosto (45 graus deitado), em `dura` s
+        const auto levantar = [](float x, float y, float z, double dura) {
+            Rodada r;
+            r.rodar(2, [=](double, float* v) { v[0] = x, v[1] = y, v[2] = z; });
+            r.rodar(dura + 2, [=](double t, float* v) {
+                const float k = float(std::fmin(t / dura, 1.));
+                v[0] = x * (1 - k), v[1] = y + (.75f - y) * k, v[2] = z + (.66f - z) * k + (k < 1 ? .3f : 0);
+            });
+            return r;
+        };
+        for (const auto& c : {std::vector<float>{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, -1}}) {
+            const Rodada r = levantar(c[0], c[1], c[2], .6);
+            confere(r.contar(Gesto::Levantou) == 1, "levantar em 0,6 s: ve a hora", r.lista());
+        }
+        {
+            Rodada m;
+            m.rodar(2, [](double, float* v) { v[0] = 0, v[1] = 0, v[2] = -1; });
+            m.rodar(3, [](double, float* v) { v[0] = .88f, v[1] = .45f, v[2] = .1f; });
+            m.rodar(2, em_pe);
+            confere(m.contar(Gesto::Levantou) == 0, "parou 3 s no meio do caminho: nada", m.lista());
+        }
+        confere(levantar(0, 0, 1, .6).contar(Gesto::Levantou) == 0, "pegar da mesa, tela para cima: nada");
+        Rodada r;
+        // andar 1 min com o braco para baixo, balancando 25 graus, com o baque dos passos
+        for (const float lado : {0.f, 1.f})
+            r.rodar(60, [=](double t, float* v) {
+                const double ang = 25 * PI / 180 * std::sin(2 * PI * t), p = std::fmod(t * 2, 1.);
+                const float g = float(1 + .6 * std::exp(-std::pow((p - .2) / .06, 2)) - .1);
+                v[0] = float(lado * g * std::cos(ang)), v[1] = float((lado - 1) * g * std::cos(ang));
+                v[2] = float(g * std::sin(ang));
+            });
+        confere(r.contar(Gesto::Levantou) == 0, "andar 2 min com o braco para baixo: nao mostra a hora", r.lista());
+    }
+    {
         // CHACOALHANDO (soltar as peças do rosto): só no vai e volta
         Rodada r;
         r.rodar(2, em_pe);
