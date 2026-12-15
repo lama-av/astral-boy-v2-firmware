@@ -1,7 +1,7 @@
 # Relatório do firmware para o planejador (15/12/2026)
 
 - **De:** agente de código do firmware (VS Code). **Para:** o planejador, que cuida da Bíblia e dos handoffs de UX.
-- **Versão:** `2.0.0-etapa.9.5`, em teste, na branch local `corpo`. No GitHub, a `main` está na `2.0.0-etapa.9.1`.
+- **Versão:** `2.0.0-etapa.9.5.1`, em teste, na branch local `corpo`. No GitHub, a `main` está na `2.0.0-etapa.9.1`.
 
 ## 1. Motor Nebulosa: parado por decisão do Raphael
 
@@ -17,7 +17,7 @@ Em 15/12 o Raphael pediu para **ignorar o motor Nebulosa por enquanto e focar na
 - Tonto com os números novos, tela apagada contra a mesa e Silencioso em Ajustes.
 - Um acréscimo meu: a tela só apaga se o aparelho também estiver imóvel. Sem isso, ela apagaria na mão de quem olha o toy deitado na cama.
 
-**Feito na 9.5, falta testar com a mão:**
+**Feito na 9.5, aprovado pelo Raphael na placa:**
 - Olhar em volta, bocejo (com a pose `sono`, até existir a `bocejo`) e cantarolar, a cada 20 a 60 s.
 - Levantar para ver a hora. Fica 5 s, como a borda de cima. Dois limites: braço pendurado com o toy já de pé não é percebido, e levantar devagar sem parar no caminho também mostra a hora.
 
@@ -29,7 +29,7 @@ Em 15/12 o Raphael pediu para **ignorar o motor Nebulosa por enquanto e focar na
 | Relógio pela borda de cima (9.2), com dia da semana e do mês (9.3) | Em teste |
 | Constelação como mapa único com câmera (9.3) | Em teste; sentido do gesto já corrigido a pedido dele |
 | Reações do corpo (9.4) | Aprovadas na placa |
-| Levantar para ver a hora e animações ociosas (9.5) | Em teste |
+| Levantar para ver a hora e animações ociosas (9.5) | Aprovados na placa |
 
 **Decisões do Raphael que mudam a Bíblia:**
 - Na Constelação, o mapa segue o dedo (ver seção 3).

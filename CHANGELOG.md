@@ -2,12 +2,16 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.9.5 — em teste (levantar para ver a hora, animações ociosas)
+## 2.0.0-etapa.9.5.1 — em teste (limpeza do fantasma)
+
+- Comando `limpar <minutos>` (30 se não disser): chiado preto e branco na tela toda e, no fim, um cinza-escuro liso até um toque. Serve para tentar tirar a marca do bichinho e para saber se ela está no vidro. O efeito ainda não foi confirmado.
+
+## 2.0.0-etapa.9.5 — aprovada pelo Raphael em 15/12/2026 (levantar para ver a hora, animações ociosas)
 
 - **Levantar para ver a hora:** toy abaixado por 1 s e trazido rápido para a frente do rosto = o relógio desce e some em 5 s. Só no Rosto e se o toy souber a hora. Pegar da mesa com a tela para cima não conta, nem logo depois de ficar tonto.
 - **Animações ociosas:** a cada 20 a 60 s (era 40 a 90), olha em volta, boceja ou cantarola, nunca a mesma duas vezes seguidas e sem som. O peso vem da personalidade e do humor; das 21h às 6h ele boceja mais.
 - Comandos: `levantar`, `ociosa`.
-- Testado no PC (sensor simulado: 4 jeitos de levantar, 2 min andando sem disparar; 20 min parado, com pelo menos 7 ociosas a cada 5 min) e na Waveshare pelo monitor serial. **Falta testar com a mão:** o gesto de levantar pode precisar de ajuste. A dev240 compilou, mas não foi gravada.
+- Testado no PC (sensor simulado: 4 jeitos de levantar, 2 min andando sem disparar; 20 min parado, com pelo menos 7 ociosas a cada 5 min) e na Waveshare pelo monitor serial. Testado pelo Raphael: tudo funcionando. A dev240 compilou, mas não foi gravada.
 
 ## 2.0.0-etapa.9.4 — aprovada pelo Raphael em 15/12/2026 (reações do corpo)
 

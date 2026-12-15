@@ -355,6 +355,37 @@ void testar_vidro() {
     ESP_LOGI(TAG, "Vidro: fim");
 }
 
+// Limpeza longa do fantasma: cada ponto pula entre preto e branco, sempre metade do tempo em cada um.
+// Acaba num cinza-escuro liso, que fica até um toque: marca que aparecer ali está no vidro.
+void limpar_vidro(int minutos) {
+    const size_t n = size_t(placa::largura()) * placa::altura();
+    int px, py;
+    ESP_LOGI(TAG, "Limpar: %d min de chiado (segurar o dedo na tela pula para o cinza)", minutos);
+    const int64_t ini = esp_timer_get_time(), fim = ini + int64_t(minutos) * 60000000;
+    for (int k = 0, dito = 0, dedo = 0; esp_timer_get_time() < fim && dedo < 20; k++) {
+        if (k % 16 == 0) {
+            uint32_t r = 0;
+            for (size_t i = 0; i < n; i++, r >>= 1) {
+                if (i % 32 == 0) r = esp_random();
+                foto[0][i] = r & 1 ? 0xFFFF : 0;
+                foto[1][i] = uint16_t(~foto[0][i]);
+            }
+        }
+        placa::enviar_quadro(foto[k & 1]);
+        dedo = placa::toque(px, py) ? dedo + 1 : 0;
+        if (const int m = int((esp_timer_get_time() - ini) / 60000000); m > dito)
+            ESP_LOGI(TAG, "Limpar: %d de %d min", dito = m, minutos);
+        vTaskDelay(1);
+    }
+    for (size_t i = 0; i < n; i++) foto[0][i] = 0x0421;  // cinza-escuro, bytes trocados
+    placa::enviar_quadro(foto[0]);
+    ESP_LOGI(TAG, "Limpar: cinza-escuro liso. Da para ver o bichinho? Toque na tela para sair.");
+    while (placa::toque(px, py)) vTaskDelay(pdMS_TO_TICKS(50));
+    while (!placa::toque(px, py)) vTaskDelay(pdMS_TO_TICKS(50));
+    while (placa::toque(px, py)) vTaskDelay(pdMS_TO_TICKS(50));
+    ESP_LOGI(TAG, "Limpar: fim");
+}
+
 // O dedo no vidro. Devolve true se ele está fazendo carinho no bichinho.
 bool dedo(double agora) {
     using telas::Tela;
@@ -432,6 +463,10 @@ bool comando_telas(const char* cmd, double agora) {
         if (!pintor || nav.em_troca() || nav.lugar().tela != Tela::Rosto) ESP_LOGW(TAG, "Volte antes ao rosto (tela rosto)");
         else testar_vidro();
     }
+    else if (e("limpar") || std::sscanf(cmd, "limpar %d", &n) == 1) {
+        if (!pintor || nav.em_troca() || nav.lugar().tela != Tela::Rosto) ESP_LOGW(TAG, "Volte antes ao rosto (tela rosto)");
+        else limpar_vidro(n >= 0 && n <= 240 && !e("limpar") ? n : 30);
+    }
     else if (e("usar")) usar_card(agora);
     else if (e("tela fica")) {
         nav.segurar(!nav.presa());
@@ -448,7 +483,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; silencioso; mesa");
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; silencioso; mesa");
     } else return false;
     return true;
 }

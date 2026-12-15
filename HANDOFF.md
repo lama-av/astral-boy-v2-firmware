@@ -6,7 +6,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.9.5`, **em teste**: levantar para ver a hora e animações ociosas. Branch local `corpo`, não publicada; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.1`, aprovada em 15/12/2026.
+- **Versão:** `2.0.0-etapa.9.5.1`, **em teste**: comando `limpar` contra o fantasma. A 9.5 (levantar para ver a hora e animações ociosas) foi **aprovada pelo Raphael em 15/12/2026**. Branch local `corpo`, não publicada; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.1`, aprovada em 15/12/2026.
 - **Antes:** `2.0.0-etapa.8.4`, **aprovada pelo Raphael em 15/12/2026** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Já na `main`; falta a tag.
 - **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
@@ -37,7 +37,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Código:** `telas/mapa.{h,cpp}` (espiral e direções), `Navegador::mover/camera`, `Pintor::constelacao` e `card`. `Gestos::Modo::Mapa` separa a borda lateral (troca de tela) do resto (câmera). Os rostinhos são feitos em 136 px e encolhidos ao colar, nos dois núcleos.
 - **Comandos (valem sobre os das seções seguintes):** `tela ...`, `swipe ...`, `camera <0 a 5>` (0 = direita, anti-horário), `card`, `usar`, `hora`, `vidro`.
 - **Cantos:** `placa::VIDRO_REDONDO` diz se o firmware pinta os cantos de preto (só na dev240).
-- **Fantasma, reaberto:** o Raphael ainda o vê, mais no relógio. Descartado: os comandos de início da tela são iguais aos do exemplo oficial da Waveshare (402 de 402). Suspeita: retenção no vidro. Próximo passo: ele olhar o teste `vidro`.
+- **Fantasma, reaberto:** o Raphael ainda o vê, mais no relógio. Descartado: os comandos de início da tela são iguais aos do exemplo oficial da Waveshare (402 de 402). Suspeita: retenção no vidro. O Raphael diz que aparece em tons escuros e parece queimado. Próximo passo: `limpar 30` e ele dizer se a marca aparece no cinza-escuro do fim. Se aparecer, está no vidro; aí pensar em prevenção (mexer o rosto uns pontos, apagar a tela sem uso) e comparar com outra unidade.
 - **Hora:** sobrevive a reinício, mas não a corte de energia: o PCF85063 volta parado em 01/01/2000 (lido na placa em 15/12/2026). A placa tem um conector para uma bateria recarregável só do relógio. Enquanto isso: `firmware/ferramentas/acertar-hora.bat`.
 - **Sentido:** na Constelação a câmera vai para o lado contrário ao do dedo (o mapa segue o dedo). Difere do handoff de UX, por decisão do Raphael.
 
