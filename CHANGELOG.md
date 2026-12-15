@@ -2,13 +2,13 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.9.1 — em teste (swipe e toque no vidro)
+## 2.0.0-etapa.9.1 — aprovada pelo Raphael em 15/12/2026 (swipe e toque no vidro)
 
 - Toda troca de tela agora é um swipe na direção do gesto; sai o "encolhe até um pontinho" da etapa 9. A tela segue o dedo; soltou cedo, ela volta.
 - Da lateral: Rosto, Constelação e Eu. De baixo, no rosto: o próximo bichinho seu. De cima: reservado para o relógio, ainda não faz nada.
 - Toque: cutuca no rosto, abre o card na Constelação, "usar rosto" no card. Deslizar ou segurar no meio do rosto continua sendo carinho.
 - Comandos: `swipe esquerda|direita|cima|baixo` no lugar de `borda`, `mais`, `menos` e `voltar`.
-- Testado no PC (dedo simulado) e na Waveshare pelo monitor serial: cerca de 33 quadros por segundo no swipe, depois de uns 50 ms para preparar as telas. **Falta testar com o dedo de verdade.** A dev240 compilou, mas não foi gravada.
+- Testado no PC (dedo simulado) e na Waveshare pelo monitor serial: cerca de 33 quadros por segundo no swipe, depois de uns 50 ms para preparar as telas. Testado com o dedo pelo Raphael: aprovado. A dev240 compilou, mas não foi gravada.
 
 ## 2.0.0-etapa.9 — estrutura aprovada pelo Raphael em 15/12/2026 (telas Constelação e Eu, pelo monitor)
 

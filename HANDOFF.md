@@ -6,7 +6,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.9.1`, **em teste**: telas com swipe e toque no vidro (ver "Telas" abaixo). Branch local `telas`, não publicada.
+- **Versão:** `2.0.0-etapa.9.1`, **aprovada pelo Raphael na placa em 15/12/2026**: telas com swipe e toque no vidro (ver "Telas" abaixo). Branch local `telas`, não publicada.
 - **Antes:** `2.0.0-etapa.8.4`, **aprovada pelo Raphael em 15/12/2026** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Branch local `constelacao-flash`, não publicada; falta a tag.
 - **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
@@ -22,7 +22,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Vale sobre a seção seguinte:** a troca por pontinho e os comandos `borda`, `mais`, `menos` e `voltar` saíram. Comandos agora: `tela ...`, `swipe esquerda|direita|cima|baixo`, `card <1 a 7>`, `usar`.
 - **Onde está:** `firmware/telas/navegador.{h,cpp}` (gestos, navegação e o deslizar, em C++ puro, testados no PC); `dedo()` e `desenhar_lugar()` em `main.cpp`. `placa::toque(x, y)` agora diz a posição; a dev240 diz sempre o meio.
 - **Como desliza:** a tela atual e a próxima viram duas fotos na PSRAM e o swipe só desliza as fotos. O rosto fica congelado durante o swipe.
-- **Falta testar:** dedo de verdade, sentido das coordenadas do touch, faixa de borda (55 px de 412).
+- **Testado com o dedo pelo Raphael:** aprovado. A faixa de borda (55 px de 412) ainda precisa ser conferida dentro do case.
 - **Combinado:** o Raphael vai trazer um pacote de fontes; a qualidade visual fica para depois.
 
 ### Telas (2.0.0-etapa.9)
