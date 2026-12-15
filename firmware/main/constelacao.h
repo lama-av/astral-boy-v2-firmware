@@ -5,8 +5,8 @@
 
 namespace constelacao {
 
-// PROPOSTA: o limite por aparelho ainda está em aberto; 300 é o número do portão do handoff.
-inline constexpr int MAX_REGISTROS = 300;
+inline constexpr int MAX_REGISTROS = 600;  // handoff-ux-1512-camera.md
+inline constexpr int MAX_TESTE = 300;       // a gaveta de teste divide a mesma flash
 
 // Abre a memória e carrega a coleção. false = sem coleção; o resto do toy funciona igual.
 // Nunca apaga nada sozinha, nem se a memória estiver estranha.

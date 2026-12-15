@@ -41,11 +41,11 @@ uint32_t utc() {
     return t >= time_t(MINIMO) ? uint32_t(t) : 0;
 }
 
-bool agora(int& h, int& m) {
+bool agora(tm& d) {
     const uint32_t s = utc();
     if (!s) return false;
-    const int do_dia = int(local(s) % 86400);
-    h = do_dia / 3600, m = do_dia / 60 % 60;
+    const time_t l = time_t(local(s));
+    gmtime_r(&l, &d);
     return true;
 }
 
@@ -76,13 +76,11 @@ void comando(const char* args) {
         ESP_LOGW(TAG, "Nao acertou. Use: hora <segundos Unix> <fuso em minutos>");
         return;
     }
-    if (!utc()) {
+    tm d;
+    if (!agora(d)) {
         ESP_LOGI(TAG, "O toy ainda nao sabe a hora");
         return;
     }
-    const time_t l = time_t(local(utc()));
-    tm d;
-    gmtime_r(&l, &d);
     ESP_LOGI(TAG, "%02d/%02d/%d %02d:%02d:%02d (fuso %d min)", d.tm_mday, d.tm_mon + 1, d.tm_year + 1900, d.tm_hour,
              d.tm_min, d.tm_sec, fuso);
 }

@@ -42,6 +42,6 @@ Para guardar uma cópia literal de um doc aqui, use o menu Exportar do doc (Mark
 | --- | --- | --- |
 | Medalhas ligadas a recursos cortados (Foco/pomodoro, Lunar) | Trocar por quê? | Rever a lista quando chegar na etapa de medalhas |
 | Viagem pelo espaço (passos) | Virou a Jornada do zodíaco (09/12, ver `toy.md`); entra no lançamento ou por atualização? | Por atualização, depois do lançamento |
-| Limite de bichinhos por aparelho | Quantos? | Medir na placa; o firmware usa 300 por enquanto |
+| Coleção cheia (600) | O que acontece com novos encontros? | Em aberto no `../origem/handoff-ux-1512-camera.md` |
 | Jornada depois do 12º | Recomeça? | Proposta: sim, com metas fixas |
 | Touch perto da borda | Ruído na 1.46C? | Medir na etapa 8 |

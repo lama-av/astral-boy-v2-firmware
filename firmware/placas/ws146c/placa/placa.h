@@ -9,6 +9,8 @@ namespace placa {
 // Tamanho da tela em pixels (ws146c: 412 x 412, redonda).
 int largura();
 int altura();
+// O vidro já é redondo: os cantos do quadro não aparecem, então não precisam ser pintados de preto.
+constexpr bool VIDRO_REDONDO = true;
 
 // Liga a tela e a luz de fundo. Chamar uma vez no começo.
 void iniciar();

@@ -86,12 +86,12 @@ NaFlash flash_real, flash_teste;
 Colecao* minha = nullptr;
 Colecao* teste = nullptr;
 
-Colecao* nova(NaFlash& f, const char* gaveta) {
+Colecao* nova(NaFlash& f, const char* gaveta, int max) {
     if (!f.abrir(gaveta)) return nullptr;
-    auto* v = static_cast<Vaga*>(heap_caps_malloc(sizeof(Vaga) * MAX_REGISTROS, MALLOC_CAP_SPIRAM));
+    auto* v = static_cast<Vaga*>(heap_caps_malloc(sizeof(Vaga) * size_t(max), MALLOC_CAP_SPIRAM));
     if (!v) return nullptr;
-    for (int i = 0; i < MAX_REGISTROS; i++) new (&v[i]) Vaga();
-    auto* c = new Colecao(f, v, MAX_REGISTROS);
+    for (int i = 0; i < max; i++) new (&v[i]) Vaga();
+    auto* c = new Colecao(f, v, max);
     c->carregar();
     return c;
 }
@@ -125,7 +125,7 @@ void conferir_teste() {
     teste->carregar();
     int certos = 0, errados = 0;
     uint32_t maior = 0;
-    for (int i = 0; i < MAX_REGISTROS; i++) {
+    for (int i = 0; i < MAX_TESTE; i++) {
         const Registro* r = teste->em(i);
         if (!r) continue;
         const Registro e = de_teste(i, r->data);
@@ -142,7 +142,7 @@ void encher_teste() {
     flash_teste.limpar();
     teste->carregar();
     const int64_t t = esp_timer_get_time();
-    for (int i = 0; i < MAX_REGISTROS; i++) {
+    for (int i = 0; i < MAX_TESTE; i++) {
         if (teste->adicionar(de_teste(i, 1)) != i) break;
         vTaskDelay(1);
     }
@@ -153,13 +153,13 @@ void encher_teste() {
 // Regrava sem parar, para a energia ser cortada no meio. A tela fica parada de propósito.
 // Com poucas vagas o mesmo registro é regravado várias vezes seguidas, o caso mais perigoso.
 void tortura(int vagas) {
-    if (teste->quantos() != MAX_REGISTROS) {
+    if (teste->quantos() != MAX_TESTE) {
         ESP_LOGW(TAG, "Primeiro: colecao teste");
         return;
     }
     ESP_LOGW(TAG, "Regravando sem parar. Corte a energia quando quiser; depois: colecao conferir");
     uint32_t rodada = 1;
-    for (int i = 0; i < MAX_REGISTROS; i++)
+    for (int i = 0; i < MAX_TESTE; i++)
         if (teste->em(i)->data > rodada) rodada = teste->em(i)->data;
     for (uint32_t n = 1;; n++) {
         const int vaga = int(esp_random() % uint32_t(vagas));
@@ -220,7 +220,7 @@ bool ativar(int vaga) { return minha && minha->ativar(vaga); }
 const colecao::Colecao* minha_colecao() { return minha; }
 
 const colecao::Colecao* colecao_de_teste() {
-    if (!teste && minha) teste = nova(flash_teste, "teste");
+    if (!teste && minha) teste = nova(flash_teste, "teste", MAX_TESTE);
     return teste;
 }
 
@@ -248,7 +248,7 @@ bool iniciar() {
         ESP_LOGW(TAG, "Sem a colecao: %s", esp_err_to_name(e));
         return false;
     }
-    minha = nova(flash_real, "constelacao");
+    minha = nova(flash_real, "constelacao", MAX_REGISTROS);
     if (!minha) {
         ESP_LOGW(TAG, "Sem a colecao: nao abriu");
         return false;
@@ -285,8 +285,8 @@ void comando(const char* args, const nebulosa::Nascido& atual) {
     }
     if (std::strcmp(args, "teste") == 0) return encher_teste();
     if (std::strcmp(args, "conferir") == 0) return conferir_teste();
-    if (std::strcmp(args, "tortura") == 0) return tortura(MAX_REGISTROS);
-    if (std::sscanf(args, "tortura %d", &n) == 1 && n >= 1 && n <= MAX_REGISTROS) return tortura(n);
+    if (std::strcmp(args, "tortura") == 0) return tortura(MAX_TESTE);
+    if (std::sscanf(args, "tortura %d", &n) == 1 && n >= 1 && n <= MAX_TESTE) return tortura(n);
     if (std::strcmp(args, "limpar") == 0) {
         flash_teste.limpar();
         teste->carregar();

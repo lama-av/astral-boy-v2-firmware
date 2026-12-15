@@ -69,17 +69,22 @@ using TG = Gestos::Tipo;
 struct Dedo {
     Navegador n;
     Gestos g;
-    Navegador::Contexto c{3, 5};
+    Navegador::Contexto c{17, 2, 5};
     double t = 100;
     int toques = 0, carinhos = 0, rosto = -1;
     Dir comecou = Dir::Nenhuma;
     void quadro(bool em, float x, float y) {
         const Lugar antes = n.destino();
         if (n.passo(t) == Fim::Chegou && antes.rosto >= 0) rosto = antes.rosto;
-        const auto s = g.passo(em, x, y, t, n.lugar().tela == Tela::Rosto, n.em_troca() && comecou == Dir::Nenhuma);
+        const auto s = g.passo(em, x, y, t,
+                               n.lugar().tela == Tela::Rosto ? Gestos::Modo::Rosto
+                               : n.lugar().tela == Tela::Constelacao && n.lugar().card < 0 ? Gestos::Modo::Mapa
+                                                                                          : Gestos::Modo::Livre,
+                               n.em_troca() && comecou == Dir::Nenhuma);
         if (s.tipo == TG::Comecou && n.comecar(s.dir, c, t)) comecou = s.dir;
         if (s.tipo == TG::Arrastou) n.arrastar(s.valor, t);
         if (s.tipo == TG::Soltou) n.soltar(s.valor, t), comecou = Dir::Nenhuma;
+        if (s.tipo == TG::Apontou) n.mover(s.vizinho, c.quantos, t);
         toques += s.tipo == TG::Tocou;
         carinhos += s.carinho;
         t += .033;
@@ -105,8 +110,9 @@ void navegacao() {
         Dedo d;
         d.passar(400, 206, 150, 210, .3);
         conferir(d.tela() == Tela::Constelacao && !d.carinhos, "da borda direita para dentro: constelacao");
-        d.passar(300, 206, 60, 200, .3);
-        conferir(d.tela() == Tela::Eu, "outra vez (fora do rosto, de qualquer lugar): eu");
+        conferir(d.n.lugar().foco == 2, "a camera comeca no rosto ativo");
+        d.passar(400, 206, 160, 200, .3);
+        conferir(d.tela() == Tela::Eu, "outra vez, da borda: eu");
         d.passar(300, 206, 60, 200, .3);
         conferir(d.tela() == Tela::Rosto, "outra vez: volta ao rosto (carrossel)");
         d.passar(12, 206, 260, 200, .3);
@@ -133,12 +139,20 @@ void navegacao() {
         Dedo d;
         d.passar(400, 206, 150, 210, .4, true);
         conferir(d.tela() == Tela::Constelacao && d.toques == 0, "leituras que falham no meio nao cortam o swipe");
-        d.passar(206, 300, 206, 80, .3);
-        conferir(d.n.lugar().pagina == 1, "para cima na constelacao: proxima pagina");
-        d.passar(206, 100, 206, 320, .3), d.passar(206, 100, 206, 320, .3);
-        conferir(d.n.lugar().pagina == 0, "para baixo: pagina anterior, e para na primeira");
+        const auto esta_em = [&](int q, int r) { return d.n.lugar().foco == indice_da({q, r}); };
+        conferir(esta_em(1, -1), "foco no 2");
+        d.passar(206, 206, 120, 206, .2);
+        conferir(esta_em(0, -1) && d.tela() == Tela::Constelacao, "para a esquerda no meio: vizinho da esquerda");
+        d.passar(180, 206, 220, 275, .2);
+        conferir(esta_em(0, 0), "diagonal para baixo e direita: o vizinho de la");
+        d.passar(206, 206, 206 + 60, 206 - 90, .2);
+        conferir(esta_em(1, -1), "diagonal para cima e direita");
+        for (int i = 0; i < 6; i++) d.passar(206, 206, 266, 116, .2);
+        conferir(d.n.lugar().foco < 17 && !d.n.camera_andando(d.t), "no fim do mapa: puxa e fica");
+        d.passar(206, 206, 206, 206, .9);
+        conferir(d.toques == 0, "segurar parado nao e toque");
         d.passar(206, 200, 206, 200, .1);
-        conferir(d.toques == 1, "toque num rostinho");
+        conferir(d.toques == 1, "toque rapido");
         d.n.abrir_card(4, d.t), d.andar(.6);
         conferir(d.n.lugar().card == 4, "abre o card");
         d.passar(206, 100, 206, 320, .3);
@@ -159,10 +173,10 @@ void navegacao() {
         conferir(d.tela() == Tela::Relogio, "da borda de cima para baixo: relogio");
         d.passar(300, 206, 60, 206, .3);
         conferir(d.tela() == Tela::Relogio, "para o lado no relogio: nada");
-        d.andar(2);
+        d.andar(4);
         conferir(d.tela() == Tela::Relogio, "o relogio ainda esta la");
         d.andar(1.5);
-        conferir(d.tela() == Tela::Rosto, "3 s: o relogio some");
+        conferir(d.tela() == Tela::Rosto, "5 s: o relogio some");
         d.passar(206, 8, 206, 250, .3), d.passar(206, 300, 206, 80, .3);
         conferir(d.tela() == Tela::Rosto && d.rosto == -1, "para cima: fecha o relogio");
         d.n.ir(Tela::Eu, d.t), d.andar(.6);
@@ -171,8 +185,25 @@ void navegacao() {
         d.n.segurar(true), d.andar(20);
         conferir(d.tela() == Tela::Eu, "presa: nao volta sozinha");
     }
-    conferir(paginas(0) == 1 && paginas(7) == 1 && paginas(8) == 2, "conta de paginas");
-    conferir(lugar_em(206, 200) == 0 && lugar_em(206, 400) == -1 && lugar_em(330, 200) == 3, "qual rostinho foi tocado");
+    conferir(lugar_em(206, 200) == 0 && lugar_em(206, 400) == -1 && lugar_em(336, 206) == 1 && lugar_em(271, 94) == 2,
+             "qual rostinho foi tocado");
+    {
+        bool ok = true;
+        for (int i = 0; i < 700; i++) {
+            ok &= indice_da(celula(i)) == i;
+            if (i) ok &= distancia(celula(i), celula(i - 1)) <= 2;
+        }
+        for (int i = 0; i < 600; i++) ok &= distancia(celula(i), {}) <= 14;
+        conferir(ok, "espiral: 600 rostos, um por casa, do centro para fora");
+        ok = true;
+        for (int k = 0; k < 6; k++) {
+            const float a = float(k) * 3.14159265f / 3 + .4f;
+            const Celula v = vizinha({}, k);
+            ok &= direcao(std::cos(a), -std::sin(a)) == k && distancia(v, {}) == 1;
+            ok &= direcao(float(v.q) + float(v.r) / 2, float(v.r) * .866f) == k;
+        }
+        conferir(ok, "o gesto escolhe a direcao mais proxima");
+    }
     {
         const uint16_t a[4] = {1, 2, 3, 4}, b[4] = {5, 6, 7, 8};
         uint16_t p[4];
@@ -220,7 +251,7 @@ int main(int argc, char** argv) {
     static Pintor pintor(P, W, [](size_t n) { return std::malloc(n); });
     conferir(pintor.pronto(), "memoria");
 
-    constexpr int COL = 5, LIN = 3;
+    constexpr int COL = 5, LIN = 4;
     std::vector<uint8_t> folha(size_t(W) * COL * W * LIN * 3);
     int k = 0;
     auto guardar = [&](const Papel& p, const char* o_que) {
@@ -239,30 +270,37 @@ int main(int argc, char** argv) {
             }
         k++;
     };
-    auto com_rostos = [&](int pagina, int card) -> const Papel& {
-        pintor.constelacao(&c, pagina, card);
+    // card >= 0: o card; senão o mapa com a câmera `andou` casas para a direita do foco
+    auto com_rostos = [&](int foco, int card, float andou = 0) -> const Papel& {
+        const Celula m = celula(foco);
+        const auto fazer = [&]() -> const Papel& {
+            return card >= 0 ? pintor.card(&c, card) : pintor.constelacao(&c, foco, {float(m.q) + andou, float(m.r)});
+        };
+        fazer();
         while (pintor.preparar_um() != Pintor::Feito::Nada) {
         }
-        return pintor.constelacao(&c, pagina, card);
+        return fazer();
     };
     const char* V = "2.0.0-etapa.9";
     {
-        pintor.constelacao(&c, 0, -1);
-        pintor.antecipar(&c, 1), pintor.antecipar(&c, 2);
+        pintor.constelacao(&c, 0, {});
+        pintor.antecipar(&c, 0, 2);
         int vista = 0, escondido = 0;
         for (Pintor::Feito f; (f = pintor.preparar_um()) != Pintor::Feito::Nada;)
             (f == Pintor::Feito::AVista ? vista : escondido)++;
-        conferir(vista == 7 && escondido == 10, "faz primeiro os 7 a vista, depois os das outras paginas");
-        pintor.constelacao(&c, 2, -1);
-        conferir(pintor.preparar_um() == Pintor::Feito::Nada, "a outra pagina ja chega pronta");
+        conferir(vista == 7 && escondido == 10, "faz primeiro os 7 a vista, depois os do anel seguinte");
+        pintor.constelacao(&c, 1, {1, 0});
+        conferir(pintor.preparar_um() == Pintor::Feito::Nada, "o vizinho ja chega com todos prontos");
         conferir(pintor.rosto_de(*c.em(3)) != nullptr, "rosto inteiro de um guardado");
     }
     guardar(com_rostos(0, -1), "constelacao");
-    guardar(com_rostos(2, -1), "ultima pagina");
+    guardar(com_rostos(1, -1, -.5f), "camera no meio do caminho");
+    guardar(com_rostos(2, -1), "foco no ativo");
+    guardar(com_rostos(16, -1), "fim do mapa");
     guardar(com_rostos(0, 2), "card do ativo");
     guardar(com_rostos(0, 3), "card de outro meu");
     guardar(com_rostos(0, 4), "card de amigo");
-    guardar(pintor.constelacao(&vazia, 0, -1), "constelacao vazia");
+    guardar(pintor.constelacao(&vazia, 0, {}), "constelacao vazia");
     guardar(pintor.eu(nasc, c.em(0), Parte::Dados, V), "eu: dados");
     guardar(pintor.eu(nasc, c.em(0), Parte::Diario, V, 12), "eu: diario");
     guardar(pintor.eu(nasc, c.em(0), Parte::Dono, V), "eu: dono");
@@ -274,8 +312,11 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 6; i++) p.texto(L[i], 206, 80.f + 50.f * float(i), 22, {255, 255, 255});
         guardar(p, "letras");
     }
-    guardar(pintor.relogio(nasc.b.fundo, 20, 48), "relogio");
-    guardar(pintor.relogio(nasc.b.fundo, -1, -1), "relogio sem hora");
+    tm quando = {};
+    quando.tm_hour = 20, quando.tm_min = 48, quando.tm_mday = 28, quando.tm_mon = 1, quando.tm_wday = 6;
+    guardar(pintor.relogio(nasc.b.fundo, &quando), "relogio");
+    guardar(pintor.relogio({250, 250, 250}, &quando), "relogio claro");
+    guardar(pintor.relogio(nasc.b.fundo, nullptr), "relogio sem hora");
     teste::salvar_png(pasta + "/saida/telas.png", folha.data(), W * COL, W * LIN);
     std::printf("%s (%d falhas)\n", falhas ? "FALHOU" : "PASSOU", falhas);
     return falhas ? 1 : 0;

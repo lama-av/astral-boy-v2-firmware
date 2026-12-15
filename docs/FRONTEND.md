@@ -34,7 +34,7 @@ A tela é redonda e quase sem texto, então os componentes são poucos e feitos 
 
 | Componente | Uso |
 | --- | --- |
-| Grade de rostinhos | Constelação e trocar rosto; tocar abre o card |
+| Mapa de rostinhos | Constelação; tocar no centro abre o card |
 | Lista na borda | Ajustes no Eu |
 | Anel de progresso | Ovo chocando (na tela Nebulosa e fininho na borda do rosto); barriga enchendo no carregador |
 | Ícone | Menu, convites do filhote, estados do sistema |
@@ -89,7 +89,7 @@ Tudo começa e termina no rosto. Estados automáticos (dormir, dança, marco, me
 | Comendo | Plugou | Tirou |
 | Transmissão | Atualizando no ninho | Fim da atualização |
 | Brincadeira | Encostou ou chegou muito perto de outro | Fim da cena ou afastou |
-| Relógio | Borda de cima ou virar o aparelho | 3 s |
+| Relógio | Borda de cima ou virar o aparelho | 5 s |
 | Constelação | Lateral | 8 s sem toque |
 | Astrolábio, Nebulosa (v2.1) | Lateral | 8 s sem toque |
 | Eu | Lateral | 8 s sem toque |

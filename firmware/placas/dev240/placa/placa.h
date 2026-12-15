@@ -8,6 +8,8 @@ namespace placa {
 // Tamanho da tela em pixels (dev240: 240 x 240).
 int largura();
 int altura();
+// Tela quadrada: o firmware pinta os cantos de preto para ela parecer redonda.
+constexpr bool VIDRO_REDONDO = false;
 
 // Liga a tela e a luz de fundo. Chamar uma vez no começo.
 void iniciar();

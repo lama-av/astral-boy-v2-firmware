@@ -13,17 +13,23 @@ using desenho::Cor;
 namespace {
 
 constexpr float C = 206.f, PI = 3.14159265f;
-constexpr float D_MINI = 108.f, D_GRANDE = 184.f, Y_GRANDE = 130.f, Y_USAR = 362.f;
+// O mapa: diâmetro do rosto no centro e dos vizinhos, e a distância entre eles.
+constexpr float D_MINI = 136.f, D_VIZINHO = 88.f, PASSO_MAPA = 130.f;
+constexpr float D_GRANDE = 184.f, Y_GRANDE = 130.f, Y_USAR = 362.f;
 
 constexpr Cor PRETO{0, 0, 0}, BRANCO{255, 255, 255}, CINZA{150, 156, 175}, ESTRELA{120, 130, 170};
 constexpr Cor DESTAQUE{255, 214, 102}, VAZIO{28, 31, 44};
 
-// Lugares dos 7 rostinhos: um no meio e seis em volta.
-void lugar(int i, float& x, float& y) {
-    x = C, y = C - 6;
-    if (i == 0) return;
-    const float a = (-120.f + 60.f * float(i - 1)) * PI / 180;
-    x += 124 * std::cos(a), y += 124 * std::sin(a);
+// Uma casa do mapa na tela, vista pela câmera.
+void na_tela(Celula c, Navegador::Camera cam, float& x, float& y) {
+    const float q = float(c.q) - cam.q, r = float(c.r) - cam.r;
+    x = C + PASSO_MAPA * (q + r / 2);
+    y = C + PASSO_MAPA * r * .8660254f;
+}
+
+// O diâmetro de um rosto a `d` casas do centro da câmera: grande no meio, some depois dos vizinhos.
+float diametro(float d) {
+    return d <= 1 ? D_MINI + (D_VIZINHO - D_MINI) * d : D_VIZINHO * (1 - (d - 1) / .6f);
 }
 
 const char* nome_nivel(int n) {
@@ -49,8 +55,6 @@ void texto_que_cabe(Papel& p, const char* t, float y, float altura, float max, C
 
 }  // namespace
 
-int paginas(int quantos) { return quantos <= 0 ? 1 : (quantos + POR_PAGINA - 1) / POR_PAGINA; }
-
 int vaga_na_posicao(const colecao::Colecao& c, int posicao) {
     if (posicao < 0) return -1;
     for (int i = 0; i < c.capacidade(); i++)
@@ -58,11 +62,18 @@ int vaga_na_posicao(const colecao::Colecao& c, int posicao) {
     return -1;
 }
 
+int posicao_da_vaga(const colecao::Colecao& c, int vaga) {
+    if (!c.em(vaga)) return -1;
+    int n = 0;
+    for (int i = 0; i < vaga; i++) n += c.em(i) != nullptr;
+    return n;
+}
+
 int lugar_em(float px, float py) {
-    for (int i = 0; i < POR_PAGINA; i++) {
+    for (int i = 0; i < 7; i++) {
         float x, y;
-        lugar(i, x, y);
-        if (std::hypot(px - x, py - y) <= D_MINI / 2 + 6) return i;
+        na_tela(i ? vizinha({}, i - 1) : Celula{}, {}, x, y);
+        if (std::hypot(px - x, py - y) <= (i ? D_VIZINHO : D_MINI) / 2 + 6) return i;
     }
     return -1;
 }
@@ -150,12 +161,16 @@ void Pintor::fazer(Miniatura& m) {
     }
 }
 
-void Pintor::antecipar(const colecao::Colecao* c, int pagina) {
-    if (!c || pagina < 0) return;
-    for (int i = 0; i < POR_PAGINA; i++) {
-        const Registro* r = c->em(vaga_na_posicao(*c, pagina * POR_PAGINA + i));
-        if (r) pedir(*r);
-    }
+void Pintor::antecipar(const colecao::Colecao* c, int foco, int raio) {
+    if (!c) return;
+    const Celula meio = celula(foco);
+    for (int q = -raio; q <= raio; q++)
+        for (int r = -raio; r <= raio; r++) {
+            const Celula v{meio.q + q, meio.r + r};
+            if (distancia(v, meio) > raio) continue;
+            const Registro* reg = c->em(vaga_na_posicao(*c, indice_da(v)));
+            if (reg) pedir(*reg);
+        }
 }
 
 Pintor::Feito Pintor::preparar_um() {
@@ -167,69 +182,98 @@ Pintor::Feito Pintor::preparar_um() {
     return Feito::Nada;
 }
 
-void Pintor::colar(uint16_t* quadro) const {
+void Pintor::colar(uint16_t* quadro, int de, int ate) const {
     const float e = float(w_) / 412;
-    const auto por = [&](const Miniatura& m, float x, float y) {
-        if (!m.feita) return;
-        const int x0 = int(x * e) - m.lado / 2, y0 = int(y * e) - m.lado / 2;
-        for (int j = 0; j < m.lado; j++) {
-            const uint16_t* de = m.px + j * m.lado;
+    // O rostinho com diâmetro d, encolhido com interpolação entre os 4 pixels vizinhos.
+    const auto por = [&](const Miniatura& m, float x, float y, float diam) {
+        const int d = int(diam * e + .5f);
+        if (!m.feita || d < 4) return;
+        const int x0 = int(std::lround(x * e)) - d / 2, y0 = int(std::lround(y * e)) - d / 2;
+        const auto abrir = [](uint16_t v) {  // RGB565 com espaço entre as cores, para somar tudo junto
+            const uint32_t c = uint16_t(v << 8 | v >> 8);
+            return (c | c << 16) & 0x07E0F81Fu;
+        };
+        const int passo = (m.lado << 8) / d, meio = passo / 2 - 128;
+        const auto origem = [&](int i, int& k, int& f) {  // pixel e fração (0 a 31) de onde vem
+            int s = i * passo + meio;
+            s = s < 0 ? 0 : s > (m.lado - 1) << 8 ? (m.lado - 1) << 8 : s;
+            k = s >> 8, f = (s & 255) >> 3;
+        };
+        for (int j = de > y0 ? de - y0 : 0; j < d && y0 + j < ate; j++) {
+            int sy, fy;
+            origem(j, sy, fy);
+            const uint16_t* l0 = m.px + sy * m.lado;
+            const uint16_t* l1 = sy + 1 < m.lado ? l0 + m.lado : l0;
             uint16_t* para = quadro + (y0 + j) * w_ + x0;
-            for (int i = 0; i < m.lado; i++)
-                if (de[i]) para[i] = de[i];  // preto = fora do rostinho
+            for (int i = 0; i < d; i++) {
+                if (x0 + i < 0 || x0 + i >= w_) continue;
+                int sx, fx;
+                origem(i, sx, fx);
+                const int s1 = sx + 1 < m.lado ? sx + 1 : sx;
+                if (!(l0[sx] | l0[s1] | l1[sx] | l1[s1])) continue;  // preto = fora do rostinho
+                const uint32_t p11 = uint32_t(fx * fy) >> 5, p01 = uint32_t(fx) - p11, p10 = uint32_t(fy) - p11;
+                const uint32_t soma = abrir(l0[sx]) * (32 - p01 - p10 - p11) + abrir(l0[s1]) * p01 +
+                                      abrir(l1[sx]) * p10 + abrir(l1[s1]) * p11;
+                const uint32_t s = (soma >> 5) & 0x07E0F81Fu;
+                const uint16_t v = uint16_t(s | s >> 16);
+                para[i] = uint16_t(v << 8 | v >> 8);
+            }
         }
     };
-    if (ver_grande_) por(grande_, C, Y_GRANDE);
-    for (int i = 0; i < n_postos_; i++) por(mini_[postos_[i].mini], postos_[i].x, postos_[i].y);
+    if (ver_grande_) por(grande_, C, Y_GRANDE, D_GRANDE);
+    for (int i = 0; i < n_postos_; i++) por(mini_[postos_[i].mini], postos_[i].x, postos_[i].y, postos_[i].d);
 }
 
-const Papel& Pintor::constelacao(const colecao::Colecao* c, int pagina, int card) {
+const Papel& Pintor::card(const colecao::Colecao* c, int vaga) {
     Papel& p = *papel_;
     p.limpar(PRETO);
     n_postos_ = 0;
-    const Registro* r = c ? c->em(card) : nullptr;
+    const Registro* r = c ? c->em(vaga) : nullptr;
     ver_grande_ = r != nullptr;
+    if (!r) return p;
     char t[40];
-    if (r) {  // card
-        dar_dono(grande_, *r);
-        grande_.uso = 1;
-        const bool meu = r->flags & contratos::MEU, ativo = r->flags & contratos::ATIVO;
-        p.disco(C, Y_GRANDE, D_GRANDE / 2, VAZIO);
-        p.anel(C, Y_GRANDE, D_GRANDE / 2 + 5, 4, ativo ? DESTAQUE : meu ? ESTRELA : CINZA);
-        contratos::codigo_do_dna(r->dna, t);
-        texto_que_cabe(p, t, 258, 24, 290, BRANCO);
-        if (r->arquetipo < pacote_.n_arquetipos)
-            texto_que_cabe(p, pacote_.arquetipos[r->arquetipo].id, 294, 17, 250, CINZA);
-        const char* nivel = grande_.feita ? nome_nivel(grande_.nivel) : "";
-        std::snprintf(t, sizeof(t), "%s%s%s", nome_tipo(r->tipo), *nivel ? " - " : "", nivel);
-        texto_que_cabe(p, t, 324, 17, 240, CINZA);
-        if (ativo) p.texto("Ativo", C, Y_USAR, 18, DESTAQUE);
-        else if (meu) p.texto("Usar rosto", C, Y_USAR, 18, BRANCO);
-    } else {
-        const int n = c ? c->quantos() : 0, inicio = pagina * POR_PAGINA;
-        float x, y, ux = 0, uy = 0;
-        for (int i = 0; i < POR_PAGINA && inicio + i < n; i++) {  // os riscos que ligam os rostinhos
-            lugar(i, x, y);
-            if (i) p.risco(ux, uy, x, y, 2.5f, ESTRELA, .6f);
-            ux = x, uy = y;
-        }
-        for (int i = 0; i < POR_PAGINA; i++) {
-            lugar(i, x, y);
-            const int vaga = c ? vaga_na_posicao(*c, inicio + i) : -1;
-            const Registro* q = vaga >= 0 ? c->em(vaga) : nullptr;
-            if (!q) {
-                p.disco(x, y, 3.5f, ESTRELA, .7f);  // lugar vazio: uma estrelinha
+    dar_dono(grande_, *r);
+    grande_.uso = 1;
+    const bool meu = r->flags & contratos::MEU, ativo = r->flags & contratos::ATIVO;
+    p.disco(C, Y_GRANDE, D_GRANDE / 2, VAZIO);
+    p.anel(C, Y_GRANDE, D_GRANDE / 2 + 5, 4, ativo ? DESTAQUE : meu ? ESTRELA : CINZA);
+    contratos::codigo_do_dna(r->dna, t);
+    texto_que_cabe(p, t, 258, 24, 290, BRANCO);
+    if (r->arquetipo < pacote_.n_arquetipos)
+        texto_que_cabe(p, pacote_.arquetipos[r->arquetipo].id, 294, 17, 250, CINZA);
+    const char* nivel = grande_.feita ? nome_nivel(grande_.nivel) : "";
+    std::snprintf(t, sizeof(t), "%s%s%s", nome_tipo(r->tipo), *nivel ? " - " : "", nivel);
+    texto_que_cabe(p, t, 324, 17, 240, CINZA);
+    if (ativo) p.texto("Ativo", C, Y_USAR, 18, DESTAQUE);
+    else if (meu) p.texto("Usar rosto", C, Y_USAR, 18, BRANCO);
+    return p;
+}
+
+const Papel& Pintor::constelacao(const colecao::Colecao* c, int foco, Navegador::Camera cam) {
+    Papel& p = *papel_;
+    p.limpar(PRETO);
+    n_postos_ = 0;
+    ver_grande_ = false;
+    const Celula meio = celula(foco);
+    for (int q = -2; q <= 2; q++)
+        for (int r = -2; r <= 2; r++) {
+            const Celula v{meio.q + q, meio.r + r};
+            float x, y;
+            na_tela(v, cam, x, y);
+            const float longe = std::hypot(x - C, y - C) / PASSO_MAPA, d = diametro(longe);
+            if (distancia(v, meio) > 2 || d < 6) continue;
+            const Registro* reg = c ? c->em(vaga_na_posicao(*c, indice_da(v))) : nullptr;
+            if (!reg) {
+                p.disco(x, y, 4.f * d / D_VIZINHO, ESTRELA, .7f);  // lugar vazio: uma estrelinha
                 continue;
             }
-            p.disco(x, y, D_MINI / 2, VAZIO);  // enquanto o rostinho não fica pronto
-            if (q->flags & contratos::ATIVO) p.anel(x, y, D_MINI / 2 + 4, 4, DESTAQUE);
-            postos_[n_postos_++] = {pedir(*q), x, y};
+            const int mini = pedir(*reg);
+            if (!mini_[mini].feita) p.disco(x, y, d / 2 - 1, VAZIO);  // enquanto o rostinho não fica pronto
+            const float foco_aqui = longe < .5f ? 1 - 2 * longe : 0;  // 1 = bem no centro
+            if (foco_aqui > 0) p.anel(x, y, d / 2 + 4, 4, BRANCO, foco_aqui);
+            if (reg->flags & contratos::ATIVO) p.anel(x, y, d / 2 + 4 + 7 * foco_aqui, 4, DESTAQUE);
+            postos_[n_postos_++] = {mini, x, y, d};
         }
-        if (n > POR_PAGINA) {
-            std::snprintf(t, sizeof(t), "%d/%d", pagina + 1, paginas(n));
-            p.texto(t, C, 388, 13, CINZA);
-        }
-    }
     return p;
 }
 
@@ -238,12 +282,20 @@ static Cor tinta_sobre(Cor f) {
     return f.r * 299 + f.g * 587 + f.b * 114 > 140000 ? Cor{20, 20, 28} : BRANCO;
 }
 
-const Papel& Pintor::relogio(Cor fundo, int h, int m) {
+const Papel& Pintor::relogio(Cor fundo, const tm* d) {
+    static const char* const SEMANA[] = {"Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"};
+    static const char* const MES[] = {"janeiro", "fevereiro", "março",    "abril",   "maio",     "junho",
+                                      "julho",   "agosto",    "setembro", "outubro", "novembro", "dezembro"};
     Papel& p = *papel_;
     p.limpar(fundo);
-    char t[16] = "--:--";
-    if (h >= 0) std::snprintf(t, sizeof(t), "%02d:%02d", h, m);
-    texto_que_cabe(p, t, C, 96, 320, tinta_sobre(fundo));
+    const Cor tinta = tinta_sobre(fundo);
+    char t[40] = "--:--";
+    if (d) std::snprintf(t, sizeof(t), "%02d:%02d", d->tm_hour, d->tm_min);
+    texto_que_cabe(p, t, C, 96, 320, tinta);
+    if (!d) return p;
+    p.texto(SEMANA[d->tm_wday % 7], C, 108, 24, tinta);
+    std::snprintf(t, sizeof(t), "%d de %s", d->tm_mday, MES[d->tm_mon % 12]);
+    texto_que_cabe(p, t, 304, 24, 270, tinta);
     return p;
 }
 

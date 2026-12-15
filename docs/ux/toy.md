@@ -21,7 +21,7 @@ Frase-guia: **ele não responde, ele reage.** O que é ferramenta sai; o que é 
 | Visão | VCNL4040, luz | Escureceu = boceja e dorme; luz forte de repente = aperta os olhos; amanhecer = acorda devagar |
 | Equilíbrio | IMU | Física dos olhos; chacoalhar demais = tonto; de cabeça para baixo = estranha; encostar em outro = brincadeira |
 | Audição | Microfone | Barulho alto = susto; música com batida = dança; silêncio longo = sonolento; assobio = olha em volta |
-| Tempo | Relógio | Rotina do dia e marcos; deslizar da borda de cima ou virar o aparelho mostra a hora por 3 s |
+| Tempo | Relógio | Rotina do dia e marcos; deslizar da borda de cima ou virar o aparelho mostra a hora por 5 s |
 | Energia | Bateria | Carregando = "come"; bateria baixa = fome |
 | Passos | IMU | Jornada dos 12 signos e ovos chocando (v2.1) |
 | Outros | Rádio ESP-NOW | Encontros, brincadeiras, laços, faróis de evento |
@@ -81,7 +81,7 @@ O meio da tela é sempre do bichinho. Instrumentos só aparecem quando a pessoa 
 | Segurar e arrastar no meio | Olhos seguem o dedo |
 | Dedo parado | Carinho (ronrona); nunca tem outro sentido |
 | Cutucar várias vezes | Escala: olha, fecha os olhos, fica irritado |
-| Da borda de cima para baixo | Relógio por cima do rosto, some em 3 s (virar o aparelho também mostra) |
+| Da borda de cima para baixo | Relógio por cima do rosto, some em 5 s (virar o aparelho também mostra) |
 | De uma lateral | Troca de tela: swipe na direção do dedo, com as duas telas coladas |
 | Da borda de baixo para cima | Troca de rosto entre os seus bichinhos coloridos |
 | 8 s sem tocar | Volta ao rosto |
@@ -98,7 +98,7 @@ O meio da tela é sempre do bichinho. Instrumentos só aparecem quando a pessoa 
 
 | Tela | O que tem |
 | --- | --- |
-| **Constelação** | A coleção: grade de rostinhos redondos. Coloridos = os seus bichinhos (nativo, ovos chocados, filhos); cinza = rostos encontrados e amigos especiais da jornada. Tocar abre o card (nome, arquétipo, raridade, quando se conheceram, reencontros; nos seus, origem e pais). Seu: sair ou trocar o rosto ativo. Cinza: só sair |
+| **Constelação** | A coleção: um mapa em colmeia com câmera, o rosto do centro maior e 6 vizinhos; deslizar na direção de um vizinho leva até ele. Coloridos = os seus bichinhos (nativo, ovos chocados, filhos); cinza = rostos encontrados e amigos especiais da jornada. Tocar no centro abre o card (nome, arquétipo, raridade, quando se conheceram, reencontros; nos seus, origem e pais). Seu: sair ou trocar o rosto ativo. Cinza: só sair |
 | **Astrolábio** (v2.1) | Mapa dos 12 signos (ver abaixo) |
 | **Nebulosa** (v2.1; nos docs, sempre "tela Nebulosa") | Ovo chocando no centro com anel de progresso; até 9 guardados numa fileira embaixo; tocar num guardado troca qual choca. Com 9, ovo novo só entra quando outro chocar |
 | **Eu** | Sem rosto; fundo na cor do DNA do bichinho ativo. Quatro partes roladas pela borda: **Dados** (abre aqui: nome, idade, fase, raridade, origem e pais), **Diário** (marcos, um por tela), **Dono** (QR, código, registrado ou livre, apelido) e **Ajustes** (volume, vibração, sensibilidade, encontros, Wi-Fi, espelho, relatório de travamento, negativo depois do 12º signo, versão, créditos). Só os Ajustes mudam algo. Sem brilho manual. **Sem botão Liberar** |
@@ -148,7 +148,7 @@ O rosto sumia e era o recurso mais caro (desempenho, bateria, aviso de fotossens
 
 ## Comodidades
 
-- **Relógio:** deslizar da borda de cima ou virar o aparelho mostra a hora por 3 s, por cima do rosto. Único recurso de relógio.
+- **Relógio:** deslizar da borda de cima ou virar o aparelho mostra a hora, o dia da semana e o dia do mês por 5 s, por cima do rosto. Único recurso de relógio.
 - **Silencioso rápido:** de cabeça para baixo por 2 s silencia som e vibração.
 - **Modo chaveiro:** escuro e sem proximidade = tela apaga; só um chacoalhão forte e proposital acorda.
 - **Bateria visível:** fome quando baixa; "barriga enchendo" no carregador.

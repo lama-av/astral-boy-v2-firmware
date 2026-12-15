@@ -2,7 +2,17 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.9.2 — em teste (relógio)
+## 2.0.0-etapa.9.3 — em teste (mapa da Constelação, data no relógio)
+
+- **Constelação:** um mapa só, em colmeia, no lugar das páginas de 7. A câmera mostra o rosto do centro e os 6 vizinhos; deslizar na direção de um vizinho leva a câmera até ele. Da borda lateral, troca de tela. Toque no centro abre o card; toque num vizinho vai até ele.
+- O limite passa de 300 para 600 bichinhos (a gaveta de teste continua com 300).
+- **Relógio:** mostra o dia da semana e o dia do mês, e some em 5 s.
+- Corrigido: no swipe, uma tela clara aparecia como um círculo sobre um retângulo preto. Na Waveshare os cantos não são mais pintados de preto.
+- Comandos: `camera <0 a 5>`, `card`, `vidro` (teste do fantasma: cinza liso, chiado de 20 s e cinza de novo).
+- Testado no PC e na Waveshare pelo monitor serial: câmera a uns 27 quadros por segundo, rosto a 31 (medido num bichinho). **Falta testar com o dedo.** A dev240 compilou, mas não foi gravada.
+- **Em aberto:** o fantasma na tela voltou a ser visto; o relógio da placa perdeu a hora uma vez, provavelmente por ficar sem energia (ver `HANDOFF.md`).
+
+## 2.0.0-etapa.9.2 — substituída pela 9.3 (relógio)
 
 - Deslizar da borda de cima: a hora desce por cima do rosto e some em 3 s. Tocar ou deslizar para cima fecha antes.
 - O toy guarda a hora no relógio da placa. Comando `hora` (mostra) e `hora <segundos Unix> <fuso em minutos>` (acerta); no futuro, o ninho.

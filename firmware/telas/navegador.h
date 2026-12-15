@@ -7,6 +7,8 @@
 #pragma once
 #include <cstdint>
 
+#include "mapa.h"
+
 namespace telas {
 
 // O relógio não está no carrossel: desce da borda de cima, por cima do rosto.
@@ -21,23 +23,24 @@ enum class Dir : uint8_t { Nenhuma, Esquerda, Direita, Cima, Baixo };
 // Um lugar da navegação: a tela e onde estamos dentro dela.
 struct Lugar {
     Tela tela = Tela::Rosto;
-    int pagina = 0;   // da Constelação
+    int foco = 0;     // na Constelação: o índice do rosto no centro da câmera
     int card = -1;    // vaga do card aberto; -1 = fechado
     int parte = 0;    // do Eu
     int rosto = -1;   // só no destino: a vaga do bichinho que vai virar o rosto
     bool operator==(const Lugar& o) const {
-        return tela == o.tela && pagina == o.pagina && card == o.card && parte == o.parte && rosto == o.rosto;
+        return tela == o.tela && foco == o.foco && card == o.card && parte == o.parte && rosto == o.rosto;
     }
 };
 
 inline constexpr double VOLTA_AO_ROSTO = 8;  // segundos sem mexer
-inline constexpr double RELOGIO_SOME = 3;
+inline constexpr double RELOGIO_SOME = 5;  // decisão do Raphael em 15/12/2026 (era 3)
 
 class Navegador {
 public:
     // O que existe agora, para saber até onde dá para ir.
     struct Contexto {
-        int paginas = 1;
+        int quantos = 0;         // rostos na Constelação
+        int foco = 0;            // o índice do rosto ativo: a câmera começa nele
         int proximo_rosto = -1;  // vaga do próximo bichinho seu; -1 = não tem outro
     };
     enum class Fim : uint8_t { Nada, Chegou, Voltou };
@@ -59,9 +62,17 @@ public:
 
     // O mesmo, sem dedo: a troca anda sozinha.
     bool passar(Dir d, const Contexto& c, double agora);
-    void ir(Tela t, double agora);  // pelo lado mais curto
+    void ir(Tela t, double agora, int foco = 0);  // pelo lado mais curto; foco: da Constelação
     void abrir_card(int vaga, double agora);
     void fechar_card(double agora);
+
+    // A câmera da Constelação vai para o vizinho nessa direção (mapa.h). Sem vizinho, dá uma puxadinha.
+    void mover(int direcao, int quantos, double agora);
+    struct Camera {
+        float q = 0, r = 0;
+    };
+    Camera camera(double agora) const;
+    bool camera_andando(double agora) const { return agora - cam_inicio_ < cam_dura_; }
 
     void mexeu(double agora) { ultimo_ = agora; }
     void segurar(bool s) { presa_ = s; }  // teste: não volta sozinha ao rosto
@@ -77,6 +88,9 @@ private:
     bool tem_destino_ = false, dedo_ = false, presa_ = false;
     float de_ = 0, ate_ = 0;
     double inicio_ = 0, dura_ = 0, ultimo_ = 0;
+    Camera cam_de_;
+    int cam_puxa_ = -1;  // a direção sem vizinho
+    double cam_inicio_ = 0, cam_dura_ = 0;
 };
 
 // Gesto de borda: começa a menos de FAIXA_BORDA_PX do vidro e entra na tela. 55 (a faixa aceita no
@@ -85,17 +99,20 @@ inline constexpr float FAIXA_BORDA_PX = 55;
 
 class Gestos {
 public:
-    enum class Tipo : uint8_t { Nada, Comecou, Arrastou, Soltou, Tocou };
+    enum class Tipo : uint8_t { Nada, Comecou, Arrastou, Soltou, Tocou, Apontou };
+    // Rosto: só vale swipe que começa na borda. Livre: de qualquer lugar. Mapa (Constelação): da
+    // borda lateral troca de tela; o resto aponta um vizinho.
+    enum class Modo : uint8_t { Rosto, Livre, Mapa };
     struct Saida {
         Tipo tipo = Tipo::Nada;
         Dir dir = Dir::Nenhuma;  // Comecou
         float valor = 0;         // Arrastou: fração da tela; Soltou: frações por segundo
         float x = 0, y = 0;      // Tocou
+        int vizinho = 0;         // Apontou: a direção (mapa.h)
         bool carinho = false;    // o dedo está no bichinho (vai para o Comportamento)
     };
-    // x e y em unidades da tela de 412. No rosto, só vale swipe que começa na borda; nas outras
-    // telas vale em qualquer lugar. `ocupado`: uma troca ainda está andando (dedo novo é ignorado).
-    Saida passo(bool encostou, float x, float y, double agora, bool no_rosto, bool ocupado);
+    // x e y em unidades da tela de 412. `ocupado`: uma troca ainda está andando (dedo novo é ignorado).
+    Saida passo(bool encostou, float x, float y, double agora, Modo modo, bool ocupado);
 
 private:
     enum class Fase : uint8_t { Solto, Espera, Carinho, Arraste, Ignora } fase_ = Fase::Solto;

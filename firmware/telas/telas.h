@@ -5,6 +5,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <ctime>
 
 #include "animador.h"
 #include "colecao.h"
@@ -15,12 +16,10 @@
 
 namespace telas {
 
-inline constexpr int POR_PAGINA = 7;  // rostinhos por página da Constelação
-
-int paginas(int quantos);
-// A vaga do n-ésimo bichinho da coleção (pulando as vazias); -1 = não tem.
+// A vaga do n-ésimo bichinho da coleção (pulando as vazias), e o contrário; -1 = não tem.
 int vaga_na_posicao(const colecao::Colecao& c, int posicao);
-// Qual dos 7 lugares da página está em (x, y), de 0 a 6; -1 = nenhum.
+int posicao_da_vaga(const colecao::Colecao& c, int vaga);
+// O que está em (x, y) no mapa: -1 = nada, 0 = o rosto do centro, 1 a 6 = o vizinho na direção n - 1.
 int lugar_em(float x, float y);
 // (x, y) está no "Usar rosto" do card?
 bool no_usar_rosto(float x, float y);
@@ -31,20 +30,24 @@ public:
     Pintor(const nebulosa::Pacote& pacote, int largura_tela, void* (*reservar)(size_t));
     bool pronto() const { return pronto_; }
 
-    const Papel& constelacao(const colecao::Colecao* c, int pagina, int card);
+    // O mapa visto pela câmera, com o rosto `foco` (o índice) no centro quando ela está parada.
+    const Papel& constelacao(const colecao::Colecao* c, int foco, Navegador::Camera camera);
+    const Papel& card(const colecao::Colecao* c, int vaga);
     // reg = o registro do bichinho da tela, se ele está guardado na coleção; senão, nullptr.
     const Papel& eu(const nebulosa::Nascido& n, const contratos::Registro* reg, Parte parte, const char* versao,
                     int dias = -1);  // dias de vida; -1 = não se sabe
-    // A hora, na cor do bichinho; h < 0 = o toy não sabe a hora.
-    const Papel& relogio(desenho::Cor fundo, int h, int m);
+    // A hora e o dia, na cor do bichinho; nullptr = o toy não sabe a hora.
+    const Papel& relogio(desenho::Cor fundo, const tm* d);
     // O rosto inteiro de um bichinho guardado, parado. nullptr se ele não nasce.
     const nebulosa::Cena* rosto_de(const contratos::Registro& r);
-    // Cola os rostinhos da última constelacao() no quadro RGB565 já desenhado.
-    void colar(uint16_t* quadro) const;
+    // Cola os rostinhos da última constelacao() ou card() no quadro RGB565 já desenhado, só nas
+    // linhas de y0 até y1 (os dois núcleos colam juntos, cada um nas suas faixas).
+    void colar(uint16_t* quadro, int y0, int y1) const;
+    void colar(uint16_t* quadro) const { colar(quadro, 0, w_); }
 
-    // Cada rostinho custa ~35 ms, então é feito um por vez, e os das páginas vizinhas antes de
-    // aparecerem. antecipar() pede os de uma página; preparar_um() faz um dos que faltam.
-    void antecipar(const colecao::Colecao* c, int pagina);
+    // Cada rostinho custa dezenas de ms, então é feito um por vez, e os próximos antes de
+    // aparecerem. antecipar() pede os que estão até `raio` casas do foco; preparar_um() faz um.
+    void antecipar(const colecao::Colecao* c, int foco, int raio);
     enum class Feito : uint8_t { Nada, Escondido, AVista };
     Feito preparar_um();
 
@@ -60,7 +63,7 @@ private:
         int nivel = -1;
         uint32_t uso = 0;  // o menor é o que está há mais tempo sem aparecer
     };
-    static constexpr int GUARDADAS = 3 * POR_PAGINA;  // esta página e as duas vizinhas
+    static constexpr int GUARDADAS = 24;  // os 7 da tela, o anel seguinte (12) e uma folga
     void dar_dono(Miniatura& m, const contratos::Registro& r);
     int pedir(const contratos::Registro& r);  // número da miniatura deste bichinho
     void fazer(Miniatura& m);
@@ -77,8 +80,8 @@ private:
     bool ver_grande_ = false;
     struct {
         int mini;
-        float x, y;
-    } postos_[POR_PAGINA];
+        float x, y, d;  // centro e diâmetro
+    } postos_[GUARDADAS];
     int n_postos_ = 0;
     uint32_t relogio_ = 0;
 };

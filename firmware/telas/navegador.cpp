@@ -11,6 +11,8 @@ constexpr float C = 206.f, LADO = 412.f;
 constexpr float ANDAR_MIN = 14.f;                    // menos que isto ainda é um toque parado
 constexpr float METADE = .25f, RAPIDO = .8f;         // passou de 1/4 da tela, ou foi rápido: troca
 constexpr double SEM_DEDO = .07;                     // o touch às vezes falha uma leitura
+constexpr float APONTAR = 30.f;                      // no mapa: anda isto antes de escolher o vizinho
+constexpr double TOQUE_MAX = .6;                     // mais que isto é segurar, não tocar
 constexpr double DECIDIR_CARINHO = .35;              // dedo parado na borda do rosto: é carinho
 }  // namespace
 
@@ -42,6 +44,7 @@ bool Navegador::comecar(Dir d, const Contexto& c, double agora) {
         const int n = NO_CARROSSEL;
         p = Lugar();  // toda tela abre no começo
         p.tela = Tela((int(atual_.tela) + (d == Dir::Esquerda ? 1 : n - 1)) % n);
+        if (p.tela == Tela::Constelacao) p.foco = c.foco;
     } else {
         const int passo = d == Dir::Cima ? 1 : -1;
         switch (atual_.tela) {
@@ -50,11 +53,8 @@ bool Navegador::comecar(Dir d, const Contexto& c, double agora) {
                 else p.rosto = c.proximo_rosto;
                 break;
             case Tela::Constelacao:
-                if (atual_.card >= 0) {
-                    if (d == Dir::Baixo) p.card = -1;
-                } else if (atual_.pagina + passo >= 0 && atual_.pagina + passo < c.paginas) {
-                    p.pagina += passo;
-                }
+                if (atual_.card < 0) return false;  // no mapa quem anda é a câmera
+                if (d == Dir::Baixo) p.card = -1;
                 break;
             case Tela::Eu:
                 if (atual_.parte + passo >= 0 && atual_.parte + passo < int(Parte::N)) p.parte += passo;
@@ -109,11 +109,38 @@ bool Navegador::passar(Dir d, const Contexto& c, double agora) {
     return true;
 }
 
-void Navegador::ir(Tela t, double agora) {
+void Navegador::mover(int d, int quantos, double agora) {
+    mexeu(agora);
+    if (em_troca() || atual_.tela != Tela::Constelacao || atual_.card >= 0) return;
+    const int v = indice_da(vizinha(celula(atual_.foco), d));
+    const bool tem = v >= 0 && v < quantos;
+    cam_de_ = camera(agora);
+    cam_puxa_ = tem ? -1 : d;
+    if (tem) atual_.foco = v;
+    cam_inicio_ = agora;
+    cam_dura_ = .25;
+}
+
+Navegador::Camera Navegador::camera(double agora) const {
+    const Celula c = celula(atual_.foco);
+    const Camera alvo{float(c.q), float(c.r)};
+    if (!camera_andando(agora)) return alvo;
+    const float k = float((agora - cam_inicio_) / cam_dura_);
+    if (cam_puxa_ >= 0) {
+        const Celula p = vizinha({}, cam_puxa_);
+        const float f = .15f * std::sin(3.14159265f * k);
+        return {alvo.q + f * float(p.q), alvo.r + f * float(p.r)};
+    }
+    const float falta = (1 - k) * (1 - k) * (1 - k);  // chega freando
+    return {alvo.q + (cam_de_.q - alvo.q) * falta, alvo.r + (cam_de_.r - alvo.r) * falta};
+}
+
+void Navegador::ir(Tela t, double agora, int foco) {
     mexeu(agora);
     if (em_troca() || t >= Tela::N || t == atual_.tela) return;
     Lugar p;
     p.tela = t;
+    if (t == Tela::Constelacao) p.foco = foco;
     if (t == Tela::Relogio || atual_.tela == Tela::Relogio) {
         sozinho(p, t == Tela::Relogio ? Dir::Baixo : Dir::Cima, agora);
         return;
@@ -145,6 +172,7 @@ Navegador::Fim Navegador::passo(double agora) {
         if (ate_ < .5f) return Fim::Voltou;
         atual_ = destino_;
         atual_.rosto = -1;
+        cam_dura_ = 0;
         if (atual_.tela == Tela::Relogio) mexeu(agora);  // os 3 s contam de quando ele chega
         return Fim::Chegou;
     }
@@ -155,7 +183,8 @@ Navegador::Fim Navegador::passo(double agora) {
 
 // ---- Gestos ----
 
-Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, bool no_rosto, bool ocupado) {
+Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, Modo modo, bool ocupado) {
+    const bool no_rosto = modo == Modo::Rosto;
     Saida s;
     if (encostou) {
         visto_ = agora;
@@ -168,8 +197,13 @@ Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, bool 
             s.tipo = Tipo::Soltou;
             s.valor = vel_;
         } else if (fase_ == Fase::Espera) {
-            s.tipo = Tipo::Tocou;
-            s.x = x_, s.y = y_;
+            if (modo == Modo::Mapa && std::hypot(x_ - x0_, y_ - y0_) >= ANDAR_MIN) {
+                s.tipo = Tipo::Apontou;
+                s.vizinho = direcao(x_ - x0_, y_ - y0_);
+            } else if (visto_ - t0_ < TOQUE_MAX) {
+                s.tipo = Tipo::Tocou;
+                s.x = x_, s.y = y_;
+            }
         }
         fase_ = Fase::Solto;
         return s;
@@ -185,6 +219,14 @@ Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, bool 
             // no rosto, precisa vir da borda para dentro; andar pela beirada é carinho
             if (no_rosto && dx * (C - x0_) + dy * (C - y0_) <= 0) {
                 fase_ = Fase::Carinho;
+            } else if (modo == Modo::Mapa && !(std::hypot(x0_ - C, y0_ - C) >= C - FAIXA_BORDA_PX &&
+                                               std::fabs(x0_ - C) > std::fabs(y0_ - C) &&
+                                               std::fabs(dx) > std::fabs(dy) && dx * (C - x0_) > 0)) {
+                if (std::hypot(dx, dy) >= APONTAR) {
+                    s.tipo = Tipo::Apontou;
+                    s.vizinho = direcao(dx, dy);
+                    fase_ = Fase::Ignora;
+                }
             } else {
                 dir_ = std::fabs(dx) > std::fabs(dy) ? (dx < 0 ? Dir::Esquerda : Dir::Direita)
                                                      : (dy < 0 ? Dir::Cima : Dir::Baixo);
