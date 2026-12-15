@@ -9,7 +9,9 @@
 
 namespace telas {
 
-enum class Tela : uint8_t { Rosto, Constelacao, Eu, N };
+// O relógio não está no carrossel: desce da borda de cima, por cima do rosto.
+enum class Tela : uint8_t { Rosto, Constelacao, Eu, Relogio, N };
+inline constexpr int NO_CARROSSEL = 3;
 enum class Parte : uint8_t { Dados, Diario, Dono, Ajustes, N };  // da tela Eu
 const char* nome(Tela t);
 
@@ -29,6 +31,7 @@ struct Lugar {
 };
 
 inline constexpr double VOLTA_AO_ROSTO = 8;  // segundos sem mexer
+inline constexpr double RELOGIO_SOME = 3;
 
 class Navegador {
 public:
@@ -44,6 +47,8 @@ public:
     Dir dir() const { return dir_; }
     const Lugar& destino() const { return destino_; }
     bool tem_destino() const { return tem_destino_; }  // false = fim da linha: só estica e volta
+    // Esta troca é do relógio: ele anda e a outra tela fica parada embaixo.
+    bool por_cima() const { return atual_.tela == Tela::Relogio || destino_.tela == Tela::Relogio; }
     float avanco(double agora) const;                  // 0 = ainda na atual, 1 = na outra
 
     // Swipe com o dedo: começar, arrastar (fração da tela) e soltar (frações por segundo).
@@ -100,6 +105,7 @@ private:
 };
 
 // `a` sai e `b` entra, na direção `d`. b = nullptr: preto. Quadros de w x w.
-void deslizar(uint16_t* para, const uint16_t* a, const uint16_t* b, int w, Dir d, float avanco);
+// por_cima: só uma anda. Para baixo, `b` desce cobrindo `a`; para cima, `a` sobe descobrindo `b`.
+void deslizar(uint16_t* para, const uint16_t* a, const uint16_t* b, int w, Dir d, float avanco, bool por_cima = false);
 
 }  // namespace telas

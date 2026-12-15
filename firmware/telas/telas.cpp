@@ -233,13 +233,25 @@ const Papel& Pintor::constelacao(const colecao::Colecao* c, int pagina, int card
     return p;
 }
 
-const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte parte, const char* versao) {
+// Letra escura ou branca: a que der mais contraste com a cor do DNA.
+static Cor tinta_sobre(Cor f) {
+    return f.r * 299 + f.g * 587 + f.b * 114 > 140000 ? Cor{20, 20, 28} : BRANCO;
+}
+
+const Papel& Pintor::relogio(Cor fundo, int h, int m) {
+    Papel& p = *papel_;
+    p.limpar(fundo);
+    char t[16] = "--:--";
+    if (h >= 0) std::snprintf(t, sizeof(t), "%02d:%02d", h, m);
+    texto_que_cabe(p, t, C, 96, 320, tinta_sobre(fundo));
+    return p;
+}
+
+const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte parte, const char* versao, int dias) {
     Papel& p = *papel_;
     const Cor f = n.b.fundo;
     p.limpar(f);
-    // letra escura ou branca: a que der mais contraste com a cor do DNA
-    const bool claro = f.r * 299 + f.g * 587 + f.b * 114 > 140000;
-    const Cor tinta = claro ? Cor{20, 20, 28} : BRANCO;
+    const Cor tinta = tinta_sobre(f);
 
     // onde estamos: quatro pedacinhos de arco na borda direita
     for (int i = 0; i < int(Parte::N); i++) {
@@ -262,6 +274,12 @@ const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte p
                 p.risco(C - dx, 176 - dy, C + dx, 176 + dy, 7, tinta);
             }
             p.texto("Nasceu", C, 270, 30, tinta);
+            if (dias >= 0) {
+                char t[32] = "Hoje";
+                if (dias == 1) std::snprintf(t, sizeof(t), "Ontem");
+                if (dias > 1) std::snprintf(t, sizeof(t), "Há %d dias", dias);
+                p.texto(t, C, 318, 20, tinta, .8f);
+            }
             break;
         case Parte::Dono:
             p.texto("Dono", C, 70, 17, tinta, .7f);

@@ -15,7 +15,7 @@ constexpr double DECIDIR_CARINHO = .35;              // dedo parado na borda do 
 }  // namespace
 
 const char* nome(Tela t) {
-    static const char* const N[] = {"rosto", "constelacao", "eu"};
+    static const char* const N[] = {"rosto", "constelacao", "eu", "relogio"};
     return t < Tela::N ? N[int(t)] : "?";
 }
 
@@ -35,16 +35,19 @@ bool Navegador::comecar(Dir d, const Contexto& c, double agora) {
     mexeu(agora);
     if (em_troca() || d == Dir::Nenhuma) return false;
     Lugar p = atual_;
-    if (d == Dir::Esquerda || d == Dir::Direita) {
-        const int n = int(Tela::N);
+    if (atual_.tela == Tela::Relogio) {
+        if (d != Dir::Cima) return false;
+        p = Lugar();
+    } else if (d == Dir::Esquerda || d == Dir::Direita) {
+        const int n = NO_CARROSSEL;
         p = Lugar();  // toda tela abre no começo
         p.tela = Tela((int(atual_.tela) + (d == Dir::Esquerda ? 1 : n - 1)) % n);
     } else {
         const int passo = d == Dir::Cima ? 1 : -1;
         switch (atual_.tela) {
             case Tela::Rosto:
-                if (d == Dir::Baixo) return false;  // a borda de cima será o relógio
-                p.rosto = c.proximo_rosto;
+                if (d == Dir::Baixo) p.tela = Tela::Relogio;
+                else p.rosto = c.proximo_rosto;
                 break;
             case Tela::Constelacao:
                 if (atual_.card >= 0) {
@@ -56,6 +59,7 @@ bool Navegador::comecar(Dir d, const Contexto& c, double agora) {
             case Tela::Eu:
                 if (atual_.parte + passo >= 0 && atual_.parte + passo < int(Parte::N)) p.parte += passo;
                 break;
+            case Tela::Relogio:
             case Tela::N: break;
         }
     }
@@ -110,7 +114,11 @@ void Navegador::ir(Tela t, double agora) {
     if (em_troca() || t >= Tela::N || t == atual_.tela) return;
     Lugar p;
     p.tela = t;
-    const int n = int(Tela::N);
+    if (t == Tela::Relogio || atual_.tela == Tela::Relogio) {
+        sozinho(p, t == Tela::Relogio ? Dir::Baixo : Dir::Cima, agora);
+        return;
+    }
+    const int n = NO_CARROSSEL;
     sozinho(p, (int(t) - int(atual_.tela) + n) % n == 1 ? Dir::Esquerda : Dir::Direita, agora);
 }
 
@@ -137,9 +145,11 @@ Navegador::Fim Navegador::passo(double agora) {
         if (ate_ < .5f) return Fim::Voltou;
         atual_ = destino_;
         atual_.rosto = -1;
+        if (atual_.tela == Tela::Relogio) mexeu(agora);  // os 3 s contam de quando ele chega
         return Fim::Chegou;
     }
-    if (!presa_ && atual_.tela != Tela::Rosto && agora - ultimo_ >= VOLTA_AO_ROSTO) ir(Tela::Rosto, agora);
+    const double espera = atual_.tela == Tela::Relogio ? RELOGIO_SOME : VOLTA_AO_ROSTO;
+    if (!presa_ && atual_.tela != Tela::Rosto && agora - ultimo_ >= espera) ir(Tela::Rosto, agora);
     return Fim::Nada;
 }
 
@@ -209,7 +219,7 @@ Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, bool 
 
 // ---- Fotos ----
 
-void deslizar(uint16_t* para, const uint16_t* a, const uint16_t* b, int w, Dir d, float avanco) {
+void deslizar(uint16_t* para, const uint16_t* a, const uint16_t* b, int w, Dir d, float avanco, bool por_cima) {
     int n = int(avanco * float(w) + .5f);
     n = n < 0 ? 0 : n > w ? w : n;
     const size_t px = sizeof(uint16_t);
@@ -220,9 +230,9 @@ void deslizar(uint16_t* para, const uint16_t* a, const uint16_t* b, int w, Dir d
     };
     if (d == Dir::Cima) {
         copiar(para, a + n * w, (w - n) * w);
-        copiar(para + (w - n) * w, b, n * w);
+        copiar(para + (w - n) * w, por_cima && b ? b + (w - n) * w : b, n * w);
     } else if (d == Dir::Baixo) {
-        copiar(para + n * w, a, (w - n) * w);
+        copiar(para + n * w, por_cima ? a + n * w : a, (w - n) * w);
         copiar(para, b ? b + (w - n) * w : nullptr, n * w);
     } else {
         for (int y = 0; y < w; y++) {

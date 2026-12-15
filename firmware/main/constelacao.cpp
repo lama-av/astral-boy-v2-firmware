@@ -1,4 +1,5 @@
 #include "constelacao.h"
+#include "hora.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -190,7 +191,7 @@ bool registro_novo(const nebulosa::Nascido& n, Registro& r) {
     r.arquetipo = uint8_t(n.arquetipo);
     r.dna = uint32_t(std::strtoul(hex, nullptr, 16));
     r.origem = contratos::id_aparelho(mac);
-    // r.data fica 0: o toy ainda não sabe a hora (acerta no ninho)
+    r.data = hora::utc();  // 0 = o toy não sabe a hora
     return true;
 }
 

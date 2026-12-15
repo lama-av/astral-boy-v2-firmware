@@ -438,6 +438,10 @@ bool ler_movimento(float acel[3], float giro[3]) {
     return false;
 }
 
+// A dev240 não tem relógio: a hora vale só enquanto estiver ligada.
+bool ler_hora(uint32_t&) { return false; }
+bool acertar_hora(uint32_t) { return false; }
+
 int ler_serial(char* destino, int max) {
     int n = 0;
     if (serial_uart && n < max) {

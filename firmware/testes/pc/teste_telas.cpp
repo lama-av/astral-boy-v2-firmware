@@ -156,7 +156,15 @@ void navegacao() {
         d.passar(206, 405, 206, 150, .3);
         conferir(d.rosto == -1 && !d.n.em_troca(), "sem outro bichinho: estica e volta");
         d.passar(206, 8, 206, 250, .3);
-        conferir(d.tela() == Tela::Rosto && !d.n.em_troca(), "de cima para baixo: nada ainda (sera o relogio)");
+        conferir(d.tela() == Tela::Relogio, "da borda de cima para baixo: relogio");
+        d.passar(300, 206, 60, 206, .3);
+        conferir(d.tela() == Tela::Relogio, "para o lado no relogio: nada");
+        d.andar(2);
+        conferir(d.tela() == Tela::Relogio, "o relogio ainda esta la");
+        d.andar(1.5);
+        conferir(d.tela() == Tela::Rosto, "3 s: o relogio some");
+        d.passar(206, 8, 206, 250, .3), d.passar(206, 300, 206, 80, .3);
+        conferir(d.tela() == Tela::Rosto && d.rosto == -1, "para cima: fecha o relogio");
         d.n.ir(Tela::Eu, d.t), d.andar(.6);
         for (int i = 0; i < 6; i++) d.n.passar(Dir::Cima, d.c, d.t), d.andar(.6);
         conferir(d.n.lugar().parte == int(Parte::Ajustes), "eu vai ate ajustes e para");
@@ -177,6 +185,9 @@ void navegacao() {
         deslizar(p, a, nullptr, 2, Dir::Cima, .5f), ok &= e(3, 4, 0, 0);
         deslizar(p, a, b, 2, Dir::Baixo, 1.f), ok &= e(5, 6, 7, 8);
         conferir(ok, "as duas fotos coladas, nas 4 direcoes");
+        deslizar(p, a, b, 2, Dir::Baixo, .5f, true), ok = e(7, 8, 3, 4);
+        deslizar(p, a, b, 2, Dir::Cima, .5f, true), ok &= e(3, 4, 7, 8);
+        conferir(ok, "relogio: desce por cima e sobe, com a outra foto parada");
     }
 }
 
@@ -253,7 +264,7 @@ int main(int argc, char** argv) {
     guardar(com_rostos(0, 4), "card de amigo");
     guardar(pintor.constelacao(&vazia, 0, -1), "constelacao vazia");
     guardar(pintor.eu(nasc, c.em(0), Parte::Dados, V), "eu: dados");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Diario, V), "eu: diario");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Diario, V, 12), "eu: diario");
     guardar(pintor.eu(nasc, c.em(0), Parte::Dono, V), "eu: dono");
     guardar(pintor.eu(nasc, c.em(0), Parte::Ajustes, V), "eu: ajustes");
     {
@@ -263,6 +274,8 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 6; i++) p.texto(L[i], 206, 80.f + 50.f * float(i), 22, {255, 255, 255});
         guardar(p, "letras");
     }
+    guardar(pintor.relogio(nasc.b.fundo, 20, 48), "relogio");
+    guardar(pintor.relogio(nasc.b.fundo, -1, -1), "relogio sem hora");
     teste::salvar_png(pasta + "/saida/telas.png", folha.data(), W * COL, W * LIN);
     std::printf("%s (%d falhas)\n", falhas ? "FALHOU" : "PASSOU", falhas);
     return falhas ? 1 : 0;

@@ -33,7 +33,10 @@ public:
 
     const Papel& constelacao(const colecao::Colecao* c, int pagina, int card);
     // reg = o registro do bichinho da tela, se ele está guardado na coleção; senão, nullptr.
-    const Papel& eu(const nebulosa::Nascido& n, const contratos::Registro* reg, Parte parte, const char* versao);
+    const Papel& eu(const nebulosa::Nascido& n, const contratos::Registro* reg, Parte parte, const char* versao,
+                    int dias = -1);  // dias de vida; -1 = não se sabe
+    // A hora, na cor do bichinho; h < 0 = o toy não sabe a hora.
+    const Papel& relogio(desenho::Cor fundo, int h, int m);
     // O rosto inteiro de um bichinho guardado, parado. nullptr se ele não nasce.
     const nebulosa::Cena* rosto_de(const contratos::Registro& r);
     // Cola os rostinhos da última constelacao() no quadro RGB565 já desenhado.

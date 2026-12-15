@@ -2,6 +2,13 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.9.2 — em teste (relógio)
+
+- Deslizar da borda de cima: a hora desce por cima do rosto e some em 3 s. Tocar ou deslizar para cima fecha antes.
+- O toy guarda a hora no relógio da placa. Comando `hora` (mostra) e `hora <segundos Unix> <fuso em minutos>` (acerta); no futuro, o ninho.
+- Bichinho que entra na coleção grava a data; Eu → Diário mostra há quantos dias. Os guardados antes disso continuam sem data.
+- Testado no PC e na Waveshare pelo monitor serial; a hora voltou certa depois de reiniciar. **Falta testar** com o dedo e com a placa desligada da energia. A dev240 compilou, mas não foi gravada; ela não tem relógio e esquece a hora ao desligar.
+
 ## 2.0.0-etapa.9.1 — aprovada pelo Raphael em 15/12/2026 (swipe e toque no vidro)
 
 - Toda troca de tela agora é um swipe na direção do gesto; sai o "encolhe até um pontinho" da etapa 9. A tela segue o dedo; soltou cedo, ela volta.

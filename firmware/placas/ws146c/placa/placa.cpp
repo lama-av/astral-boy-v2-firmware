@@ -12,6 +12,8 @@
 #include <cstring>
 
 #include "driver/gpio.h"
+#include <ctime>
+
 #include "driver/i2c_master.h"
 #include "driver/i2s_std.h"
 #include "driver/spi_master.h"
@@ -541,6 +543,55 @@ bool ler_movimento(float acel[3], float giro[3]) {
         giro[k] = int16_t(b[6 + 2 * k] | (b[6 + 2 * k + 1] << 8)) / GIRO_POR_GRAU;
     }
     return true;
+}
+
+// Relógio PCF85063 (I2C 0x51): guarda ano, mês, dia e hora em BCD, sempre em UTC.
+namespace {
+i2c_master_dev_handle_t abrir_rtc() {
+    static i2c_master_dev_handle_t rtc = nullptr;
+    if (rtc || !barramento) return rtc;
+    i2c_device_config_t dev = {};
+    dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
+    dev.device_address = 0x51;
+    dev.scl_speed_hz = 400000;
+    if (i2c_master_bus_add_device(barramento, &dev, &rtc) != ESP_OK) rtc = nullptr;
+    return rtc;
+}
+int de_bcd(uint8_t v) { return (v >> 4) * 10 + (v & 15); }
+uint8_t em_bcd(int v) { return uint8_t(v / 10 << 4 | v % 10); }
+// Dias desde 01/01/1970 (calendário gregoriano).
+int64_t dias_unix(int a, int m, int d) {
+    a -= m <= 2;
+    const int era = a / 400, ae = a - era * 400;
+    const int da = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    return int64_t(era) * 146097 + ae * 365 + ae / 4 - ae / 100 + da - 719468;
+}
+}  // namespace
+
+bool ler_hora(uint32_t& utc) {
+    const auto rtc = abrir_rtc();
+    uint8_t reg = 0x04, b[7];  // segundos, minutos, horas, dia, dia da semana, mês, ano
+    if (!rtc || i2c_master_transmit_receive(rtc, &reg, 1, b, 7, 20) != ESP_OK) return false;
+    if (b[0] & 0x80) return false;  // o relógio parou (ficou sem energia): a hora não vale
+    const int s = de_bcd(b[0] & 0x7F), mi = de_bcd(b[1] & 0x7F), h = de_bcd(b[2] & 0x3F);
+    const int d = de_bcd(b[3] & 0x3F), me = de_bcd(b[5] & 0x1F), a = 2000 + de_bcd(b[6]);
+    if (s > 59 || mi > 59 || h > 23 || d < 1 || d > 31 || me < 1 || me > 12) return false;
+    utc = uint32_t(dias_unix(a, me, d) * 86400 + h * 3600 + mi * 60 + s);
+    return true;
+}
+
+bool acertar_hora(uint32_t utc) {
+    const auto rtc = abrir_rtc();
+    if (!rtc) return false;
+    const time_t t = time_t(utc);
+    tm d;
+    gmtime_r(&t, &d);
+    if (d.tm_year < 100 || d.tm_year > 199) return false;
+    const uint8_t parar[2] = {0x00, 0x21}, andar[2] = {0x00, 0x01};  // 24 h, cristal de 12,5 pF
+    const uint8_t b[8] = {0x04, em_bcd(d.tm_sec), em_bcd(d.tm_min), em_bcd(d.tm_hour), em_bcd(d.tm_mday),
+                          uint8_t(d.tm_wday), em_bcd(d.tm_mon + 1), em_bcd(d.tm_year - 100)};
+    const bool ok = i2c_master_transmit(rtc, parar, 2, 20) == ESP_OK && i2c_master_transmit(rtc, b, 8, 20) == ESP_OK;
+    return i2c_master_transmit(rtc, andar, 2, 20) == ESP_OK && ok;
 }
 
 int ler_serial(char* destino, int max) {

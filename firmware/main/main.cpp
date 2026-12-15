@@ -48,6 +48,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "fisica.h"
+#include "hora.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -301,6 +302,8 @@ bool dedo(double agora) {
             ESP_LOGI(TAG, "Toque em (%.0f, %.0f)", g.x, g.y);
             if (onde.tela == Tela::Rosto) {
                 comp->evento(Evento::Cutucada, agora);
+            } else if (onde.tela == Tela::Relogio) {
+                nav.ir(Tela::Rosto, agora);
             } else if (onde.tela == Tela::Constelacao) {
                 if (onde.card < 0) abrir_card(telas::lugar_em(g.x, g.y), agora);
                 else if (telas::no_usar_rosto(g.x, g.y)) usar_card(agora);
@@ -321,6 +324,9 @@ bool comando_telas(const char* cmd, double agora) {
     if (e("tela rosto")) nav.ir(Tela::Rosto, agora);
     else if (e("tela constelacao")) nav.ir(Tela::Constelacao, agora);
     else if (e("tela eu")) nav.ir(Tela::Eu, agora);
+    else if (e("tela relogio")) nav.ir(Tela::Relogio, agora);
+    else if (e("hora")) hora::comando("");
+    else if (std::strncmp(cmd, "hora ", 5) == 0) hora::comando(cmd + 5);
     else if (e("swipe esquerda")) nav.passar(Dir::Esquerda, contexto(), agora);
     else if (e("swipe direita")) nav.passar(Dir::Direita, contexto(), agora);
     else if (e("swipe cima")) nav.passar(Dir::Cima, contexto(), agora);
@@ -341,7 +347,7 @@ bool comando_telas(const char* cmd, double agora) {
     } else if (e("tela")) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | pagina %d | card %d | parte %d", telas::nome(l.tela), l.pagina + 1, l.card, l.parte + 1);
-        ESP_LOGI(TAG, "tela rosto | constelacao | eu | fica | teste; swipe esquerda | direita | cima | baixo; "
+        ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
                       "card <1 a 7>; usar");
     } else return false;
     return true;
@@ -665,6 +671,7 @@ extern "C" void app_main(void) {
     if (!lembrou && !nascer(CODIGO_PADRAO, nebulosa::achar_arquetipo(PACOTE, ARQUETIPO_PADRAO), EDICAO_PADRAO)) return;
     ESP_LOGI(TAG, "Sorteio feito em %.1f ms; RAM interna livre: %u KB", (esp_timer_get_time() - t_nascer) / 1000.f,
              unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+    hora::iniciar();
     constelacao::iniciar();
     ESP_LOGI(TAG, "RAM interna livre com a colecao: %u KB", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
     iniciar_telas();
@@ -691,6 +698,7 @@ extern "C" void app_main(void) {
         t_cantos += tm - t;                        // o tempo do núcleo 0 sozinho
         t_conversao += esp_timer_get_time() - tm;  // quanto esperou o núcleo 1
     };
+    int minuto_na_tela = -1;  // o que o relógio está mostrando
     // Desenha um lugar inteiro da navegação (o rosto, como está na cena).
     const auto desenhar_lugar = [&](const telas::Lugar& l, uint16_t* destino) {
         if (l.tela == telas::Tela::Constelacao) {
@@ -699,8 +707,15 @@ extern "C" void app_main(void) {
             pintor->colar(destino);
         } else if (l.tela == telas::Tela::Eu) {
             const colecao::Colecao* c = constelacao::minha_colecao();
-            const telas::Papel& p = pintor->eu(*nascidos[atual], c ? c->em(constelacao::vaga_de(*nascidos[atual])) : nullptr,
-                                               telas::Parte(l.parte), esp_app_get_description()->version);
+            const contratos::Registro* r = c ? c->em(constelacao::vaga_de(*nascidos[atual])) : nullptr;
+            const telas::Papel& p = pintor->eu(*nascidos[atual], r, telas::Parte(l.parte),
+                                               esp_app_get_description()->version, r ? hora::dias_desde(r->data) : -1);
+            desenhar(p.lista(), p.fundo(), destino);
+        } else if (l.tela == telas::Tela::Relogio) {
+            int hh = -1, mm = -1;
+            hora::agora(hh, mm);
+            minuto_na_tela = mm;
+            const telas::Papel& p = pintor->relogio(nascidos[atual]->b.fundo, hh, mm);
             desenhar(p.lista(), p.fundo(), destino);
         } else {
             const colecao::Colecao* c = constelacao::minha_colecao();
@@ -769,7 +784,7 @@ extern "C" void app_main(void) {
                 sw_foto = sw_inicio - t0;
             }
             telas::deslizar(envio[quadro_envio], foto[0], nav.tem_destino() ? foto[1] : nullptr, w, nav.dir(),
-                            nav.avanco(audio::agora()));
+                            nav.avanco(audio::agora()), nav.por_cima());
             enviar();
             sw_quadros++;
             ultimo = esp_timer_get_time();  // o rosto continua de onde parou
@@ -802,6 +817,8 @@ extern "C" void app_main(void) {
         }
         const telas::Lugar& onde = nav.lugar();
         if (onde.tela != telas::Tela::Rosto) {
+            int hh = -1, mm = -1;
+            if (onde.tela == telas::Tela::Relogio && (hora::agora(hh, mm), mm != minuto_na_tela)) parada = false;
             if (!parada) {
                 desenhar_lugar(onde, envio[quadro_envio]);
                 enviar();
