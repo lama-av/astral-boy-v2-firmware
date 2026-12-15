@@ -2,6 +2,15 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.8.1 — em teste (Waveshare: velocidade, travas e bateria)
+
+- De 14 para 23 a 30 quadros por segundo, conforme o bichinho: desenho nos dois núcleos, desenhista mais rápido (saída dos testes no PC idêntica), cache com linhas de 64 bytes e QSPI a 40 MHz.
+- Corrigido: listras, barra azul, trava e reinício. O DMA da tela lê de buffers internos, não mais da PSRAM.
+- Bateria: o firmware segura a trava de energia (GPIO 7). Segurar o PWR 3 s desliga.
+- Envio sincronizado com o TE da tela (GPIO 18).
+- **Problema aberto:** o "fantasma" do bichinho na tela continua; a causa ainda não é conhecida (ver `HANDOFF.md`).
+- A dev240 não foi gravada nem compilada com estas mudanças.
+
 ## 2.0.0-etapa.8 — em teste (Waveshare 1.46C)
 
 - Placa nova `placas/ws146c`: tela SPD2010 412 × 412 em QSPI, toque SPD2010, microfone, alto-falante PCM5101 e movimento QMI8658 (eixos medidos `{2, 1, -3}`). Cada placa agora mora em `firmware/placas/<placa>/placa/`; escolha com `-DPLACA=ws146c`.
