@@ -66,8 +66,10 @@ Resultado encontrar(colecao::Colecao& c, Vistos& vistos, const Cartao& cartao, u
     }
     contratos::Registro r = *c.em(vaga);
     if ((r.flags & contratos::MEU) || hoje == SEM_DIA) return Resultado::Nada;
-    if (hoje <= (visto >= 0 ? vistos.lista[visto].dia : dia_de(r.data, fuso_s))) return Resultado::Nada;
+    const int32_t antes = visto >= 0 ? vistos.lista[visto].dia : dia_de(r.data, fuso_s);
+    if (hoje <= antes) return Resultado::Nada;
     vistos.anotar(origem, cartao.dna, hoje);
+    if (antes == SEM_DIA) return Resultado::Anotado;  // o toy não sabia a hora: pode ter sido hoje mesmo
     if (r.contador < 0xFFFF) r.contador++;
     return c.mudar(vaga, r) ? Resultado::Reencontro : Resultado::Falhou;
 }

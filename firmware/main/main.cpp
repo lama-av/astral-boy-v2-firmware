@@ -571,7 +571,7 @@ void chegou_cartao(const encontros::Cartao& c, uint32_t origem) {
     if (r == Resultado::Nada) return;
     char codigo[16];
     contratos::codigo_do_dna(c.dna, codigo);
-    static const char* const O_QUE[] = {"", "carta nova na Constelacao", "reencontro", "a Constelacao esta cheia", "nao gravou"};
+    static const char* const O_QUE[] = {"", "carta nova na Constelacao", "reencontro", "a Constelacao esta cheia", "nao gravou", "agora sei o dia"};
     ESP_LOGI(TAG, "Encontro: %s, aparelho %08lX: %s", codigo, (unsigned long)origem, O_QUE[int(r)]);
     if (r != Resultado::Novo && r != Resultado::Reencontro) return;
     if (!tem_novidade || r == Resultado::Novo) novidade = r == Resultado::Novo ? Evento::Conheceu : Evento::Reviu;

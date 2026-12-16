@@ -1,4 +1,4 @@
-﻿COMANDOS DO TOY (versão 2.0.0-etapa.10)
+﻿COMANDOS DO TOY (versão 2.0.0-etapa.10.1)
 
 COMO USAR
   1. Ligue o toy no USB e feche o monitor serial do VS Code.

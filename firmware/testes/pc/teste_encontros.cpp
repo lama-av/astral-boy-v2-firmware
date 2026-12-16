@@ -80,6 +80,9 @@ int main() {
     d.dna = 99;
     confere(encontrar(col, v, d, 5, 0, FUSO) == Resultado::Novo, "sem saber a hora, o primeiro entra sem data");
     confere(encontrar(col, v, d, 5, 0, FUSO) == Resultado::Nada, "e nao repete");
+    const int sem_data = col.achar(99, 1, 5);
+    confere(encontrar(col, v, d, 5, HOJE, FUSO) == Resultado::Anotado && col.em(sem_data)->contador == 0, "acertar a hora nao vira reencontro");
+    confere(encontrar(col, v, d, 5, HOJE + 86400, FUSO) == Resultado::Reencontro, "mas no outro dia conta");
 
     contratos::Registro meu;
     meu.flags = contratos::MEU;

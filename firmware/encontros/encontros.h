@@ -44,7 +44,8 @@ struct Vistos {
 // Vagas que os encontros nunca ocupam, para sempre caber um bichinho seu.
 inline constexpr int RESERVA = 50;
 
-enum class Resultado : uint8_t { Nada, Novo, Reencontro, Cheia, Falhou };
+// Anotado: só passou a saber o dia; não conta.
+enum class Resultado : uint8_t { Nada, Novo, Reencontro, Cheia, Falhou, Anotado };
 
 // Chegou o cartão do aparelho `origem`. `utc` 0 = o toy não sabe a hora; `fuso_s` em segundos.
 // Se não for Nada, `vistos` mudou e precisa ser guardado.

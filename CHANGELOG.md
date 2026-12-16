@@ -2,6 +2,13 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.10.1 — em teste (primeiro encontro de verdade)
+
+- **Correção:** um toy que ainda não sabia a hora contava um reencontro falso assim que ela era acertada.
+- **Testado com duas placas** (Waveshare e dev240, lado a lado, pelo monitor serial): as duas se conheceram em poucos segundos; no dia seguinte (relógio adiantado) cada uma contou um reencontro; quando a dev240 trocou de rosto, a Waveshare ganhou outra carta; com a chavinha desligada, o rádio parou. Testes do PC passaram.
+- A dev240 passou da 7.5 para a 10.1: 31 quadros por segundo e 85 KB de RAM interna livre. **O MPU6050 dela falha muito** (centenas de leituras ruins): provável mau contato nos fios.
+- **Falta testar:** distância, paredes, mais de dois toys, bateria e consumo.
+
 ## 2.0.0-etapa.10 — em teste (Encontros pelo rádio, parte 1)
 
 - **Encontro:** dois toys acordados e por perto trocam sozinhos um cartão com o DNA do rosto ativo, por ESP-NOW (rádio direto entre eles, sem rede nem internet). O outro entra como carta cinza na Constelação, que nunca vira rosto.
