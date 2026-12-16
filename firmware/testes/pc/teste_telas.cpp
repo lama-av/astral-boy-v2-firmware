@@ -312,7 +312,8 @@ int main(int argc, char** argv) {
     guardar(com_rostos(0, 4), "card de amigo");
     guardar(pintor.constelacao(&vazia, 0, {}), "constelacao vazia");
     guardar(pintor.eu(nasc, c.em(0), Parte::Dados, V), "eu: dados");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Diario, V, 12), "eu: diario");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Diario, V, 12, false, 12), "eu: diario");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Diario, V, 100, false, 100), "eu: diario aos 100 dias");
     guardar(pintor.eu(nasc, c.em(0), Parte::Dono, V), "eu: dono");
     guardar(pintor.eu(nasc, c.em(0), Parte::Ajustes, V, -1, true), "eu: ajustes");
     conferir(no_silencioso(206, 118) && !no_silencioso(206, 160), "toque no silencioso"); 

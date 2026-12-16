@@ -41,6 +41,30 @@ int main() {
     bateria::Conta b;
     for (int i = 0; i < 200; i++) b.leu(i % 10 ? 3.6f : 3.3f, false, i * 5);
     confere(!b.critica(1000), "quedas curtas de tensao: nao dorme");
+    {
+        bateria::Conta d;
+        double t = 0;
+        const auto le = [&](float v, bool usb, int n) { while (n--) d.leu(v, usb, t += 5); };
+        le(3.75f, false, 20);
+        confere(!d.carregando() && !d.com_fome(), "30%: sem fome");
+        le(3.66f, false, 40);
+        confere(d.com_fome(), "abaixo de 20%: fome");
+        le(3.70f, false, 40);
+        confere(d.com_fome(), "entre 20 e 25%: a fome nao fica piscando");
+        le(3.85f, false, 1);
+        le(3.70f, false, 5);
+        confere(!d.carregando(), "um pico so: nao e carregador");
+        le(3.85f, false, 3);
+        confere(d.carregando() && !d.com_fome(), "salto que fica: carregador de parede");
+        le(3.95f, false, 60);
+        confere(d.carregando(), "carregando devagar: continua");
+        le(3.80f, false, 3);
+        confere(!d.carregando(), "tirou o carregador");
+        le(4.18f, true, 1);
+        confere(d.carregando(), "computador: na hora");
+        le(4.18f, false, 1);
+        confere(!d.carregando(), "tirou do computador");
+    }
     std::printf("%s (%d falhas)\n", falhas ? "FALHOU" : "PASSOU", falhas);
     return falhas ? 1 : 0;
 }

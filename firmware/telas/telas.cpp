@@ -306,7 +306,8 @@ const Papel& Pintor::relogio(Cor fundo, const tm* d) {
     return p;
 }
 
-const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte parte, const char* versao, int dias, bool silencioso) {
+const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte parte, const char* versao, int dias, bool silencioso,
+                        int marcos_dias) {
     Papel& p = *papel_;
     const Cor f = n.b.fundo;
     p.limpar(f);
@@ -330,14 +331,24 @@ const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte p
             for (int i = 0; i < 4; i++) {  // brilho de nascimento
                 const float a = float(i) * PI / 4, g = i % 2 ? 22.f : 42.f;
                 const float dx = g * std::cos(a), dy = g * std::sin(a);
-                p.risco(C - dx, 176 - dy, C + dx, 176 + dy, 7, tinta);
+                p.risco(C - dx, 138 - dy, C + dx, 138 + dy, 7, tinta);
             }
-            p.texto("Nasceu", C, 270, 30, tinta);
+            p.texto("Nasceu", C, 214, 28, tinta);
             if (dias >= 0) {
                 char t[32] = "Hoje";
                 if (dias == 1) std::snprintf(t, sizeof(t), "Ontem");
                 if (dias > 1) std::snprintf(t, sizeof(t), "Há %d dias", dias);
-                p.texto(t, C, 318, 20, tinta, .8f);
+                p.texto(t, C, 254, 19, tinta, .8f);
+            }
+            for (int i = 0; i < 3; i++) {  // marcos: cheio = já chegou
+                static constexpr int MARCOS[3] = {7, 30, 100};
+                const bool chegou = marcos_dias >= MARCOS[i];
+                const float x = C + 76.f * float(i - 1);
+                char t[8];
+                std::snprintf(t, sizeof(t), "%d", MARCOS[i]);
+                if (chegou) p.disco(x, 314, 28, tinta);
+                else p.anel(x, 314, 26, 4, tinta, .45f);
+                p.texto(t, x, 314, 16, chegou ? f : tinta, chegou ? 1.f : .6f);
             }
             break;
         case Parte::Dono:

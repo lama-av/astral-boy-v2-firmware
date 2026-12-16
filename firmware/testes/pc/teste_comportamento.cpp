@@ -196,6 +196,26 @@ int main() {
         confere(!m.anim.dancando() && m.rosto() == "curioso", "cutucou: para de cantarolar e reage", m.rosto());
     }
     {
+        std::printf("fome e energia\n");
+        Mundo m;
+        const bool tem = m.anim.achar_pose("faminto") >= 0 && m.anim.achar_pose("comendo") >= 0;
+        const char *fome = tem ? "faminto" : "saudade", *come = tem ? "comendo" : "feliz";
+        m.anda(1);
+        const float humor = m.c.humor();
+        m.c.fome(true);
+        m.anda(1);
+        confere(m.rosto() == fome, "bateria baixa: cara de fome", m.rosto());
+        m.toca(1);
+        confere(m.rosto() != fome, "com fome, ainda reage ao carinho", m.rosto());
+        m.anda(6);
+        confere(m.rosto() == fome && m.c.humor() >= humor, "volta para a fome, sem perder humor", m.rosto());
+        m.c.evento(Evento::Plugou, m.agora);
+        m.anda(2);
+        confere(m.rosto() == come && !m.c.com_fome(), "ligou na energia: come", m.rosto());
+        m.anda(Comportamento::COMENDO);
+        confere(m.rosto() != come || !tem, "acabou de comer", m.rosto());
+    }
+    {
         std::printf("pose fixa (comando pose)\n");
         Mundo m;
         m.anda(1);

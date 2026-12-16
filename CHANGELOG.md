@@ -2,6 +2,14 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.9.11 — em teste (fome, comendo, marcos no Diário)
+
+- **Fome:** abaixo de 20% de bateria, a cara de base vira `faminto`, e volta ao normal em 25% ou ao carregar. Não é punição: o humor não cai e ele continua reagindo a tudo.
+- **Comendo:** ao ligar na energia, come por 12 s. Quem liga já no cabo não come. O computador é reconhecido na hora; o carregador de parede, por um salto na tensão.
+- **Diário:** os marcos de 7, 30 e 100 dias aparecem embaixo do nascimento e se enchem quando chegam. Contam dias inteiros de vida.
+- Testado no PC e, na Waveshare pelo monitor serial, com bateria fingida: fome, carinho com fome, comer e voltar ao normal. **Falta testar:** com bateria de verdade, com carregador de parede (o limite do salto, 0,08 V, é uma estimativa) e os marcos na tela da placa. A dev240 compilou, mas não foi gravada.
+- **Não feito:** animação especial dos marcos e o som "nham" da primeira vez do dia (`docs/ux/toy.md`).
+
 ## 2.0.0-etapa.9.10 — em teste (acordar com o dedo, idade em tempo real)
 
 - **Correção: o toque não acordava o toy.** Dormindo fundo, o chip da tela desliga o toque junto com a imagem. Agora, fora do computador, o toy entra em sono leve: a tela fica preta, o toque continua vivo e ele volta na hora, sem reiniciar. PWR e BOOT também acordam. Contra a mesa, desvirar acende em até uns 2 s.

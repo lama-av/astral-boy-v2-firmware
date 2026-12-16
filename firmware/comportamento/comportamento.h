@@ -26,6 +26,7 @@ enum class Evento {
     Barulho,   // barulho alto de repente
     Queda,     // acelerômetro: caiu (queda livre)
     Virado,    // acelerômetro: de cabeça para baixo por 1 s (fica confuso)
+    Plugou,    // ligaram na energia: come um pouco
 };
 
 const char* nome(Evento e);
@@ -59,6 +60,11 @@ public:
     void silenciar(bool s) { silencioso_ = s; }
     bool silencioso() const { return silencioso_; }
 
+    // Bateria baixa = cara de fome no lugar do rosto de base. Nunca é punição: o humor não muda e
+    // ele continua reagindo a tudo.
+    void fome(bool sim);
+    bool com_fome() const { return fome_; }
+
     // Quem toca os sons (na placa, a tarefa do alto-falante). Sem isto, ele reage calado.
     using Tocar = void (*)(sons::Som som);
     void ao_tocar(Tocar t) { tocar_ = t; }
@@ -89,11 +95,13 @@ public:
     // Números das regras (públicos para o teste no PC conferir).
     static constexpr double SOZINHO_ATE_SAUDADE = 3 * 3600.0;  // v1: 3 h sem ninguém
     static constexpr float SEGURAR = 0.6f;  // soltar antes disso = cutucada; segurar = carinho
+    static constexpr double COMENDO = 12.0;  // s comendo ao ligar na energia
     static constexpr int CARINHO_DEMAIS = 5;      // v1: 5 carinhos em 40 s = "chega!"
     static constexpr double CARINHO_JANELA = 40.0;
 
 private:
     void reagir(int pose, double segundos, double agora, const char* texto);
+    int base() const;  // a pose de quando nada está acontecendo
     int pose_ou(const char* id, const char* reserva) const;
     void interagiu(double agora);
     bool boas_vindas(double agora);  // dono voltou depois da saudade
@@ -111,7 +119,7 @@ private:
     uint32_t sorteio_;
 
     // poses usadas (procuradas pelo id uma vez)
-    int p_neutro_, p_feliz_, p_assustado_, p_sono_, p_curioso_, p_bravo_, p_carinho_, p_saudade_, p_tonto_, p_danca_;
+    int p_neutro_, p_feliz_, p_assustado_, p_sono_, p_curioso_, p_bravo_, p_carinho_, p_saudade_, p_tonto_, p_danca_, p_faminto_, p_comendo_;
 
     int fixa_ = -1;
     int reacao_ = -1;          // pose da reação do momento
@@ -120,6 +128,7 @@ private:
 
     float humor_ = 80;         // 0 a 100, como na v1 (começa em 80)
     bool saudade_ = false;
+    bool fome_ = false;
     double ultima_interacao_ = 0;
 
     // cutucada

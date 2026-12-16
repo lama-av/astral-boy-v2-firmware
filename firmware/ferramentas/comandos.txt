@@ -1,4 +1,4 @@
-﻿COMANDOS DO TOY (versão 2.0.0-etapa.9.10)
+﻿COMANDOS DO TOY (versão 2.0.0-etapa.9.11)
 
 COMO USAR
   1. Ligue o toy no USB e feche o monitor serial do VS Code.
@@ -110,7 +110,9 @@ DORMIR
 TESTES DE BATERIA E RELÓGIO
   bateria <carga>       finge uma carga, em %. Com 5 ou menos, ele entra em sono
                         profundo na hora. Exemplo: bateria 5
-  bateria -1            para de fingir
+                        Abaixo de 20, ele fica com cara de fome.
+                        Exemplo: bateria 15
+  bateria -1            para de fingir. No cabo, ele "come" por 12 segundos.
   hora <número> <fuso>  acerta a hora. Não precisa usar: abra o acertar-hora.bat,
                         que faz isso sozinho.
   hora atrasar          estraga o relógio de propósito (atrasa 1 dia), para testar.

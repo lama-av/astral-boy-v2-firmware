@@ -4,6 +4,8 @@
 namespace bateria {
 
 constexpr float CRITICA = 5;         // %: grava e dorme (handoff-idade-1512.md; faixa 3 a 8)
+constexpr float FOME = 20, FOME_PASSA = 25;  // %: entra e sai da cara de fome
+constexpr float SALTO = .08f;        // V: ligar ou tirar um carregador mexe na tensão de uma vez
 constexpr double CRITICA_POR = 60;   // s seguidos: um pico de consumo derruba a tensão por um instante
 
 // Carga aproximada de uma LiPo de 1 célula pela tensão. Curva típica, ainda não medida na nossa.
@@ -30,11 +32,31 @@ public:
         if (volts < 2.5f) {
             volts_ = 0;
             critica_desde_ = -1;
+            na_tomada_ = na_usb;
+            fome_ = false;
             return;
         }
+        // Um computador se apresenta no USB; um carregador de parede só aparece como um salto na
+        // tensão, que precisa durar duas leituras para não ser um pico.
+        const float salto = volts_ > 0 ? volts - volts_ : 0;
+        sobe_ = salto >= SALTO ? sobe_ + 1 : 0;
+        desce_ = salto <= -SALTO ? desce_ + 1 : 0;
+        const bool antes = na_tomada_;
+        if (na_usb) na_tomada_ = true;
+        else if (era_usb_) na_tomada_ = false;
+        else if (sobe_ >= 2) na_tomada_ = true;
+        else if (desce_ >= 2) na_tomada_ = false;
+        if (na_tomada_ != antes || na_usb != era_usb_) volts_ = 0, sobe_ = desce_ = 0;  // a média recomeça
+        era_usb_ = na_usb;
         volts_ = volts_ > 0 ? volts_ + (volts - volts_) * .2f : volts;
         if (na_usb || porcento() > CRITICA) critica_desde_ = -1;
         else if (critica_desde_ < 0) critica_desde_ = agora;
+    }
+    bool carregando() const { return na_tomada_; }
+    bool com_fome() {
+        if (!tem() || na_tomada_ || porcento() >= FOME_PASSA) fome_ = false;
+        else if (porcento() < FOME) fome_ = true;
+        return fome_;
     }
     bool tem() const { return volts_ > 0; }
     float volts() const { return volts_; }
@@ -43,6 +65,8 @@ public:
 
 private:
     float volts_ = 0;
+    int sobe_ = 0, desce_ = 0;
+    bool na_tomada_ = false, era_usb_ = false, fome_ = false;
     double critica_desde_ = -1;
 };
 

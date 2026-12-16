@@ -945,7 +945,8 @@ extern "C" void app_main(void) {
             std::snprintf(versao, sizeof(versao), "%s%s", esp_app_get_description()->version,
                           placa::shield().algum() ? " + shield" : "");
             const telas::Papel& p = pintor->eu(*nascidos[atual], r, telas::Parte(l.parte),
-                                               versao, r ? hora::dias_desde(r->data) : -1, silencioso);
+                                               versao, r ? hora::dias_desde(r->data) : -1, silencioso,
+                                               r ? int(hora::idade(r->data, hora::utc()) / 86400) : -1);
             desenhar(p.lista(), p.fundo(), destino);
         } else if (l.tela == telas::Tela::Relogio) {
             tm d;
@@ -1026,6 +1027,14 @@ extern "C" void app_main(void) {
             prox_bateria = agora + 5;
             carga.leu(placa::bateria_volts(), placa::no_computador(), agora);
         }
+        {
+            const bool fingindo = bateria_teste >= 0, energia = !fingindo && carga.carregando();
+            static int antes = -1;  // ao ligar já na energia, não come
+            if (antes == 0 && energia) comp->evento(Evento::Plugou, agora);
+            antes = energia;
+            const bool fome = fingindo ? bateria_teste < bateria::FOME : carga.com_fome();
+            if (fome != comp->com_fome()) comp->fome(fome);  // um rosto novo também fica sabendo
+        }
         if (carga.critica(agora) || (bateria_teste >= 0 && bateria_teste <= bateria::CRITICA)) {
             ESP_LOGW(TAG, "Bateria no fim: dormindo");
             adormecer(0);
@@ -1086,6 +1095,7 @@ extern "C" void app_main(void) {
                 hora::conferir();
                 if (acordaram) engolir_toque = true;
                 if (acordaram || (leve && audio::agora() >= leve_ate)) mexeram_em = audio::agora(), leve_ate = -1;
+                if (acordaram || leve) prox_bateria = audio::agora() + 5;  // o USB leva um instante para voltar
                 if (mesa) vTaskDelay(pdMS_TO_TICKS(150));
             }
             for (audio::Ouvido o; audio::proximo(o);) {

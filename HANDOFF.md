@@ -6,7 +6,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.9.10`, **em teste**: sono leve que acorda com o dedo e idade em tempo real. Inclui, também em teste: bateria (9.9), bichinho novo na Constelação na hora, acordar só com toque (9.8), detecção do shield, cochilo (9.7) e prevenção do fantasma (9.6). A 9.5 (levantar para ver a hora e animações ociosas) foi **aprovada pelo Raphael em 15/12/2026**. Branch local `corpo`; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.5`, publicada em 15/12/2026 com aprovação do Raphael; da 9.5.1 em diante, só no PC.
+- **Versão:** `2.0.0-etapa.9.11`, **em teste**: fome, comendo e marcos no Diário. Inclui, também em teste: sono leve que acorda com o dedo e idade em tempo real (9.10), bateria (9.9), bichinho novo na Constelação na hora, acordar só com toque (9.8), detecção do shield, cochilo (9.7) e prevenção do fantasma (9.6). A 9.5 (levantar para ver a hora e animações ociosas) foi **aprovada pelo Raphael em 15/12/2026**. Branch local `corpo`; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.5`, publicada em 15/12/2026 com aprovação do Raphael; da 9.5.1 em diante, só no PC.
 - **Antes:** `2.0.0-etapa.8.4`, **aprovada pelo Raphael em 15/12/2026** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Já na `main`; falta a tag.
 - **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
@@ -17,6 +17,13 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Repositório da Nebulosa:** exportadores na branch local `toy/exportador` (editor 0.15.0, commit `ffe7440`; 0.14.0 era `0f927a9`; 0.13.0 era `34d8b5b`), sem push. `node tools/verificar.mjs` passou.
 - **Respostas do coder da Nebulosa (10/12/2026)** ao `docs/handout-para-coder-nebulosa.md`: (1) trazer `firmware/nebulosa/` para o `core/` da Nebulosa: sim, e **o Raphael autorizou em 10/12/2026, nos dois repositórios** (o firmware continua com a cópia dele até a Nebulosa ter uma tag com o `core/`; aí troca, rodando o teste dourado antes); (2) teste dourado: por enquanto fica com o editor, que guarda o arquivo dos 1.003 bichinhos e o `tools/verificar.mjs` passa a comparar com ele (o C++ lê o mesmo arquivo depois). Se o firmware exportar o `dourado_sorteio.txt` de novo, a cópia da Nebulosa precisa ser a mesma; (3) pacote em binário: ainda não, decide com o planejador do web app quando o site precisar; (4) `toy/exportador` na `main`: **publicada a pedido do Raphael em 10/12/2026** (commit `bd25ec1` na `main` da Nebulosa, enviado ao GitHub; o editor no GitHub Pages passa a ser a 0.15.0). Tags `v0.13.0`, `v0.14.0` e `v0.15.0` criadas e enviadas a pedido do Raphael em 10/12/2026; o firmware usa a Nebulosa `v0.15.0`.
 
+### Energia no rosto e marcos (2.0.0-etapa.9.11)
+
+- **Código:** `bateria::Conta::carregando` e `com_fome` (`main/bateria_conta.h`), `Comportamento::fome` e `Evento::Plugou`, `Pintor::eu` (`marcos_dias`). Só usa poses que já existiam; o motor não mudou.
+- **Escolhas do firmware, a confirmar com a UX:** fome entre 20% e 25%; comer 12 s só ao ligar na energia, e não o tempo todo no cabo; com fome ele não faz as animações ociosas.
+- **Limite:** carregador de parede com a bateria cheia quase não mexe na tensão, e pode não ser percebido.
+- **Testar sem bateria:** `bateria 15` (fome) e `bateria -1` (come e volta ao normal).
+
 ### Sono leve e idade em tempo real (2.0.0-etapa.9.10)
 
 - **O toque não acorda do sono profundo** (dedo do Raphael, 15/12/2026): o SPD2010 para quando a imagem desliga (0x28). Com a tela ligada, preta e sem luz, ele continua avisando no GPIO 4.
@@ -26,7 +33,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **5%:** sono profundo com a tela desligada de vez. Acorda no PWR; a cada `CONFERE_S` (120 s) lê a tensão sem acender nada, e um salto quer dizer carregador (`bateria::voltou`).
 - **Idade:** `main/hora_conta.h` (testada no PC), `hora.cpp`. Último horário conhecido em NVS `hora`/`ultima`, a cada 15 min (o handoff propunha 1 h; a faixa dele permite), ao desligar pelo PWR e antes do sono profundo. O contador `vida` da 9.6 saiu.
 - **Limite:** se o relógio da placa parar, a idade pode recuar até 15 min, o tempo desde a última gravação.
-- **Escolhas do firmware, a confirmar:** acertar a hora à mão pode voltar no tempo (para corrigir uma hora errada); o Diário ainda mostra dias de calendário; os marcos de 7, 30 e 100 dias não existem ainda.
+- **Escolhas do firmware, a confirmar:** acertar a hora à mão pode voltar no tempo (para corrigir uma hora errada); o Diário ainda mostra dias de calendário.
 - **Comandos:** `idade`, `hora atrasar`, `leve <s>`, `leve`.
 
 ### Bateria e sono profundo (2.0.0-etapa.9.9)

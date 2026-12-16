@@ -24,6 +24,7 @@ const char* nome(Evento e) {
         case Evento::Barulho: return "barulho";
         case Evento::Queda: return "queda";
         case Evento::Virado: return "virado";
+        case Evento::Plugou: return "plugou";
     }
     return "?";
 }
@@ -41,6 +42,8 @@ Comportamento::Comportamento(nebulosa::Animador& anim, const nebulosa::Bichinho&
     p_saudade_ = pose_ou("saudade", "neutro");
     p_tonto_ = pose_ou("tonto", "assustado");  // espécies sem a pose tonto usam assustado
     p_danca_ = pose_ou("dancando", "feliz");   // e sem dançando, feliz
+    p_faminto_ = pose_ou("faminto", "saudade");
+    p_comendo_ = pose_ou("comendo", "feliz");
     // Personalidade: o inquieto irrita com menos cutucadas e se acalma mais devagar.
     const float r = limitar(b.pers.restless, 0, 1);
     limiar_bravo_ = 4 + int(std::floor(2 * (.5f - r) + .5f));  // 3 a 5; o padrão (0,31) dá 4
@@ -81,6 +84,15 @@ void Comportamento::reagir(int pose, double segundos, double agora, const char* 
     avisar("Reacao: %s por %.0f s (%s)", b_.poses[pose].id, segundos, texto);
 }
 
+int Comportamento::base() const {
+    return fome_ ? p_faminto_ : saudade_ ? p_saudade_ : humor_ >= 85 ? p_feliz_ : p_neutro_;
+}
+
+void Comportamento::fome(bool sim) {
+    if (sim != fome_) avisar(sim ? "Reacao: com fome (bateria baixa)" : "Reacao: a fome passou");
+    fome_ = sim;
+}
+
 const char* Comportamento::rosto() const {
     int p;
     if (fixa_ >= 0)
@@ -88,7 +100,7 @@ const char* Comportamento::rosto() const {
     else if (reacao_ >= 0 && ultimo_passo_ < reacao_ate_)
         p = reacao_;
     else
-        p = saudade_ ? p_saudade_ : (humor_ >= 85 ? p_feliz_ : p_neutro_);
+        p = base();
     return b_.poses[p].id;
 }
 
@@ -197,6 +209,13 @@ void Comportamento::evento(Evento e, double agora) {
             reagir(p_curioso_, 1.4, agora, "Ha? Ta tudo de cabeca para baixo...");
             break;
         }
+        case Evento::Plugou: {
+            interagiu(agora);
+            saudade_ = false;
+            fome_ = false;
+            reagir(p_comendo_, COMENDO, agora, "Nham nham! (ligou na energia)");
+            break;
+        }
     }
 }
 
@@ -293,7 +312,7 @@ void Comportamento::passo(double agora) {
     if (agora >= prox_vida_) {
         prox_vida_ = agora + 20 + sortear() * 40;  // a cada 20 a 60 s
         const bool ocupado = (reacao_ >= 0 && agora < reacao_ate_) || dancando(agora);
-        if (!ocupado && fixa_ < 0 && !saudade_ && humor_ >= 30) ociosa(agora);
+        if (!ocupado && fixa_ < 0 && !saudade_ && !fome_ && humor_ >= 30) ociosa(agora);
     }
     if (ociosa_ != Ociosa::Nada && dancando(agora)) ociosa_ = Ociosa::Nada, reacao_ate_ = agora;  // música de verdade
     if (ociosa_ == Ociosa::Olhar && agora < reacao_ate_) {  // um lado, o alto, o outro lado, o meio
@@ -311,7 +330,7 @@ void Comportamento::passo(double agora) {
     const int quer = fixa_ >= 0 ? fixa_
                      : reagindo ? reacao_
                      : danca    ? p_danca_
-                                : (saudade_ ? p_saudade_ : (humor_ >= 85 ? p_feliz_ : p_neutro_));
+                                : base();
     if (quer != anim_.pose()) anim_.escolher_pose(quer);
     if (danca)  // batida no relógio do animador
         anim_.dancar(danca_bpm_, anim_.tempo() + float(danca_batida_ - agora), float(danca_ate_ - agora));
