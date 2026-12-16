@@ -2,6 +2,13 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.11.1 — em teste (a roda dos signos vira roleta)
+
+- **Roleta (pedido do Raphael em 16/12/2026):** a roda gira com o dedo, continua um pouco com o embalo e para com um signo no topo. O do topo é o escolhido: maior e na cor dele. Os outros ficam cinza.
+- O meio mostra o signo escolhido, as estrelas feitas e o total de passos. Tocar no escolhido ou no meio entra nele; tocar em outro traz ele para o topo.
+- Comando: `girar <casas>`.
+- Testado no PC com um dedo de mentira e na Waveshare pelo monitor serial. Falta girar com o dedo de verdade.
+
 ## 2.0.0-etapa.11 — em teste (Astrolábio: o mapa da jornada)
 
 - **Tela nova, entre a Constelação e o Eu:** cada signo é uma constelação e cada estrela é uma fase. O seu bichinho anda pela trilha conforme os passos, e o caminho andado fica colorido (uma cor por elemento: fogo, terra, ar e água).

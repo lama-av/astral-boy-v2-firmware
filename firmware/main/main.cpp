@@ -524,6 +524,7 @@ bool dedo(double agora) {
     const auto g = gestos.passo(encostou, px * e, py * e, agora,
                                 onde.tela == Tela::Rosto ? telas::Gestos::Modo::Rosto
                                 : onde.tela == Tela::Constelacao && onde.card < 0 ? telas::Gestos::Modo::Mapa
+                                : onde.tela == Tela::Astrolabio && onde.signo == telas::RODA ? telas::Gestos::Modo::Roda
                                                                                   : telas::Gestos::Modo::Livre,
                                 nav.em_troca());
     if (!pintor) return encostou;
@@ -549,8 +550,10 @@ bool dedo(double agora) {
                     redesenhar = true;
                 }
             } else if (onde.tela == Tela::Astrolabio) {
-                const int s = onde.signo == telas::RODA ? telas::signo_em(g.x, g.y) : telas::RODA;
-                if (s >= 0) nav.abrir_signo(s, agora);
+                const int casa = onde.signo == telas::RODA ? telas::casa_em(g.x, g.y) : -1;
+                if (onde.signo != telas::RODA) nav.abrir_signo(telas::RODA, agora);
+                else if (casa == 0) nav.abrir_signo(onde.foco, agora);
+                else if (casa > 0) nav.girar_ate((onde.foco + casa) % telas::RODA, agora);
             } else if (onde.tela == Tela::Constelacao) {
                 const int lugar = onde.card < 0 ? telas::lugar_em(g.x, g.y) : -1;
                 if (lugar == 0) abrir_card(agora);
@@ -563,6 +566,14 @@ bool dedo(double agora) {
         case Tipo::Apontou:
             ESP_LOGI(TAG, "Camera para a direcao %d", g.vizinho);
             mover_camera(g.vizinho, agora);
+            break;
+        case Tipo::Girou:
+            nav.girar(g.valor, agora);
+            redesenhar = true;
+            break;
+        case Tipo::Largou:
+            nav.largar(g.valor, agora);
+            ESP_LOGI(TAG, "Roleta: parou no signo %d", nav.lugar().foco + 1);
             break;
         case Tipo::Nada: break;
     }
@@ -749,6 +760,10 @@ bool comando_telas(const char* cmd, double agora) {
         if (nav.lugar().tela != Tela::Astrolabio) ESP_LOGW(TAG, "Abra antes a tela jornada");
         else nav.abrir_signo(n ? n - 1 : telas::RODA, agora);
     }
+    else if (std::sscanf(cmd, "girar %d", &n) == 1 && n > -100 && n < 100) {
+        if (nav.lugar().signo != telas::RODA) ESP_LOGW(TAG, "Abra antes a roda (tela jornada, depois signo 0)");
+        else nav.girar_ate(((nav.lugar().foco - n) % telas::RODA + telas::RODA) % telas::RODA, agora);
+    }
     else if (e("passos")) caminhada::relatar();
     else if (std::sscanf(cmd, "passos %d", &n) == 1) caminhada::somar(n), redesenhar = true;
     else if (e("mesa")) mesa_teste = !mesa_teste;
@@ -817,7 +832,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | jornada | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; encontros; encontrar <codigo>; brincar <0 a 3>; radio; ronda <segundos>; passos [quantos]; signo <0 a 12>; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; encontros; encontrar <codigo>; brincar <0 a 3>; radio; ronda <segundos>; passos [quantos]; signo <0 a 12>; girar <casas>; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -1212,7 +1227,8 @@ extern "C" void app_main(void) {
             desenhar(p.lista(), p.fundo(), destino, pintor);
         } else if (l.tela == telas::Tela::Astrolabio) {
             const colecao::Colecao* c = constelacao::minha_colecao();
-            const telas::Papel& p = pintor->astrolabio(caminhada::total(), l.signo, c ? c->em(constelacao::vaga_de(*nascidos[atual])) : nullptr);
+            const telas::Papel& p = pintor->astrolabio(caminhada::total(), l.signo,
+                                                       l == nav.lugar() ? nav.roda(audio::agora()) : float(l.foco), c ? c->em(constelacao::vaga_de(*nascidos[atual])) : nullptr);
             desenhar(p.lista(), p.fundo(), destino, pintor);
         } else if (l.tela == telas::Tela::Eu) {
             const colecao::Colecao* c = constelacao::minha_colecao();
@@ -1510,7 +1526,7 @@ extern "C" void app_main(void) {
             tm d;
             if (onde.tela == telas::Tela::Relogio && (hora::agora(d) ? d.tm_min : -1) != minuto_na_tela) parada = false;
             if (redesenhar) parada = redesenhar = false;
-            const bool andando = nav.camera_andando(agora);
+            const bool andando = nav.camera_andando(agora) || nav.roda_andando(agora);
             if (andando && !cam_quadros) cam_inicio = t0;
             if (andando || cam_quadros) parada = false;  // e mais um quadro, quando ela chega
             if (andando) {

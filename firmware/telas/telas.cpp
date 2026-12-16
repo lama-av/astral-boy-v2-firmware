@@ -321,9 +321,14 @@ namespace {
 constexpr Cor ELEMENTO[4] = {{255, 122, 92}, {140, 214, 120}, {255, 214, 102}, {104, 182, 255}};
 constexpr float R_RODA = 150.f, MAPA = 190.f, X_MAPA = C - MAPA / 2, Y_MAPA = 100.f, D_ANDA = 46.f;
 
-void na_roda(int s, float& x, float& y) {
-    const float a = (float(s) * 30 - 90) * PI / 180;
+void na_roda(float casa, float& x, float& y) {  // 0 = o topo
+    const float a = (casa * 30 - 90) * PI / 180;
     x = C + R_RODA * std::cos(a), y = C + R_RODA * std::sin(a);
+}
+
+Cor entre(Cor a, Cor b, float k) {
+    const auto f = [k](uint8_t x, uint8_t y) { return uint8_t(float(x) + (float(y) - float(x)) * k); };
+    return {f(a.r, b.r), f(a.g, b.g), f(a.b, b.b)};
 }
 
 // 12345 vira 12.345
@@ -334,16 +339,17 @@ void milhar(char* t, size_t n, uint32_t v) {
 }
 }  // namespace
 
-int signo_em(float px, float py) {
+int casa_em(float px, float py) {
+    if (std::hypot(px - C, py - C) < 95) return 0;
     for (int s = 0; s < jornada::SIGNOS; s++) {
         float x, y;
-        na_roda(s, x, y);
-        if (std::hypot(px - x, py - y) < 37) return s;
+        na_roda(float(s), x, y);
+        if (std::hypot(px - x, py - y) < (s ? 37 : 46)) return s;
     }
     return -1;
 }
 
-const Papel& Pintor::astrolabio(uint32_t passos, int s, const Registro* ativo) {
+const Papel& Pintor::astrolabio(uint32_t passos, int s, float topo, const Registro* ativo) {
     Papel& p = *papel_;
     p.limpar(PRETO);
     n_postos_ = 0;
@@ -351,22 +357,34 @@ const Papel& Pintor::astrolabio(uint32_t passos, int s, const Registro* ativo) {
     const jornada::Lugar l = jornada::onde(passos);
     char t[48], a[16], b[16];
     if (s < 0 || s >= jornada::SIGNOS) {
+        // A roleta: no topo, o escolhido, grande e na cor dele; os outros, pequenos e cinza.
+        constexpr float N = float(jornada::SIGNOS);
         for (int i = 0; i < jornada::SIGNOS; i++) {
-            float x, y;
-            na_roda(i, x, y);
+            float casa = std::fmod(float(i) - topo, N), x, y;
+            if (casa > N / 2) casa -= N;
+            if (casa < -N / 2) casa += N;
+            na_roda(casa, x, y);
+            const float k = std::fmax(0.f, 1 - std::fabs(casa));  // 1 = bem no topo
+            const float r = 28 + 16 * k;
             const Cor cor = ELEMENTO[i % 4];
-            const bool feito = i < l.signo, aqui = i == l.signo;
-            if (feito) p.disco(x, y, 31, cor);
-            if (aqui) {
-                p.anel(x, y, 31, 4, cor, .3f);
-                const float f = float(l.estrela) / float(jornada::signo(i).n);
-                if (f > 0) p.arco(x, y, 31, -90, -90 + 360 * f, 4, cor);
+            const bool feito = i < l.signo;
+            if (k > .02f && feito) p.disco(x, y, r, cor, k);
+            if (k > .02f && !feito) {
+                p.anel(x, y, r - 2, 4, cor, .3f * k);
+                const float f = i == l.signo ? float(l.estrela) / float(jornada::signo(i).n) : 0;
+                if (f > 0) p.arco(x, y, r - 2, -90, -90 + 360 * f, 4, cor, k);
             }
-            p.simbolo(jornada::signo(i).simbolo, x, y, 27, feito ? PRETO : aqui ? cor : CINZA, feito || aqui ? 1.f : .6f);
+            p.simbolo(jornada::signo(i).simbolo, x, y, 25 + 17 * k, entre(CINZA, feito ? PRETO : cor, k), .6f + .4f * k);
         }
+        const int e = ((int(std::lround(topo)) % jornada::SIGNOS) + jornada::SIGNOS) % jornada::SIGNOS;
+        const jornada::Signo& g = jornada::signo(e);
+        texto_que_cabe(p, g.nome, C - 20, 26, 200, ELEMENTO[e % 4]);
+        if (e == l.signo) std::snprintf(t, sizeof(t), "%d de %d estrelas", l.estrela, g.n);
+        else std::snprintf(t, sizeof(t), "%s", e < l.signo ? "Completo" : "Ainda não");
+        texto_que_cabe(p, t, C + 16, 16, 190, e > l.signo ? CINZA : BRANCO);
         milhar(a, sizeof(a), passos);
-        texto_que_cabe(p, a, C - 12, 34, 190, BRANCO);
-        p.texto(passos == 1 ? "passo" : "passos", C, C + 24, 16, CINZA);
+        std::snprintf(t, sizeof(t), "%s %s", a, passos == 1 ? "passo" : "passos");
+        texto_que_cabe(p, t, C + 48, 14, 180, CINZA);
         return p;
     }
 

@@ -27,8 +27,9 @@ bool no_usar_rosto(float x, float y);
 // O que dá para mudar em Eu -> Ajustes, e em qual deles (x, y) está; N = nenhum.
 enum class Ajuste : uint8_t { Silencioso, Volume, Toque, Encontros, N };
 Ajuste ajuste_em(float x, float y);
-// O signo tocado na roda do Astrolábio; -1 = nenhum.
-int signo_em(float x, float y);
+// O que foi tocado na roda do Astrolábio: 0 = o escolhido (o do topo, ou o meio), 1 a 11 = a quantas
+// casas do topo, no sentido horário; -1 = nada.
+int casa_em(float x, float y);
 inline constexpr int VOLUMES = 5, TOQUES = 3;
 
 // O que a tela Eu mostra além do bichinho.
@@ -55,7 +56,8 @@ public:
     // reg = o registro do bichinho da tela, se ele está guardado na coleção; senão, nullptr.
     const Papel& eu(const nebulosa::Nascido& n, const contratos::Registro* reg, Parte parte, const Sobre& sobre);
     // O mapa da jornada: um signo, ou a roda com os 12 (RODA). `ativo` = quem anda na trilha.
-    const Papel& astrolabio(uint32_t passos, int signo, const contratos::Registro* ativo);
+    // topo = o signo no topo da roda, com fração enquanto ela gira.
+    const Papel& astrolabio(uint32_t passos, int signo, float topo, const contratos::Registro* ativo);
     // A hora e o dia, na cor do bichinho; nullptr = o toy não sabe a hora.
     const Papel& relogio(desenho::Cor fundo, const tm* d);
     // O rosto inteiro de um bichinho guardado, parado. nullptr se ele não nasce.

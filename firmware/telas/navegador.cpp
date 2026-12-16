@@ -58,7 +58,8 @@ bool Navegador::comecar(Dir d, const Contexto& c, double agora) {
                 if (d == Dir::Baixo) p.card = -1;
                 break;
             case Tela::Astrolabio:
-                if (d == Dir::Baixo) p.signo = RODA;
+                if (atual_.signo == RODA) return false;  // ali quem anda é a roleta
+                if (d == Dir::Baixo) p.signo = RODA, p.foco = atual_.signo;
                 break;
             case Tela::Eu:
                 if (atual_.parte + passo >= 0 && atual_.parte + passo < int(Parte::N)) p.parte += passo;
@@ -175,7 +176,47 @@ void Navegador::abrir_signo(int signo, double agora) {
     if (em_troca() || atual_.tela != Tela::Astrolabio || signo < 0 || signo > RODA || signo == atual_.signo) return;
     Lugar p = atual_;
     p.signo = signo;
+    p.foco = signo == RODA ? atual_.signo : 0;
     sozinho(p, signo == RODA ? Dir::Baixo : Dir::Cima, agora);
+}
+
+float Navegador::roda(double agora) const {
+    if (!roda_andando(agora)) return roda_ate_;
+    const float falta = 1 - float((agora - roda_inicio_) / roda_dura_);
+    return roda_ate_ + (roda_de_ - roda_ate_) * falta * falta * falta;  // chega freando
+}
+
+void Navegador::girar(float casas, double agora) {
+    mexeu(agora);
+    if (em_troca() || atual_.tela != Tela::Astrolabio || atual_.signo != RODA) return;
+    roda_ate_ = roda(agora) - casas;  // a roda vai para a direita: chega ao topo quem estava à esquerda
+    roda_dedo_ = true;
+}
+
+void Navegador::rolar(float ate, double agora) {
+    roda_de_ = roda(agora);
+    roda_ate_ = ate;
+    roda_dedo_ = false;
+    roda_inicio_ = agora;
+    roda_dura_ = std::fmin(.9f, .2f + .12f * std::fabs(ate - roda_de_));
+    atual_.foco = ((int(ate) % RODA) + RODA) % RODA;
+}
+
+void Navegador::largar(float v, double agora) {
+    mexeu(agora);
+    if (!roda_dedo_) return;
+    const float embalo = std::fmax(-8.f, std::fmin(8.f, v * .3f));
+    rolar(std::round(roda(agora) - embalo), agora);
+}
+
+void Navegador::girar_ate(int signo, double agora) {
+    mexeu(agora);
+    if (em_troca() || atual_.tela != Tela::Astrolabio || atual_.signo != RODA || signo < 0 || signo >= RODA) return;
+    const float topo = std::round(roda(agora));
+    int d = (signo - int(topo)) % RODA;
+    if (d < 0) d += RODA;
+    if (d > RODA / 2) d -= RODA;  // pelo lado mais curto
+    rolar(topo + float(d), agora);
 }
 
 Navegador::Fim Navegador::passo(double agora) {
@@ -185,7 +226,9 @@ Navegador::Fim Navegador::passo(double agora) {
         if (ate_ < .5f) return Fim::Voltou;
         atual_ = destino_;
         atual_.rosto = -1;
-        cam_dura_ = 0;
+        cam_dura_ = roda_dura_ = 0;
+        roda_dedo_ = false;
+        roda_ate_ = float(atual_.foco);
         if (atual_.tela == Tela::Relogio) mexeu(agora);  // os 3 s contam de quando ele chega
         return Fim::Chegou;
     }
@@ -195,6 +238,18 @@ Navegador::Fim Navegador::passo(double agora) {
 }
 
 // ---- Gestos ----
+
+namespace {
+// Quantas casas da roleta o dedo andou, de um ponto ao outro.
+float casas(float x0, float y0, float x1, float y1) {
+    const float ax = x0 - C, ay = y0 - C, bx = x1 - C, by = y1 - C;
+    const float cruz = ax * by - ay * bx;
+    constexpr float MEIO = 70;  // perto do centro, um nada de dedo daria meia volta
+    const float a = std::hypot(ax, ay) > MEIO && std::hypot(bx, by) > MEIO ? std::atan2(cruz, ax * bx + ay * by)
+                                                                           : cruz / (MEIO * MEIO);
+    return a * 6 / 3.14159265f;
+}
+}  // namespace
 
 Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, Modo modo, bool ocupado) {
     const bool no_rosto = modo == Modo::Rosto;
@@ -206,8 +261,8 @@ Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, Modo 
         encostou = true;  // pode ser só uma leitura que falhou: espera um pouco
     }
     if (!encostou) {
-        if (fase_ == Fase::Arraste) {
-            s.tipo = Tipo::Soltou;
+        if (fase_ == Fase::Arraste || fase_ == Fase::Gira) {
+            s.tipo = fase_ == Fase::Gira ? Tipo::Largou : Tipo::Soltou;
             s.valor = vel_;
         } else if (fase_ == Fase::Espera) {
             if (modo == Modo::Mapa && std::hypot(x_ - x0_, y_ - y0_) >= ANDAR_MIN) {
@@ -232,10 +287,15 @@ Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, Modo 
             // no rosto, precisa vir da borda para dentro; andar pela beirada é carinho
             if (no_rosto && dx * (C - x0_) + dy * (C - y0_) <= 0) {
                 fase_ = Fase::Carinho;
-            } else if (modo == Modo::Mapa && !(std::hypot(x0_ - C, y0_ - C) >= C - FAIXA_BORDA_PX &&
+            } else if ((modo == Modo::Mapa || modo == Modo::Roda) && !(std::hypot(x0_ - C, y0_ - C) >= C - FAIXA_BORDA_PX &&
                                                std::fabs(x0_ - C) > std::fabs(y0_ - C) &&
                                                std::fabs(dx) > std::fabs(dy) && dx * (C - x0_) > 0)) {
-                if (std::hypot(dx, dy) >= APONTAR) {
+                if (modo == Modo::Roda) {
+                    fase_ = Fase::Gira;
+                    gx_ = x0_, gy_ = y0_;
+                    vel_ = 0;
+                    antes_ = agora - .03;
+                } else if (std::hypot(dx, dy) >= APONTAR) {
                     s.tipo = Tipo::Apontou;
                     s.vizinho = direcao(-dx, -dy);
                     fase_ = Fase::Ignora;
@@ -252,6 +312,18 @@ Gestos::Saida Gestos::passo(bool encostou, float x, float y, double agora, Modo 
             }
         } else if (no_rosto && agora - t0_ > DECIDIR_CARINHO) {
             fase_ = Fase::Carinho;
+        }
+    }
+    if (fase_ == Fase::Gira) {
+        const float n = casas(gx_, gy_, x_, y_), dt = float(agora - antes_);
+        if (n != 0 && dt > .001f) {
+            vel_ = .4f * vel_ + .6f * n / dt;
+            gx_ = x_, gy_ = y_;
+            antes_ = agora;
+            s.tipo = Tipo::Girou;
+            s.valor = n;
+        } else if (dt > .12f) {
+            vel_ = 0;
         }
     }
     if (fase_ == Fase::Arraste) {

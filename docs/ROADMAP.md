@@ -20,7 +20,7 @@ Cada etapa termina com algo visível na tela e só começa depois que o Raphael 
 
 ## v2.1 · jornada
 
-- [ ] Contador de passos, jornada dos 12 signos, ovos, tela Nebulosa e troca de rosto pela coleção. *Em andamento (2.0.0-etapa.11, adiantada a pedido do Raphael em 16/12/2026): contador de passos e tela Astrolábio prontos, em teste; falta conferir andando de verdade. Faltam ovos, tela Nebulosa, estrela final com prazo, amigos e negativo. Em aberto: se o Astrolábio já sai na v2.0.*
+- [ ] Contador de passos, jornada dos 12 signos, ovos, tela Nebulosa e troca de rosto pela coleção. *Em andamento (2.0.0-etapa.11.1, adiantada a pedido do Raphael em 16/12/2026): contador de passos e tela Astrolábio prontos, em teste; falta conferir andando de verdade. Faltam ovos, tela Nebulosa, estrela final com prazo, amigos e negativo. Em aberto: se o Astrolábio já sai na v2.0.*
 
 ## v2.2 · entre pessoas
 

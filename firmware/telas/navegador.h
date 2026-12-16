@@ -25,7 +25,7 @@ enum class Dir : uint8_t { Nenhuma, Esquerda, Direita, Cima, Baixo };
 // Um lugar da navegação: a tela e onde estamos dentro dela.
 struct Lugar {
     Tela tela = Tela::Rosto;
-    int foco = 0;     // na Constelação: o índice do rosto no centro da câmera
+    int foco = 0;     // na Constelação: o índice do rosto no centro da câmera; na roda: o signo no topo
     int card = -1;    // vaga do card aberto; -1 = fechado
     int parte = 0;    // do Eu
     int signo = 0;    // do Astrolábio: 0 a 11, ou RODA
@@ -71,6 +71,14 @@ public:
     void fechar_card(double agora);
     void abrir_signo(int signo, double agora);  // RODA = afasta
 
+    // A roda dos signos é uma roleta: gira com o dedo e para com um signo no topo, que é o escolhido.
+    // Em casas: 1 = um signo, no sentido horário.
+    void girar(float casas, double agora);
+    void largar(float casas_por_segundo, double agora);
+    void girar_ate(int signo, double agora);
+    float roda(double agora) const;  // o signo que está no topo, com fração no meio do caminho
+    bool roda_andando(double agora) const { return !roda_dedo_ && agora - roda_inicio_ < roda_dura_; }
+
     // A câmera da Constelação vai para o vizinho nessa direção (mapa.h). Sem vizinho, dá uma puxadinha.
     void mover(int direcao, int quantos, double agora);
     struct Camera {
@@ -86,6 +94,7 @@ public:
     Fim passo(double agora);
 
 private:
+    void rolar(float ate, double agora);
     void sozinho(const Lugar& para, Dir d, double agora);
 
     Lugar atual_, destino_;
@@ -96,6 +105,9 @@ private:
     Camera cam_de_;
     int cam_puxa_ = -1;  // a direção sem vizinho
     double cam_inicio_ = 0, cam_dura_ = 0;
+    float roda_de_ = 0, roda_ate_ = 0;
+    double roda_inicio_ = 0, roda_dura_ = 0;
+    bool roda_dedo_ = false;
 };
 
 // Gesto de borda: começa a menos de FAIXA_BORDA_PX do vidro e entra na tela. 55 (a faixa aceita no
@@ -104,15 +116,17 @@ inline constexpr float FAIXA_BORDA_PX = 55;
 
 class Gestos {
 public:
-    enum class Tipo : uint8_t { Nada, Comecou, Arrastou, Soltou, Tocou, Apontou };
+    enum class Tipo : uint8_t { Nada, Comecou, Arrastou, Soltou, Tocou, Apontou, Girou, Largou };
     // Rosto: só vale swipe que começa na borda. Livre: de qualquer lugar. Mapa (Constelação): da
     // borda lateral troca de tela; o resto arrasta o mapa: a câmera vai para o lado contrário ao do
     // dedo, como um mapa no celular (decisão do Raphael em 15/12/2026).
-    enum class Modo : uint8_t { Rosto, Livre, Mapa };
+    // Roda: da borda lateral troca de tela; o resto gira a roleta em volta do centro.
+    enum class Modo : uint8_t { Rosto, Livre, Mapa, Roda };
     struct Saida {
         Tipo tipo = Tipo::Nada;
         Dir dir = Dir::Nenhuma;  // Comecou
-        float valor = 0;         // Arrastou: fração da tela; Soltou: frações por segundo
+        float valor = 0;         // Arrastou: fração da tela; Soltou: frações por segundo;
+                                 // Girou: casas; Largou: casas por segundo (horário = positivo)
         float x = 0, y = 0;      // Tocou
         int vizinho = 0;         // Apontou: a direção (mapa.h)
         bool carinho = false;    // o dedo está no bichinho (vai para o Comportamento)
@@ -121,8 +135,8 @@ public:
     Saida passo(bool encostou, float x, float y, double agora, Modo modo, bool ocupado);
 
 private:
-    enum class Fase : uint8_t { Solto, Espera, Carinho, Arraste, Ignora } fase_ = Fase::Solto;
-    float x0_ = 0, y0_ = 0, x_ = 0, y_ = 0, andou_ = 0, vel_ = 0;
+    enum class Fase : uint8_t { Solto, Espera, Carinho, Arraste, Gira, Ignora } fase_ = Fase::Solto;
+    float x0_ = 0, y0_ = 0, x_ = 0, y_ = 0, andou_ = 0, vel_ = 0, gx_ = 0, gy_ = 0;
     double t0_ = 0, antes_ = 0, visto_ = -9;
     Dir dir_ = Dir::Nenhuma;
 };

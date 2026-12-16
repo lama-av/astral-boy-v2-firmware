@@ -80,11 +80,14 @@ struct Dedo {
         const auto s = g.passo(em, x, y, t,
                                n.lugar().tela == Tela::Rosto ? Gestos::Modo::Rosto
                                : n.lugar().tela == Tela::Constelacao && n.lugar().card < 0 ? Gestos::Modo::Mapa
+                               : n.lugar().tela == Tela::Astrolabio && n.lugar().signo == RODA ? Gestos::Modo::Roda
                                                                                           : Gestos::Modo::Livre,
                                n.em_troca() && comecou == Dir::Nenhuma);
         if (s.tipo == TG::Comecou && n.comecar(s.dir, c, t)) comecou = s.dir;
         if (s.tipo == TG::Arrastou) n.arrastar(s.valor, t);
         if (s.tipo == TG::Soltou) n.soltar(s.valor, t), comecou = Dir::Nenhuma;
+        if (s.tipo == TG::Girou) n.girar(s.valor, t);
+        if (s.tipo == TG::Largou) n.largar(s.valor, t);
         if (s.tipo == TG::Apontou) n.mover(s.vizinho, c.quantos, t);
         toques += s.tipo == TG::Tocou;
         carinhos += s.carinho;
@@ -116,8 +119,32 @@ void navegacao() {
         conferir(d.tela() == Tela::Astrolabio && d.n.lugar().signo == 3, "outra vez, da borda: jornada, no signo atual");
         d.passar(206, 100, 206, 320, .3);
         conferir(d.n.lugar().signo == RODA && d.tela() == Tela::Astrolabio, "para baixo: afasta para a roda");
-        d.passar(206, 100, 206, 320, .3);
-        conferir(d.n.lugar().signo == RODA, "na roda, para baixo: estica e volta");
+        conferir(d.n.lugar().foco == 3 && d.n.roda(d.t) == 3, "a roda abre com o signo de onde veio no topo");
+        // um dedo em volta do centro, de a0 a a1 graus (0 = topo, horario), parando antes de soltar ou nao
+        const auto arco = [&](float a0, float a1, double dura, bool para, float r = 150) {
+            for (double ini = d.t; d.t - ini <= dura + (para ? .3 : 0);) {
+                const float k = std::fmin(1.f, float((d.t - ini) / dura)), a = (a0 + (a1 - a0) * k - 90) * 3.14159265f / 180;
+                d.quadro(true, 206 + r * std::cos(a), 206 + r * std::sin(a));
+            }
+            d.andar(1.2);
+        };
+        arco(-40, 22, .6, true);
+        conferir(d.n.lugar().foco == 1 && d.n.roda(d.t) == 1, "gira 2 casas para a direita: chega o signo de 2 antes");
+        arco(40, -80, 1, true);
+        conferir(d.n.lugar().foco == 5, "gira 4 casas para a esquerda: 4 depois");
+        arco(150, 220, .6, true);
+        conferir(d.n.lugar().foco == 3, "por baixo, o dedo tambem leva a roda junto");
+        arco(0, 40, .12, false);
+        conferir(d.n.lugar().foco != 3 && d.n.lugar().foco != 2 && !d.n.roda_andando(d.t), "solto com embalo: continua rodando e para num signo");
+        d.n.girar_ate(0, d.t), d.andar(1.2), d.n.girar_ate(11, d.t);
+        d.andar(.1);
+        conferir(d.n.lugar().foco == 11 && d.n.roda(d.t) < 0, "de Aries a Peixes pelo lado curto");
+        d.andar(1), d.toques = 0;
+        d.passar(206, 56, 206, 56, .1);
+        conferir(d.toques == 1 && d.tela() == Tela::Astrolabio, "toque na roda");
+        d.passar(400, 206, 160, 200, .3);
+        conferir(d.tela() == Tela::Eu, "na roda, da borda para dentro troca de tela");
+        d.n.ir(Tela::Astrolabio, d.t, RODA), d.andar(.6);
         d.n.abrir_signo(7, d.t), d.andar(.6);
         conferir(d.n.lugar().signo == 7, "entra num signo");
         d.passar(400, 206, 160, 200, .3);
@@ -329,11 +356,11 @@ int main(int argc, char** argv) {
     guardar(com_rostos(0, 3), "card de outro meu");
     guardar(com_rostos(0, 4), "card de amigo");
     guardar(pintor.constelacao(&vazia, 0, {}), "constelacao vazia");
-    const auto jorn = [&](uint32_t passos, int s) -> const Papel& {
-        pintor.astrolabio(passos, s, c.em(2));
+    const auto jorn = [&](uint32_t passos, int s, float topo = 0) -> const Papel& {
+        pintor.astrolabio(passos, s, topo, c.em(2));
         while (pintor.preparar_um() != Pintor::Feito::Nada) {
         }
-        return pintor.astrolabio(passos, s, c.em(2));
+        return pintor.astrolabio(passos, s, topo, c.em(2));
     };
     const auto chegar = [](int signo, int estrela, float parte) {
         uint32_t p = 0;
@@ -347,19 +374,21 @@ int main(int argc, char** argv) {
     for (int s = 0; s < 12; s++) guardar(jorn(chegar(s, jornada::signo(s).n / 2, .5f), s), jornada::signo(s).nome);
     guardar(jorn(chegar(4, 8, .9f), 1), "jornada: signo completo");
     guardar(jorn(chegar(4, 8, .9f), 9), "jornada: signo que falta");
-    guardar(jorn(chegar(4, 5, .5f), RODA), "jornada: a roda");
-    guardar(jorn(jornada::passos_de_tudo(), RODA), "jornada: os 12 completos");
-    guardar(pintor.astrolabio(5, 0, nullptr), "jornada: sem bichinho guardado");
+    guardar(jorn(chegar(4, 5, .5f), RODA, 4), "roleta: no signo atual");
+    guardar(jorn(chegar(4, 5, .5f), RODA, 3.6f), "roleta: girando");
+    guardar(jorn(chegar(4, 5, .5f), RODA, 1), "roleta: num signo completo");
+    guardar(jorn(chegar(4, 5, .5f), RODA, -3), "roleta: num que falta");
+    guardar(pintor.astrolabio(5, 0, 0, nullptr), "jornada: sem bichinho guardado");
     {
         bool cabe = true;
         for (int s = 0; s < 12; s++)
             for (int e = 0; e < jornada::signo(s).n; e++)
                 for (float f : {0.f, .99f}) {
-                    const Papel& p = pintor.astrolabio(chegar(s, e, f), s, nullptr);
+                    const Papel& p = pintor.astrolabio(chegar(s, e, f), s, 0, nullptr);
                     cabe &= !p.estourou() && p.alcance() <= 200;
                 }
         conferir(cabe, "jornada: todas as fases cabem no vidro");
-        conferir(signo_em(206, 56) == 0 && signo_em(356, 206) == 3 && signo_em(206, 206) == -1, "qual signo foi tocado");
+        conferir(casa_em(206, 56) == 0 && casa_em(206, 206) == 0 && casa_em(356, 206) == 3 && casa_em(206, 110) == -1, "qual signo foi tocado");
     }
     Sobre so, so100;
     so.versao = so100.versao = V;

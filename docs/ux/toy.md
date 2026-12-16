@@ -129,7 +129,7 @@ O meio da tela é sempre do bichinho. Instrumentos só aparecem quando a pessoa 
 
 | Peça | Como funciona |
 | --- | --- |
-| Mapa | Estilo Super Mario World. Abre no signo atual; tocar fora afasta para a roda dos 12 signos; tocar num signo entra nele |
+| Mapa | Estilo Super Mario World. Abre no signo atual; tocar fora afasta para a roda dos 12 signos, que gira com o dedo como uma roleta: o signo do topo é o escolhido, maior e colorido, e os outros ficam cinza; tocar no escolhido entra nele (Raphael, 16/12/2026) |
 | Mundo | Cada signo é desenhado como a sua constelação; cada estrela é uma fase e um marcador anda pela trilha; a trilha andada fica colorida |
 | Metas | Fase 1.1 pede 10 passos e dá o primeiro ovo, que choca com 30 passos. Sobe devagar até cerca de 10 mil passos no 12º signo (curva sai de um simulador) |
 | Prêmio do signo | Completar cada signo de 1 a 11 dá um ovo lendário, além do amigo especial |
