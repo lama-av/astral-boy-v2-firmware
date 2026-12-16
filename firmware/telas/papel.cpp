@@ -175,6 +175,12 @@ void Papel::risco(float x0, float y0, float x1, float y1, float largura, Cor cor
     tracar(fechar_caminho(), largura, cor, alfa);
 }
 
+void Papel::poligono(const desenho::Ponto* p, int n, Cor cor, float alfa) {
+    for (int i = 0; i < n; i++) ponto(p[i].x, p[i].y);
+    fechar_contorno(true);
+    preencher(fechar_caminho(), cor, alfa);
+}
+
 float Papel::largura_do_texto(const char* t, float altura) {
     float w = 0;
     while (*t) {

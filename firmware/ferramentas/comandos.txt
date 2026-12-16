@@ -1,4 +1,4 @@
-﻿COMANDOS DO TOY (versão 2.0.0-etapa.11.2)
+﻿COMANDOS DO TOY (versão 2.0.0-etapa.12)
 
 COMO USAR
   1. Ligue o toy no USB e feche o monitor serial do VS Code.
@@ -53,6 +53,11 @@ TELAS
   signo <0 a 12>        na tela jornada: 1 a 12 entra no signo (se não
                         estiver bloqueado), 0 mostra a roda
   girar <casas>         na roda dos signos: gira tantas casas. Exemplo: girar 3 ou girar -2
+  tela cristais         vai para os cristais de essência astral
+  cristal <n>           põe no centro o cristal número n da fileira. Exemplo: cristal 2
+  despertar             como tocar no cristal do centro, se ele estiver cheio
+  aro                   mostra por 5 s, no rosto, o aro de quando se anda
+                        (precisa ter um cristal)
   passos                quantos passos ele já contou e em que fase está
   passos <quantos>      soma passos de mentira, para ver o mapa andar.
                         Exemplo: passos 500. Para zerar: passos -2000000

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "comum.h"
+#include "cristal.h"
 #include "festa.h"
 #include "pacote_teste.h"
 #include "telas.h"
@@ -145,16 +146,20 @@ void navegacao() {
         d.passar(206, 56, 206, 56, .1);
         conferir(d.toques == 1 && d.tela() == Tela::Astrolabio, "toque na roda");
         d.passar(400, 206, 160, 200, .3);
-        conferir(d.tela() == Tela::Eu, "na roda, da borda para dentro troca de tela");
+        conferir(d.tela() == Tela::Cristais, "na roda, da borda para dentro troca de tela");
         d.n.ir(Tela::Astrolabio, d.t, RODA), d.andar(.6);
         d.n.abrir_signo(7, d.t), d.andar(.6);
         conferir(d.n.lugar().signo == 7, "entra num signo");
         d.passar(400, 206, 160, 200, .3);
-        conferir(d.tela() == Tela::Eu && d.n.lugar().signo == 0, "outra vez: eu");
+        conferir(d.tela() == Tela::Cristais && d.n.lugar().signo == 0, "outra vez: cristais");
+        d.passar(400, 206, 160, 200, .3);
+        conferir(d.tela() == Tela::Eu, "outra vez: eu");
         d.passar(300, 206, 60, 200, .3);
         conferir(d.tela() == Tela::Rosto, "outra vez: volta ao rosto (carrossel)");
         d.passar(12, 206, 260, 200, .3);
         conferir(d.tela() == Tela::Eu, "da borda esquerda: eu, pelo outro lado");
+        d.passar(12, 206, 260, 200, .3);
+        conferir(d.tela() == Tela::Cristais, "e antes do eu, os cristais");
     }
     {
         Dedo d;
@@ -299,7 +304,7 @@ int main(int argc, char** argv) {
     static Pintor pintor(P, W, [](size_t n) { return std::malloc(n); });
     conferir(pintor.pronto(), "memoria");
 
-    constexpr int COL = 6, LIN = 8;
+    constexpr int COL = 6, LIN = 9;
     std::vector<uint8_t> folha(size_t(W) * COL * W * LIN * 3);
     int k = 0;
     auto colar_na_folha = [&](const std::vector<uint16_t>& img) {
@@ -381,6 +386,44 @@ int main(int argc, char** argv) {
     guardar(jorn(chegar(4, 5, .5f), RODA, -3), "roleta: num bloqueado");
     guardar(jorn(0, RODA, 0), "roleta: comeco");
     guardar(jorn(0, RODA, 1), "roleta: comeco, no bloqueado");
+    {
+        jornada::Cristais x, y, z;
+        x.andar(22, 0), y.andar(1000, 0), z.andar(60000, 0);
+        guardar(pintor.cristais(x, 0, 0), "cristais: nenhum");
+        guardar(pintor.cristais(x, 22, 0), "cristais: o primeiro enchendo");
+        guardar(pintor.cristais(y, 1000, .7), "cristais: cheio");
+        for (int i = 0; i < 4; i++) y.abriu(i);
+        y.escolher(6), y.andar(150, 1000);
+        guardar(pintor.cristais(y, 1150, 0), "cristais: raro");
+        z.escolher(5);
+        guardar(pintor.cristais(z, 60000, 0), "cristais: lendario, 9 na mao");
+        guardar(pintor.cristais(z, 60000, 0, 1.2f), "cristais: despertando");
+        bool cabe = true;
+        for (float t = 0; t < BRANCO_S; t += .04f) {
+            const Papel& p = pintor.cristais(z, 60000, 0, t);
+            cabe &= !p.estourou() && p.alcance() <= 207;
+        }
+        conferir(cabe, "cristais: o despertar inteiro cabe na lista de desenho");
+        conferir(cristal_em(206, 160, 1) == NO_CENTRO && cristal_em(206, 160, 0) == -1 && cristal_em(206, 338, 9) == 4 &&
+                 cristal_em(90, 338, 9) == 0 && cristal_em(90, 338, 3) == -1, "qual cristal foi tocado");
+        std::vector<uint16_t> q(size_t(W) * W + 1, 0x1234);
+        clarao(q.data(), W, 1);
+        conferir(q[0] == 0xFFFF && q[size_t(W) * W - 1] == 0xFFFF && q.back() == 0x1234, "clarao: branco, so dentro do quadro");
+        conferir(forca_do_clarao(0) == 0 && forca_do_clarao(BRANCO_S) > .99f && forca_do_clarao(DESPERTAR_S) < .01f, "clarao: sobe e desce");
+        bool arco_ok = true;
+        for (float f : {.1f, .25f, .4f, .6f, .75f, .9f, 1.f}) {
+            std::vector<uint16_t> r(size_t(W) * W, 0);
+            aro(r.data(), W, f, {255, 255, 255}, 1);
+            int cheios = 0, n = 0;
+            for (int g = 0; g < 360; g += 2) {
+                const float a = (float(g) + 1 - 90) * 3.14159265f / 180;
+                const bool tem = r[size_t(std::lround(205.5f + 200 * std::sin(a))) * W + size_t(std::lround(205.5f + 200 * std::cos(a)))] != 0;
+                cheios += tem, n++;
+                if (std::fabs((float(g) + 1) / 360 - f) > .02f) arco_ok &= tem == ((float(g) + 1) / 360 < f);
+            }
+        }
+        conferir(arco_ok, "aro: vai do topo, no sentido horario, ate a fracao certa");
+    }
     guardar(pintor.astrolabio(5, 0, 0, nullptr), "jornada: sem bichinho guardado");
     {
         bool cabe = true;

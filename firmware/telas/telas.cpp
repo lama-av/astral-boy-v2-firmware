@@ -1,5 +1,6 @@
 #include "telas.h"
 
+#include "cristal.h"
 #include "encontros.h"
 
 #include <cmath>
@@ -44,7 +45,7 @@ const char* nome_nivel(int n) {
 const char* nome_tipo(Tipo t) {
     switch (t) {
         case Tipo::Nativo: return "Nativo";
-        case Tipo::Ovo: return "Chocado";
+        case Tipo::Ovo: return "De cristal";
         case Tipo::Filho: return "Filho";
         case Tipo::Amigo: return "Amigo";
     }
@@ -460,6 +461,96 @@ const Papel& Pintor::astrolabio(uint32_t passos, int s, float topo, const Regist
         milhar(a, sizeof(a), l.andou), milhar(b, sizeof(b), l.meta);
         std::snprintf(t, sizeof(t), "%s de %s passos", a, b);
         texto_que_cabe(p, t, 364, 15, 205, CINZA);
+    }
+    return p;
+}
+
+// ---- Cristais (a tela Nebulosa) ----
+
+namespace {
+constexpr float Y_CRISTAL = 162.f, H_CRISTAL = 160.f, R_CRISTAL = 102.f, Y_FILEIRA = 338.f, ENTRE = 29.f;
+float x_na_fileira(int i, int n) { return C + ENTRE * (float(i) - float(n - 1) / 2); }
+}  // namespace
+
+int cristal_em(float x, float y, int n) {
+    if (n > 0 && std::hypot(x - C, y - Y_CRISTAL) < R_CRISTAL + 6) return NO_CENTRO;
+    if (n < 2 || std::fabs(y - Y_FILEIRA) > 34) return -1;
+    const int i = int(std::floor((x - x_na_fileira(0, n)) / ENTRE + .5f));
+    return i >= 0 && i < n ? i : -1;
+}
+
+const Papel& Pintor::cristais(const jornada::Cristais& c, uint32_t passos, double t, float abrindo) {
+    Papel& p = *papel_;
+    p.limpar(PRETO);
+    n_postos_ = 0;
+    ver_grande_ = false;
+    static const char* const NOME[] = {"Essência comum", "Essência rara", "Essência lendária"};
+    char s[48], a[16], b[16];
+    int q[jornada::NA_TELA];
+    const int n = c.lista(passos, q), k = c.centro(passos);
+    if (k < 0) {
+        cristal(p, C, Y_CRISTAL, H_CRISTAL, CINZA, 0, false);
+        p.anel(C, Y_CRISTAL, R_CRISTAL, 4, VAZIO);
+        const int g = jornada::ganhos(passos);
+        p.texto("Sem cristais", C, 290, 18, BRANCO);
+        if (g < jornada::CRISTAIS) {
+            int f = jornada::cristal(g).fase, i = 0;
+            while (f >= jornada::signo(i).n) f -= jornada::signo(i++).n;
+            std::snprintf(s, sizeof(s), "Próximo na fase %d.%d", i + 1, f + 1);
+            texto_que_cabe(p, s, 318, 14, 240, CINZA);
+        }
+        return p;
+    }
+    const jornada::Cristal& este = jornada::cristal(k);
+    const Cor cor = cor_da_essencia(este.tipo);
+    const bool cheio = c.cheio(k);
+    float x = C, y = Y_CRISTAL, h = H_CRISTAL;
+    if (abrindo >= 0) {  // treme cada vez mais, cresce e racha
+        const float f = std::fmin(1.f, abrindo / BRANCO_S);
+        x += 9 * f * f * std::sin(abrindo * 47);
+        y += 5 * f * f * std::sin(abrindo * 61);
+        h *= 1 + .18f * f * f;
+        for (int i = 0; i < 4; i++) p.disco(C, Y_CRISTAL, (40 + 18 * float(i)) * (.6f + f), cor, .14f * f);
+        for (int i = 0; i < 10; i++) {  // a essência sendo puxada para dentro
+            const float u = std::fmod(abrindo * 1.1f + float(i) * .1f, 1.f), ang = float(i) * 2.39996f;
+            const float r = 175 - 115 * u;
+            p.disco(C + r * std::cos(ang), Y_CRISTAL + .8f * r * std::sin(ang), 2 + 3 * u, BRANCO, u);
+        }
+    } else if (cheio) {
+        const float onda = float(std::sin(t * 2.2));
+        y += 4 * onda;
+        for (int i = 0; i < 3; i++) p.disco(C, Y_CRISTAL, 94 - 18 * float(i), cor, .09f + .04f * onda);
+    }
+    cristal(p, x, y, h, cor, c.fracao(k), false);
+    if (abrindo >= 0) {
+        const float f = abrindo / BRANCO_S;
+        static constexpr float RACHA[][4] = {{-.02f, -.3f, .07f, -.12f}, {.07f, -.12f, -.06f, .03f}, {-.06f, .03f, .04f, .25f},
+                                             {.07f, -.12f, .22f, -.05f}, {-.06f, .03f, -.22f, .1f}};
+        for (int i = 0; i < 5; i++)
+            if (f > .35f + .1f * float(i)) p.risco(x + RACHA[i][0] * h, y + RACHA[i][1] * h, x + RACHA[i][2] * h, y + RACHA[i][3] * h, 4, BRANCO);
+        return p;
+    }
+    p.anel(C, Y_CRISTAL, R_CRISTAL, 4, cor, .22f);
+    if (cheio) p.anel(C, Y_CRISTAL, R_CRISTAL, 5, cor);
+    else if (c.carga(k)) p.arco(C, Y_CRISTAL, R_CRISTAL, -90, -90 + 360 * c.fracao(k), 5, cor);
+    texto_que_cabe(p, NOME[int(este.tipo)], 284, 16, 250, cor);
+    if (cheio) {
+        texto_que_cabe(p, "Toque para despertar", 306, 14, 250, BRANCO);
+    } else {
+        milhar(a, sizeof(a), uint32_t(c.carga(k))), milhar(b, sizeof(b), este.pede);
+        std::snprintf(s, sizeof(s), "%s de %s passos", a, b);
+        texto_que_cabe(p, s, 306, 14, 240, BRANCO);
+    }
+    if (n > 1)
+        for (int i = 0; i < n; i++) {
+            const float xi = x_na_fileira(i, n);
+            const Cor ci = cor_da_essencia(jornada::cristal(q[i]).tipo);
+            cristal(p, xi, Y_FILEIRA, q[i] == k ? 36.f : 27.f, ci, c.fracao(q[i]), true);
+            if (c.cheio(q[i])) p.disco(xi, Y_FILEIRA + 24, 2.5f, BRANCO);  // pronto
+        }
+    if (const int e = c.esperando(passos)) {
+        std::snprintf(s, sizeof(s), "Mais %d", e);
+        p.texto(s, C, 378, 11, CINZA);
     }
     return p;
 }

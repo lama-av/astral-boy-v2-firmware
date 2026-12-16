@@ -17,7 +17,7 @@ constexpr double DECIDIR_CARINHO = .35;              // dedo parado na borda do 
 }  // namespace
 
 const char* nome(Tela t) {
-    static const char* const N[] = {"rosto", "constelacao", "jornada", "eu", "relogio"};
+    static const char* const N[] = {"rosto", "constelacao", "jornada", "cristais", "eu", "relogio"};
     return t < Tela::N ? N[int(t)] : "?";
 }
 
@@ -64,6 +64,7 @@ bool Navegador::comecar(Dir d, const Contexto& c, double agora) {
             case Tela::Eu:
                 if (atual_.parte + passo >= 0 && atual_.parte + passo < int(Parte::N)) p.parte += passo;
                 break;
+            case Tela::Cristais:
             case Tela::Relogio:
             case Tela::N: break;
         }
@@ -169,6 +170,14 @@ void Navegador::fechar_card(double agora) {
     Lugar p = atual_;
     p.card = -1;
     sozinho(p, Dir::Baixo, agora);
+}
+
+void Navegador::pular(const Lugar& l, double agora) {
+    mexeu(agora);
+    dir_ = Dir::Nenhuma;
+    dedo_ = roda_dedo_ = false;
+    cam_dura_ = roda_dura_ = 0;
+    atual_ = l;
 }
 
 void Navegador::abrir_signo(int signo, double agora) {

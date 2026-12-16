@@ -4,6 +4,7 @@
 #include <cstring>
 #include <functional>
 
+#include "cristais.h"
 #include "jornada.h"
 #include "passos.h"
 
@@ -70,6 +71,52 @@ int main() {
     conferir(anda, "andando, nunca volta");
     conferir(!onde(passos_de_tudo() - 1).acabou() && onde(passos_de_tudo()).acabou() && onde(0xFFFFFFFF).acabou() &&
              alcancadas(onde(passos_de_tudo()), 11) == signo(11).n, "depois da ultima estrela, acabou");
+
+    std::printf("cristais\n");
+    {
+        conferir(cristal(0).fase == 0 && cristal(0).pede == 30 && cristal(0).tipo == Essencia::Comum, "a fase 1.1 da o primeiro, que pede 30 passos");
+        int tipos[3] = {};
+        uint32_t soma = 0;
+        for (int i = 0; i < CRISTAIS; i++) tipos[int(cristal(i).tipo)]++, soma += cristal(i).pede;
+        std::printf("    %d comuns, %d raros, %d lendarios; pedem %u passos no total\n", tipos[0], tipos[1], tipos[2], soma);
+        conferir(tipos[0] == 12 && tipos[1] == 12 && tipos[2] == 11, "12 comuns, 12 raros e 11 lendarios");
+        conferir(ganhos(9) == 0 && ganhos(10) == 1 && ganhos(passos_de_tudo()) == CRISTAIS, "o primeiro aos 10 passos, todos no fim");
+        Cristais c;
+        c.andar(25, 0);
+        conferir(c.centro(25) == 0 && c.carga(0) == 15, "25 passos: 10 ganham o cristal, 15 ja enchem");
+        c.andar(20, 25);
+        conferir(c.cheio(0) && c.enchendo(45) == 1 && c.carga(1) == 5, "cheio: os passos que sobram vao para o proximo");
+        c.escolher(2), c.andar(5, 45);
+        conferir(c.centro(50) == 2 && c.carga(2) == 5 && c.carga(1) == 5, "trocar qual enche nao perde a carga do outro");
+        c.abriu(0);
+        int q[NA_TELA];
+        conferir(c.lista(50, q) == 2 && q[0] == 1 && q[1] == 2, "o aberto sai da mao");
+        Cristais d, e;
+        d.andar(50000, 0);
+        for (uint32_t p = 0; p < 50000; p += 10) e.andar(10, p);
+        bool igual = true;
+        for (int i = 0; i < CRISTAIS; i++) igual &= d.carga(i) == e.carga(i);
+        conferir(igual, "de uma vez ou aos poucos: da no mesmo");
+        conferir(d.lista(50000, q) == NA_TELA && d.esperando(50000) == ganhos(50000) - NA_TELA, "com 9 na mao, os outros esperam");
+        // Alguém que anda 5 mil por dia e abre tudo à noite: a fila não pode crescer sem fim.
+        Cristais f;
+        int maior = 0, nasceram = 0, dia = 0;
+        for (uint32_t p = 0; nasceram < CRISTAIS && dia < 200; p += 5000, dia++) {
+            f.andar(5000, p);
+            for (bool abriu = true; abriu;) {
+                abriu = false;
+                for (int i = 0, n2 = f.lista(p + 5000, q); i < n2; i++)
+                    if (f.cheio(q[i])) f.abriu(q[i]), nasceram++, abriu = true;
+            }
+            const int na_mao = f.lista(p + 5000, q) + f.esperando(p + 5000);
+            if (na_mao > maior) maior = na_mao;
+            if (dia < 5) std::printf("    dia %d: %d nasceram, %d na mao\n", dia + 1, nasceram, na_mao);
+        }
+        std::printf("    5 mil por dia: os %d em %d dias, no maximo %d na mao\n", nasceram, dia, maior);
+        conferir(nasceram == CRISTAIS && dia < 60, "todos despertam");
+        f.guardado().segredo = 7, f.limpar();
+        conferir(f.guardado().segredo == 7 && f.carga(0) == 0 && f.centro(10) == 0, "limpar recomeca com o mesmo segredo");
+    }
 
     std::printf("passos\n");
     const auto andar = [](double hz, float forte) {

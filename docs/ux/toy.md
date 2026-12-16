@@ -127,6 +127,8 @@ O meio da tela é sempre do bichinho. Instrumentos só aparecem quando a pessoa 
 
 ## Jornada do zodíaco e ovos (v2.1; Bíblia, 09/12/2026)
 
+> Desde 16/12/2026 (Raphael), os ovos da jornada são **cristais de essência astral**: enchem com os passos e despertam com um toque. Onde está escrito "ovo" e "chocar" abaixo, leia "cristal" e "despertar".
+
 | Peça | Como funciona |
 | --- | --- |
 | Mapa | Estilo Super Mario World. Abre no signo atual; tocar fora afasta para a roda dos 12 signos, que gira com o dedo como uma roleta: o signo do topo é o escolhido, maior e colorido, e os outros ficam cinza; tocar no escolhido entra nele (Raphael, 16/12/2026) |

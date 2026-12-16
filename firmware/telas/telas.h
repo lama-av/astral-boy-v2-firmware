@@ -1,4 +1,4 @@
-// As telas do dono na v2.0 (docs/ux/toy.md): Rosto -> Constelação -> Astrolábio -> Eu -> Rosto, em carrossel.
+// As telas do dono na v2.0 (docs/ux/toy.md): Rosto -> Constelação -> Astrolábio -> Cristais -> Eu -> Rosto, em carrossel.
 // Pintor: desenha a Constelação, o card e o Eu. O Rosto continua sendo do animador.
 // A navegação e o swipe estão em navegador.h.
 // C++ puro: roda igual na placa e no PC.
@@ -9,6 +9,7 @@
 
 #include "animador.h"
 #include "colecao.h"
+#include "cristais.h"
 #include "jornada.h"
 #include "navegador.h"
 #include "papel.h"
@@ -43,6 +44,10 @@ struct Sobre {
     int toque = 1;        // 0 = leve, 1 = normal, 2 = firme
 };
 
+// O que foi tocado na tela dos cristais, com `n` na mão: 0 a n-1 = um da fileira; NO_CENTRO; -1 = nada.
+inline constexpr int NO_CENTRO = 100;
+int cristal_em(float x, float y, int n);
+
 class Pintor {
 public:
     // `reservar`: de onde vem a memória (na placa, a PSRAM). Use pronto() antes de desenhar.
@@ -58,6 +63,8 @@ public:
     // O mapa da jornada: um signo, ou a roda com os 12 (RODA). `ativo` = quem anda na trilha.
     // topo = o signo no topo da roda, com fração enquanto ela gira.
     const Papel& astrolabio(uint32_t passos, int signo, float topo, const contratos::Registro* ativo);
+    // A tela Nebulosa. `t` = segundos, para o cristal cheio flutuar; `abrindo` >= 0 = está despertando.
+    const Papel& cristais(const jornada::Cristais& c, uint32_t passos, double t, float abrindo = -1);
     // A hora e o dia, na cor do bichinho; nullptr = o toy não sabe a hora.
     const Papel& relogio(desenho::Cor fundo, const tm* d);
     // O rosto inteiro de um bichinho guardado, parado. nullptr se ele não nasce.

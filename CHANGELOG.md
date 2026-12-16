@@ -2,7 +2,18 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.11.2 — em teste (onde você está e signos bloqueados)
+## 2.0.0-etapa.12 — em teste (cristais de essência astral)
+
+- **Os ovos da jornada viraram cristais de essência astral (pedido do Raphael em 16/12/2026).** A embalagem e ninho de TPU em forma de ovo não mudam.
+- **Tela nova, entre a Jornada e o Eu:** o cristal no centro se enche de luz com os passos, com um anel em volta e a fileira dos que estão na mão embaixo (até 9; os outros esperam). Tocar num da fileira traz ele para o centro.
+- **Despertar:** cheio, ele flutua e espera o toque. Aí treme, racha, dá um clarão e vira o card do bichinho novo, já guardado na Constelação, com "Usar rosto".
+- **Três essências:** comum (azul), rara (roxa, pede 3 vezes mais passos) e lendária (dourada, 6 vezes). Cheio o do centro, os passos enchem o próximo. Trocar não perde a carga.
+- **Proposta do firmware:** em cada signo, a primeira estrela dá um comum, a do meio um raro e a última um lendário (no 12º, sem o lendário): 35 cristais, de 30 a uns 11 mil passos. O raro é o melhor de 3 sorteios e o lendário, o melhor de 8.
+- **No rosto:** um aro fininho na borda acompanha o cristal, só enquanto a pessoa anda.
+- Comandos: `tela cristais`, `cristal <n>`, `despertar` e `aro`.
+- Testado no PC e na Waveshare pelo monitor serial: ganhar, encher, trocar, despertar dois e reiniciar. O despertar roda a 17 quadros por segundo e o rosto com o aro, a 26. **Falta:** o toque com o dedo, o aro andando de verdade e a fileira com 9, que tem alvos pequenos (uns 2,6 mm cada).
+
+## 2.0.0-etapa.11.2 — aprovada pelo Raphael em 16/12/2026 (onde você está e signos bloqueados)
 
 - **Onde você está:** o bichinho marca na roleta o signo atual, e o meio diz "Você está aqui".
 - **Bloqueados (pedido do Raphael em 16/12/2026):** os signos que faltam aparecem apagados; no topo, ganham um cadeado, ficam cinza e dizem "Bloqueado - Você está em Áries". Tocar não entra, só dá um tranquinho. Os completos continuam abertos.

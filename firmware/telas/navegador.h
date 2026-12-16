@@ -12,9 +12,9 @@
 namespace telas {
 
 // O relógio não está no carrossel: desce da borda de cima, por cima do rosto.
-// Astrolabio = o mapa da jornada de passos.
-enum class Tela : uint8_t { Rosto, Constelacao, Astrolabio, Eu, Relogio, N };
-inline constexpr int NO_CARROSSEL = 4;
+// Astrolabio = o mapa da jornada de passos. Cristais = a tela Nebulosa.
+enum class Tela : uint8_t { Rosto, Constelacao, Astrolabio, Cristais, Eu, Relogio, N };
+inline constexpr int NO_CARROSSEL = 5;
 inline constexpr int RODA = 12;  // no lugar do signo: a roda com os 12
 enum class Parte : uint8_t { Dados, Diario, Dono, Ajustes, N };  // da tela Eu
 const char* nome(Tela t);
@@ -69,6 +69,7 @@ public:
     void ir(Tela t, double agora, int foco = 0);  // pelo lado mais curto; foco: da Constelação, ou o signo
     void abrir_card(int vaga, double agora);
     void fechar_card(double agora);
+    void pular(const Lugar& l, double agora);  // sem andar: quem chama cuida da passagem
     void abrir_signo(int signo, double agora);  // RODA = afasta
 
     // A roda dos signos é uma roleta: gira com o dedo e para com um signo no topo, que é o escolhido.

@@ -41,6 +41,7 @@
 #include "comportamento.h"
 #include "caminhada.h"
 #include "constelacao.h"
+#include "cristal.h"
 #include "contratos.h"
 #include "desenho.h"
 #include "esp_app_desc.h"
@@ -509,6 +510,65 @@ void limpar_vidro(int minutos) {
     ESP_LOGI(TAG, "Limpar: fim");
 }
 
+// ---- Cristais ----
+double abrindo_em = -1;   // o cristal do centro está despertando
+bool ja_nasceu = false;   // o clarão já virou o card
+double aro_ate = -1;      // teste: mostra o aro no rosto como se estivesse andando
+
+void abrir_cristal(double agora) {
+    const int i = caminhada::cristais().centro(caminhada::total());
+    if (abrindo_em >= 0 || nav.em_troca() || i < 0 || nav.lugar().tela != telas::Tela::Cristais) return;
+    if (!caminhada::cristais().cheio(i)) {
+        ESP_LOGI(TAG, "O cristal %d ainda esta enchendo", i + 1);
+        return;
+    }
+    abrindo_em = agora;
+    ja_nasceu = false;
+}
+
+// No branco do clarão: quem nasce sai do segredo do aparelho e do número do cristal, então uma queda
+// de energia no meio não muda nada. O raro é o melhor de 3 sorteios, e o lendário, o melhor de 8.
+void despertar(double agora) {
+    ja_nasceu = true;
+    const int i = caminhada::cristais().centro(caminhada::total());
+    uint8_t mac[6] = {};
+    esp_efuse_mac_get_default(mac);
+    nebulosa::Nascido& n = *nascidos[atual ^ 1];  // o lugar que está livre
+    const int tentativas = jornada::cristal(i).tipo == jornada::Essencia::Comum ? 1 : jornada::cristal(i).tipo == jornada::Essencia::Rara ? 3 : 8;
+    const int edicao = nascidos[atual]->edicao;
+    const uint64_t segredo = caminhada::cristais().guardado().segredo;
+    const auto tentar = [&](int k) {
+        const uint64_t sorte = contratos::fmix64(segredo + uint64_t(k));
+        const uint32_t dna = contratos::dna_ovo(mac, contratos::PACOTE_ED1, uint16_t(i), sorte);
+        char codigo[16];
+        contratos::codigo_do_dna(dna, codigo);
+        const int arq = int(contratos::fmix64(sorte ^ dna) % uint64_t(PACOTE.n_arquetipos));
+        return !nebulosa::nascer(PACOTE, codigo, arq, edicao, n);
+    };
+    placa::esperar_envio();
+    int melhor = -1, nivel = -1;
+    for (int k = 0; k < tentativas; k++)
+        if (tentar(k) && n.nivel > nivel) melhor = k, nivel = n.nivel;
+    const int vaga = melhor >= 0 && tentar(melhor) ? constelacao::guardar(n) : -1;
+    if (vaga < 0) {  // o cristal continua na mão
+        ESP_LOGW(TAG, "O cristal %d nao abriu: colecao cheia ou memoria com problema", i + 1);
+        return;
+    }
+    caminhada::abriu_cristal(i);
+    const colecao::Colecao* c = constelacao::minha_colecao();
+    mostrar_teste = false;
+    telas::Lugar l;
+    l.tela = telas::Tela::Constelacao;
+    l.foco = telas::posicao_da_vaga(*c, vaga);
+    l.card = vaga;
+    nav.pular(l, agora);
+    pintor->preparar(*c->em(vaga));
+    pintor->card(c, vaga, "");
+    pintor->preparar_um();  // o rosto grande do card
+    tocar(sons::Som::Jingle);
+    ESP_LOGI(TAG, "Do cristal %d despertou %s, nivel %s", i + 1, n.codigo, nebulosa::nome_nivel(n.nivel));
+}
+
 // Só entra no signo atual e nos completos.
 void entrar_no_signo(int s, double agora) {
     if (s <= jornada::onde(caminhada::total()).signo) {
@@ -538,6 +598,10 @@ bool dedo(double agora) {
                                                                                   : telas::Gestos::Modo::Livre,
                                 nav.em_troca());
     if (!pintor) return encostou;
+    if (abrindo_em >= 0) {  // despertando: o dedo espera
+        nav.mexeu(agora);
+        return false;
+    }
     if (encostou) nav.mexeu(agora);
     switch (g.tipo) {
         case Tipo::Comecou: {
@@ -559,6 +623,11 @@ bool dedo(double agora) {
                     mudar_ajuste(telas::ajuste_em(g.x, g.y));
                     redesenhar = true;
                 }
+            } else if (onde.tela == Tela::Cristais) {
+                int q[jornada::NA_TELA];
+                const int n = caminhada::cristais().lista(caminhada::total(), q), k = telas::cristal_em(g.x, g.y, n);
+                if (k == telas::NO_CENTRO) abrir_cristal(agora);
+                else if (k >= 0) caminhada::escolher_cristal(q[k]), redesenhar = true;
             } else if (onde.tela == Tela::Astrolabio) {
                 const int casa = onde.signo == telas::RODA ? telas::casa_em(g.x, g.y) : -1;
                 if (onde.signo != telas::RODA) nav.abrir_signo(telas::RODA, agora);
@@ -740,6 +809,7 @@ bool comando_telas(const char* cmd, double agora) {
     if (e("tela rosto")) nav.ir(Tela::Rosto, agora);
     else if (e("tela constelacao")) nav.ir(Tela::Constelacao, agora, contexto().foco);
     else if (e("tela jornada")) nav.ir(Tela::Astrolabio, agora, contexto().signo);
+    else if (e("tela cristais")) nav.ir(Tela::Cristais, agora);
     else if (e("tela eu")) nav.ir(Tela::Eu, agora);
     else if (e("tela relogio")) nav.ir(Tela::Relogio, agora);
     else if (e("silencioso")) mudar_ajuste(telas::Ajuste::Silencioso), redesenhar = true;
@@ -775,6 +845,13 @@ bool comando_telas(const char* cmd, double agora) {
         if (nav.lugar().signo != telas::RODA) ESP_LOGW(TAG, "Abra antes a roda (tela jornada, depois signo 0)");
         else nav.girar_ate(((nav.lugar().foco - n) % telas::RODA + telas::RODA) % telas::RODA, agora);
     }
+    else if (e("despertar")) abrir_cristal(agora);
+    else if (std::sscanf(cmd, "cristal %d", &n) == 1 && n > 0) {
+        int q[jornada::NA_TELA];
+        if (n > caminhada::cristais().lista(caminhada::total(), q)) ESP_LOGW(TAG, "Nao tem esse na fileira");
+        else caminhada::escolher_cristal(q[n - 1]), redesenhar = true;
+    }
+    else if (e("aro")) aro_ate = agora + 5;
     else if (e("passos")) caminhada::relatar();
     else if (std::sscanf(cmd, "passos %d", &n) == 1) caminhada::somar(n), redesenhar = true;
     else if (e("mesa")) mesa_teste = !mesa_teste;
@@ -842,8 +919,8 @@ bool comando_telas(const char* cmd, double agora) {
     } else if (e("tela")) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
-        ESP_LOGI(TAG, "tela rosto | constelacao | jornada | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; encontros; encontrar <codigo>; brincar <0 a 3>; radio; ronda <segundos>; passos [quantos]; signo <0 a 12>; girar <casas>; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
+        ESP_LOGI(TAG, "tela rosto | constelacao | jornada | cristais | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; encontros; encontrar <codigo>; brincar <0 a 3>; radio; ronda <segundos>; passos [quantos]; signo <0 a 12>; girar <casas>; cristal <n>; despertar; aro; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -1241,6 +1318,11 @@ extern "C" void app_main(void) {
             const telas::Papel& p = pintor->astrolabio(caminhada::total(), l.signo,
                                                        l == nav.lugar() ? nav.roda(audio::agora()) : float(l.foco), c ? c->em(constelacao::vaga_de(*nascidos[atual])) : nullptr);
             desenhar(p.lista(), p.fundo(), destino, pintor);
+        } else if (l.tela == telas::Tela::Cristais) {
+            const double t = audio::agora();
+            const telas::Papel& p = pintor->cristais(caminhada::cristais(), caminhada::total(), t,
+                                                     abrindo_em >= 0 ? float(t - abrindo_em) : -1.f);
+            desenhar(p.lista(), p.fundo(), destino);
         } else if (l.tela == telas::Tela::Eu) {
             const colecao::Colecao* c = constelacao::minha_colecao();
             const contratos::Registro* r = c ? c->em(constelacao::vaga_de(*nascidos[atual])) : nullptr;
@@ -1349,7 +1431,7 @@ extern "C" void app_main(void) {
             adormecer(0);
         }
         cuidar_dos_encontros(agora);
-        if (caminhada::passo(agora) && nav.lugar().tela == telas::Tela::Astrolabio) redesenhar = true;
+        if (caminhada::passo(agora) && (nav.lugar().tela == telas::Tela::Astrolabio || nav.lugar().tela == telas::Tela::Cristais)) redesenhar = true;
         // A imagem passeia até 5 pontos em volta do lugar, 1 por vez: nenhuma borda fica parada no vidro.
         placa::deslocar(int(std::lround(5 * std::sin(agora * 6.2832 / 83))), int(std::lround(5 * std::sin(agora * 6.2832 / 59))));
         if (pedir_fundo && !nav.em_troca()) {
@@ -1538,6 +1620,25 @@ extern "C" void app_main(void) {
             if (onde.tela == telas::Tela::Relogio && (hora::agora(d) ? d.tm_min : -1) != minuto_na_tela) parada = false;
             if (redesenhar) parada = redesenhar = false;
             const bool andando = nav.camera_andando(agora) || nav.roda_andando(agora);
+            if (abrindo_em >= 0) {
+                nav.mexeu(agora);
+                const float f = float(agora - abrindo_em);
+                if (!ja_nasceu && f >= telas::BRANCO_S) {
+                    const double antes = audio::agora();
+                    despertar(agora);
+                    abrindo_em += audio::agora() - antes;  // o trabalho foi feito no branco: a conta não anda
+                }
+                static int quadros_dele = 0;
+                quadros_dele++;
+                if (f >= telas::DESPERTAR_S) {
+                    ESP_LOGI(TAG, "Despertar: %.0f quadros por segundo", quadros_dele / telas::DESPERTAR_S);
+                    quadros_dele = 0;
+                    abrindo_em = -1;
+                }
+                parada = false;
+            }
+            const int no_centro = onde.tela == telas::Tela::Cristais ? caminhada::cristais().centro(caminhada::total()) : -1;
+            if (no_centro >= 0 && caminhada::cristais().cheio(no_centro)) parada = false;  // o cheio flutua
             if (andando && !cam_quadros) cam_inicio = t0;
             if (andando || cam_quadros) parada = false;  // e mais um quadro, quando ela chega
             if (andando) {
@@ -1549,6 +1650,7 @@ extern "C" void app_main(void) {
             }
             if (!parada) {
                 desenhar_lugar(onde, envio[quadro_envio]);
+                if (abrindo_em >= 0) telas::clarao(envio[quadro_envio], w, telas::forca_do_clarao(float(audio::agora() - abrindo_em)));
                 enviar();
                 parada = true;
                 if (onde.tela == telas::Tela::Constelacao && onde.card < 0 && !andando)
@@ -1591,6 +1693,11 @@ extern "C" void app_main(void) {
                 lado_pronto = lado, de_quem = &outro;
                 telas::bolha(envio[quadro_envio], w, foto[1], lado, x, y, 5 * k);
             }
+        }
+        // Andando, um aro fininho acompanha o cristal que está enchendo; parado, some.
+        if (const double ate = std::max(caminhada::andou_em() + 5, aro_ate); agora < ate && !brincando) {
+            const int i = caminhada::cristais().enchendo(caminhada::total());
+            if (i >= 0) telas::aro(envio[quadro_envio], w, caminhada::cristais().fracao(i), telas::cor_da_essencia(jornada::cristal(i).tipo), float(std::min(1., ate - agora)));
         }
         if (festa_em >= 0) {
             telas::festa(envio[quadro_envio], w, float(agora - festa_em), festa_marco);
