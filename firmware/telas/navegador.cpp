@@ -219,6 +219,14 @@ void Navegador::girar_ate(int signo, double agora) {
     rolar(topo + float(d), agora);
 }
 
+void Navegador::negar(double agora) {
+    mexeu(agora);
+    if (em_troca() || roda_dedo_) return;
+    roda_de_ = roda_ate_ + .22f;
+    roda_inicio_ = agora;
+    roda_dura_ = .35;
+}
+
 Navegador::Fim Navegador::passo(double agora) {
     if (em_troca()) {
         if (dedo_ || agora - inicio_ < dura_) return Fim::Nada;

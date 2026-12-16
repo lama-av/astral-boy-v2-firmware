@@ -139,6 +139,8 @@ void navegacao() {
         d.n.girar_ate(0, d.t), d.andar(1.2), d.n.girar_ate(11, d.t);
         d.andar(.1);
         conferir(d.n.lugar().foco == 11 && d.n.roda(d.t) < 0, "de Aries a Peixes pelo lado curto");
+        d.andar(1), d.n.negar(d.t);
+        conferir(d.n.roda(d.t) != d.n.roda(d.t + 1) && d.n.roda(d.t + 1) == -1 && d.n.lugar().foco == 11, "bloqueado: da um tranquinho e volta");
         d.andar(1), d.toques = 0;
         d.passar(206, 56, 206, 56, .1);
         conferir(d.toques == 1 && d.tela() == Tela::Astrolabio, "toque na roda");
@@ -373,11 +375,12 @@ int main(int argc, char** argv) {
     guardar(jorn(0, 0), "jornada: comeco");
     for (int s = 0; s < 12; s++) guardar(jorn(chegar(s, jornada::signo(s).n / 2, .5f), s), jornada::signo(s).nome);
     guardar(jorn(chegar(4, 8, .9f), 1), "jornada: signo completo");
-    guardar(jorn(chegar(4, 8, .9f), 9), "jornada: signo que falta");
     guardar(jorn(chegar(4, 5, .5f), RODA, 4), "roleta: no signo atual");
     guardar(jorn(chegar(4, 5, .5f), RODA, 3.6f), "roleta: girando");
     guardar(jorn(chegar(4, 5, .5f), RODA, 1), "roleta: num signo completo");
-    guardar(jorn(chegar(4, 5, .5f), RODA, -3), "roleta: num que falta");
+    guardar(jorn(chegar(4, 5, .5f), RODA, -3), "roleta: num bloqueado");
+    guardar(jorn(0, RODA, 0), "roleta: comeco");
+    guardar(jorn(0, RODA, 1), "roleta: comeco, no bloqueado");
     guardar(pintor.astrolabio(5, 0, 0, nullptr), "jornada: sem bichinho guardado");
     {
         bool cabe = true;

@@ -2,6 +2,12 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.11.2 — em teste (onde você está e signos bloqueados)
+
+- **Onde você está:** o bichinho marca na roleta o signo atual, e o meio diz "Você está aqui".
+- **Bloqueados (pedido do Raphael em 16/12/2026):** os signos que faltam aparecem apagados; no topo, ganham um cadeado, ficam cinza e dizem "Bloqueado - Você está em Áries". Tocar não entra, só dá um tranquinho. Os completos continuam abertos.
+- Testado no PC e na Waveshare pelo monitor serial.
+
 ## 2.0.0-etapa.11.1 — em teste (a roda dos signos vira roleta)
 
 - **Roleta (pedido do Raphael em 16/12/2026):** a roda gira com o dedo, continua um pouco com o embalo e para com um signo no topo. O do topo é o escolhido: maior e na cor dele. Os outros ficam cinza.

@@ -76,6 +76,7 @@ public:
     void girar(float casas, double agora);
     void largar(float casas_por_segundo, double agora);
     void girar_ate(int signo, double agora);
+    void negar(double agora);  // um tranquinho: o escolhido está bloqueado
     float roda(double agora) const;  // o signo que está no topo, com fração no meio do caminho
     bool roda_andando(double agora) const { return !roda_dedo_ && agora - roda_inicio_ < roda_dura_; }
 

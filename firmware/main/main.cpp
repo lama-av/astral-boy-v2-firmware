@@ -509,6 +509,16 @@ void limpar_vidro(int minutos) {
     ESP_LOGI(TAG, "Limpar: fim");
 }
 
+// Só entra no signo atual e nos completos.
+void entrar_no_signo(int s, double agora) {
+    if (s <= jornada::onde(caminhada::total()).signo) {
+        nav.abrir_signo(s, agora);
+        return;
+    }
+    ESP_LOGI(TAG, "Signo %d bloqueado", s + 1);
+    if (nav.lugar().signo == telas::RODA) nav.negar(agora);
+}
+
 // O dedo no vidro. Devolve true se ele está fazendo carinho no bichinho.
 bool dedo(double agora) {
     using telas::Tela;
@@ -552,7 +562,7 @@ bool dedo(double agora) {
             } else if (onde.tela == Tela::Astrolabio) {
                 const int casa = onde.signo == telas::RODA ? telas::casa_em(g.x, g.y) : -1;
                 if (onde.signo != telas::RODA) nav.abrir_signo(telas::RODA, agora);
-                else if (casa == 0) nav.abrir_signo(onde.foco, agora);
+                else if (casa == 0) entrar_no_signo(onde.foco, agora);
                 else if (casa > 0) nav.girar_ate((onde.foco + casa) % telas::RODA, agora);
             } else if (onde.tela == Tela::Constelacao) {
                 const int lugar = onde.card < 0 ? telas::lugar_em(g.x, g.y) : -1;
@@ -758,7 +768,8 @@ bool comando_telas(const char* cmd, double agora) {
     }
     else if (std::sscanf(cmd, "signo %d", &n) == 1 && n >= 0 && n <= telas::RODA) {
         if (nav.lugar().tela != Tela::Astrolabio) ESP_LOGW(TAG, "Abra antes a tela jornada");
-        else nav.abrir_signo(n ? n - 1 : telas::RODA, agora);
+        else if (n) entrar_no_signo(n - 1, agora);
+        else nav.abrir_signo(telas::RODA, agora);
     }
     else if (std::sscanf(cmd, "girar %d", &n) == 1 && n > -100 && n < 100) {
         if (nav.lugar().signo != telas::RODA) ESP_LOGW(TAG, "Abra antes a roda (tela jornada, depois signo 0)");

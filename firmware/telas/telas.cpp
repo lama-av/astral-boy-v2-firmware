@@ -339,6 +339,13 @@ void milhar(char* t, size_t n, uint32_t v) {
 }
 }  // namespace
 
+// Um cadeado pequeno, com um respiro preto em volta.
+static void cadeado(Papel& p, float x, float y, float alfa) {
+    p.disco(x, y, 18, PRETO, alfa);
+    p.arco(x, y - 2, 6, 180, 360, 3.5f, BRANCO, alfa);
+    p.risco(x - 4, y + 4, x + 4, y + 4, 11, BRANCO, alfa);
+}
+
 int casa_em(float px, float py) {
     if (std::hypot(px - C, py - C) < 95) return 0;
     for (int s = 0; s < jornada::SIGNOS; s++) {
@@ -366,25 +373,36 @@ const Papel& Pintor::astrolabio(uint32_t passos, int s, float topo, const Regist
             na_roda(casa, x, y);
             const float k = std::fmax(0.f, 1 - std::fabs(casa));  // 1 = bem no topo
             const float r = 28 + 16 * k;
-            const Cor cor = ELEMENTO[i % 4];
-            const bool feito = i < l.signo;
+            const bool feito = i < l.signo, preso = i > l.signo;
+            const Cor cor = preso ? CINZA : ELEMENTO[i % 4];
             if (k > .02f && feito) p.disco(x, y, r, cor, k);
             if (k > .02f && !feito) {
                 p.anel(x, y, r - 2, 4, cor, .3f * k);
                 const float f = i == l.signo ? float(l.estrela) / float(jornada::signo(i).n) : 0;
                 if (f > 0) p.arco(x, y, r - 2, -90, -90 + 360 * f, 4, cor, k);
             }
-            p.simbolo(jornada::signo(i).simbolo, x, y, 25 + 17 * k, entre(CINZA, feito ? PRETO : cor, k), .6f + .4f * k);
+            p.simbolo(jornada::signo(i).simbolo, x, y, 25 + 17 * k, entre(CINZA, feito ? PRETO : cor, k), preso ? .35f + .35f * k : .85f + .15f * k);
+            if (preso && k > .02f) cadeado(p, x + 34, y + 30, k);
+            if (i == l.signo) {  // o bichinho marca onde você está: do lado de fora ou, no topo, no canto
+                const float fora = 33 * (1 - k) / R_RODA;
+                const float bx = x + (x - C) * fora + 36 * k, by = y + (y - C) * fora + 30 * k;
+                p.disco(bx, by, 19, PRETO);
+                p.anel(bx, by, 16, 2, BRANCO);
+                if (ativo) postos_[n_postos_++] = {pedir(*ativo), bx, by, 30};
+                else p.disco(bx, by, 8, BRANCO);
+            }
         }
         const int e = ((int(std::lround(topo)) % jornada::SIGNOS) + jornada::SIGNOS) % jornada::SIGNOS;
         const jornada::Signo& g = jornada::signo(e);
-        texto_que_cabe(p, g.nome, C - 20, 26, 200, ELEMENTO[e % 4]);
+        texto_que_cabe(p, g.nome, C - 34, 26, 200, e > l.signo ? CINZA : ELEMENTO[e % 4]);
+        texto_que_cabe(p, e == l.signo ? "Você está aqui" : e < l.signo ? "Completo" : "Bloqueado", C + 2, 16, 190, BRANCO);
         if (e == l.signo) std::snprintf(t, sizeof(t), "%d de %d estrelas", l.estrela, g.n);
-        else std::snprintf(t, sizeof(t), "%s", e < l.signo ? "Completo" : "Ainda não");
-        texto_que_cabe(p, t, C + 16, 16, 190, e > l.signo ? CINZA : BRANCO);
+        else if (l.acabou()) std::snprintf(t, sizeof(t), "Todos os signos");
+        else std::snprintf(t, sizeof(t), "Você está em %s", jornada::signo(l.signo).nome);
+        texto_que_cabe(p, t, C + 29, 14, 190, CINZA);
         milhar(a, sizeof(a), passos);
         std::snprintf(t, sizeof(t), "%s %s", a, passos == 1 ? "passo" : "passos");
-        texto_que_cabe(p, t, C + 48, 14, 180, CINZA);
+        texto_que_cabe(p, t, C + 56, 12, 170, CINZA, .7f);
         return p;
     }
 
@@ -434,10 +452,8 @@ const Papel& Pintor::astrolabio(uint32_t passos, int s, float topo, const Regist
         else p.disco(mx, my, 10, BRANCO);
     }
     texto_que_cabe(p, g.nome, 50, 20, 200, cor);
-    if (s < l.signo) {
+    if (s != l.signo) {  // nos bloqueados não se entra
         p.texto("Completo", C, 346, 18, BRANCO);
-    } else if (s > l.signo) {
-        p.texto("Ainda não", C, 346, 18, CINZA);
     } else {
         std::snprintf(t, sizeof(t), "Fase %d.%d", s + 1, l.estrela + 1);
         p.texto(t, C, 338, 18, BRANCO);

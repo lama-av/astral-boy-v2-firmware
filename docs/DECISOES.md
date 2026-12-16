@@ -50,7 +50,7 @@ Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? E
 | Troca | Transferência em 3 passos (oferta, aceite, efeito), assinada com chave criada no aparelho; só na v2.2 |
 | Navegação (substitui a de 08/12) | Cima = relógio; laterais = Rosto, Constelação, Jornada, Ninho, Eu; baixo = trocar rosto; 8 s volta ao rosto. Sem menu radial nem menu de cima |
 | Jornada (substitui as linhas de jornada de 09/12 abaixo) | Mapa estilo Mario World; fase 1.1 = 10 passos e o primeiro ovo (choca com 30); até ~10 mil passos no 12º; estrela final com prazo que só dá bônus e nunca falha; amigo especial entra cinza; 12º dá efeito no rosto. Nada chama a pessoa; nada regride |
-| Roda dos signos (16/12/2026) | Roleta: gira com o dedo; o topo é a seleção, maior e colorida; os outros ficam cinza |
+| Roda dos signos (16/12/2026) | Roleta: gira com o dedo; o topo é a seleção, maior e colorida; os outros ficam cinza. Só se entra no signo atual e nos completos; os que faltam têm cadeado, e o bichinho marca onde a pessoa está |
 | Amigos ou badges | Resolvido: amigos (substitui a linha "em aberto") |
 | Rave | Cortada da v2; a música fica com o estado Dançando |
 | TTP223 | Fora; carinho na tela inteira |
