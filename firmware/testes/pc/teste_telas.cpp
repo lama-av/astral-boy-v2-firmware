@@ -70,7 +70,7 @@ using TG = Gestos::Tipo;
 struct Dedo {
     Navegador n;
     Gestos g;
-    Navegador::Contexto c{17, 2, 5};
+    Navegador::Contexto c{17, 2, 5, 3};
     double t = 100;
     int toques = 0, carinhos = 0, rosto = -1;
     Dir comecou = Dir::Nenhuma;
@@ -113,7 +113,15 @@ void navegacao() {
         conferir(d.tela() == Tela::Constelacao && !d.carinhos, "da borda direita para dentro: constelacao");
         conferir(d.n.lugar().foco == 2, "a camera comeca no rosto ativo");
         d.passar(400, 206, 160, 200, .3);
-        conferir(d.tela() == Tela::Eu, "outra vez, da borda: eu");
+        conferir(d.tela() == Tela::Astrolabio && d.n.lugar().signo == 3, "outra vez, da borda: jornada, no signo atual");
+        d.passar(206, 100, 206, 320, .3);
+        conferir(d.n.lugar().signo == RODA && d.tela() == Tela::Astrolabio, "para baixo: afasta para a roda");
+        d.passar(206, 100, 206, 320, .3);
+        conferir(d.n.lugar().signo == RODA, "na roda, para baixo: estica e volta");
+        d.n.abrir_signo(7, d.t), d.andar(.6);
+        conferir(d.n.lugar().signo == 7, "entra num signo");
+        d.passar(400, 206, 160, 200, .3);
+        conferir(d.tela() == Tela::Eu && d.n.lugar().signo == 0, "outra vez: eu");
         d.passar(300, 206, 60, 200, .3);
         conferir(d.tela() == Tela::Rosto, "outra vez: volta ao rosto (carrossel)");
         d.passar(12, 206, 260, 200, .3);
@@ -262,7 +270,7 @@ int main(int argc, char** argv) {
     static Pintor pintor(P, W, [](size_t n) { return std::malloc(n); });
     conferir(pintor.pronto(), "memoria");
 
-    constexpr int COL = 5, LIN = 5;
+    constexpr int COL = 6, LIN = 8;
     std::vector<uint8_t> folha(size_t(W) * COL * W * LIN * 3);
     int k = 0;
     auto colar_na_folha = [&](const std::vector<uint16_t>& img) {
@@ -321,6 +329,38 @@ int main(int argc, char** argv) {
     guardar(com_rostos(0, 3), "card de outro meu");
     guardar(com_rostos(0, 4), "card de amigo");
     guardar(pintor.constelacao(&vazia, 0, {}), "constelacao vazia");
+    const auto jorn = [&](uint32_t passos, int s) -> const Papel& {
+        pintor.astrolabio(passos, s, c.em(2));
+        while (pintor.preparar_um() != Pintor::Feito::Nada) {
+        }
+        return pintor.astrolabio(passos, s, c.em(2));
+    };
+    const auto chegar = [](int signo, int estrela, float parte) {
+        uint32_t p = 0;
+        int f = 0;
+        for (int s = 0; s < signo; s++)
+            for (int e = 0; e < jornada::signo(s).n; e++) p += jornada::meta(f++);
+        for (int e = 0; e < estrela; e++) p += jornada::meta(f++);
+        return p + uint32_t(parte * float(jornada::meta(f)));
+    };
+    guardar(jorn(0, 0), "jornada: comeco");
+    for (int s = 0; s < 12; s++) guardar(jorn(chegar(s, jornada::signo(s).n / 2, .5f), s), jornada::signo(s).nome);
+    guardar(jorn(chegar(4, 8, .9f), 1), "jornada: signo completo");
+    guardar(jorn(chegar(4, 8, .9f), 9), "jornada: signo que falta");
+    guardar(jorn(chegar(4, 5, .5f), RODA), "jornada: a roda");
+    guardar(jorn(jornada::passos_de_tudo(), RODA), "jornada: os 12 completos");
+    guardar(pintor.astrolabio(5, 0, nullptr), "jornada: sem bichinho guardado");
+    {
+        bool cabe = true;
+        for (int s = 0; s < 12; s++)
+            for (int e = 0; e < jornada::signo(s).n; e++)
+                for (float f : {0.f, .99f}) {
+                    const Papel& p = pintor.astrolabio(chegar(s, e, f), s, nullptr);
+                    cabe &= !p.estourou() && p.alcance() <= 200;
+                }
+        conferir(cabe, "jornada: todas as fases cabem no vidro");
+        conferir(signo_em(206, 56) == 0 && signo_em(356, 206) == 3 && signo_em(206, 206) == -1, "qual signo foi tocado");
+    }
     Sobre so, so100;
     so.versao = so100.versao = V;
     so.dias = so.dias_vida = 12;

@@ -9,6 +9,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "passos.h"
 #include "placa.h"
 
 namespace sensores {
@@ -24,6 +25,8 @@ std::atomic<float> agitacao_{0}, olhar_x{0}, olhar_y{0};
 std::atomic<float> peso_x{0}, peso_y{1}, tranco_x{0}, tranco_y{0}, inclina_x{0}, inclina_y{0};
 std::atomic<bool> chacoalhando_{false}, virado_{false}, bruco_{false};
 std::atomic<bool> numeros{false};
+std::atomic<uint32_t> passos_{0};
+jornada::Passos contador;
 std::atomic<bool> pedido_calibrar{false};
 
 // Calibrar: espera 3 s para a pessoa se ajeitar, depois mede 1 s parado.
@@ -110,6 +113,8 @@ void tarefa(void*) {
             inclina_y = 0;
             continue;
         }
+        contador.amostra(a[0], a[1], a[2], agora);
+        passos_ = contador.total();
         mov->falar_numeros = numeros;
         const movimento::Amostra s = movimento::na_tela({a[0], a[1], a[2], g[0], g[1], g[2]}, eixos);
         const movimento::Gesto gesto = mov->amostra(s, agora);
@@ -162,6 +167,7 @@ void fisica(float peso[2], float tranco[2], float inclina[2], bool& chacoalhando
 
 bool virado() { return virado_; }
 bool tela_para_baixo() { return bruco_; }
+uint32_t passos() { return passos_; }
 float agitacao() { return agitacao_; }
 
 void falar_numeros(bool sim) { numeros = sim; }

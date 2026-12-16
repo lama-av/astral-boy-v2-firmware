@@ -86,6 +86,8 @@ void parar_som();
 bool iniciar_movimento();
 // Uma leitura, nos eixos do próprio sensor: aceleração em g, giro em graus por segundo.
 bool ler_movimento(float acel[3], float giro[3]);
+// Passos contados pelo próprio sensor desde que ligou, até com o chip em sono leve. false = este não conta.
+bool ler_passos(uint32_t& total);
 // Como o sensor está montado (QMI8658 na ws146c). Ainda não medido: o comando `calibrar` mostra
 // a linha certa quando o sensor for ligado.
 constexpr int8_t EIXOS_MOVIMENTO[3] = {2, 1, -3};  // medido em 11/12/2026: em pé +x, tela para cima -z

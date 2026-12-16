@@ -378,6 +378,8 @@ static uint16_t procurar_mpu(gpio_num_t sda, gpio_num_t scl, i2c_master_bus_hand
     return 0;
 }
 
+bool ler_passos(uint32_t&) { return false; }  // o MPU6050 só conta com um programa dentro dele
+
 bool iniciar_movimento() {
     // Diagnóstico: parado, com resistor puxando para cima, as duas linhas têm que ler 1.
     // 0 = fio encostando no GND, sensor sem energia puxando para baixo, ou pino errado.

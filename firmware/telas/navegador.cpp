@@ -17,7 +17,7 @@ constexpr double DECIDIR_CARINHO = .35;              // dedo parado na borda do 
 }  // namespace
 
 const char* nome(Tela t) {
-    static const char* const N[] = {"rosto", "constelacao", "eu", "relogio"};
+    static const char* const N[] = {"rosto", "constelacao", "jornada", "eu", "relogio"};
     return t < Tela::N ? N[int(t)] : "?";
 }
 
@@ -45,6 +45,7 @@ bool Navegador::comecar(Dir d, const Contexto& c, double agora) {
         p = Lugar();  // toda tela abre no começo
         p.tela = Tela((int(atual_.tela) + (d == Dir::Esquerda ? 1 : n - 1)) % n);
         if (p.tela == Tela::Constelacao) p.foco = c.foco;
+        if (p.tela == Tela::Astrolabio) p.signo = c.signo;
     } else {
         const int passo = d == Dir::Cima ? 1 : -1;
         switch (atual_.tela) {
@@ -55,6 +56,9 @@ bool Navegador::comecar(Dir d, const Contexto& c, double agora) {
             case Tela::Constelacao:
                 if (atual_.card < 0) return false;  // no mapa quem anda é a câmera
                 if (d == Dir::Baixo) p.card = -1;
+                break;
+            case Tela::Astrolabio:
+                if (d == Dir::Baixo) p.signo = RODA;
                 break;
             case Tela::Eu:
                 if (atual_.parte + passo >= 0 && atual_.parte + passo < int(Parte::N)) p.parte += passo;
@@ -141,12 +145,13 @@ void Navegador::ir(Tela t, double agora, int foco) {
     Lugar p;
     p.tela = t;
     if (t == Tela::Constelacao) p.foco = foco;
+    if (t == Tela::Astrolabio) p.signo = foco;
     if (t == Tela::Relogio || atual_.tela == Tela::Relogio) {
         sozinho(p, t == Tela::Relogio ? Dir::Baixo : Dir::Cima, agora);
         return;
     }
     const int n = NO_CARROSSEL;
-    sozinho(p, (int(t) - int(atual_.tela) + n) % n == 1 ? Dir::Esquerda : Dir::Direita, agora);
+    sozinho(p, (int(t) - int(atual_.tela) + n) % n <= n / 2 ? Dir::Esquerda : Dir::Direita, agora);
 }
 
 void Navegador::abrir_card(int vaga, double agora) {
@@ -163,6 +168,14 @@ void Navegador::fechar_card(double agora) {
     Lugar p = atual_;
     p.card = -1;
     sozinho(p, Dir::Baixo, agora);
+}
+
+void Navegador::abrir_signo(int signo, double agora) {
+    mexeu(agora);
+    if (em_troca() || atual_.tela != Tela::Astrolabio || signo < 0 || signo > RODA || signo == atual_.signo) return;
+    Lugar p = atual_;
+    p.signo = signo;
+    sozinho(p, signo == RODA ? Dir::Baixo : Dir::Cima, agora);
 }
 
 Navegador::Fim Navegador::passo(double agora) {

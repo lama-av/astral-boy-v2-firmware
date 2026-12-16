@@ -1,4 +1,4 @@
-// As telas do dono na v2.0 (docs/ux/toy.md): Rosto -> Constelação -> Eu -> Rosto, em carrossel.
+// As telas do dono na v2.0 (docs/ux/toy.md): Rosto -> Constelação -> Astrolábio -> Eu -> Rosto, em carrossel.
 // Pintor: desenha a Constelação, o card e o Eu. O Rosto continua sendo do animador.
 // A navegação e o swipe estão em navegador.h.
 // C++ puro: roda igual na placa e no PC.
@@ -9,6 +9,7 @@
 
 #include "animador.h"
 #include "colecao.h"
+#include "jornada.h"
 #include "navegador.h"
 #include "papel.h"
 #include "rosto.h"
@@ -26,6 +27,8 @@ bool no_usar_rosto(float x, float y);
 // O que dá para mudar em Eu -> Ajustes, e em qual deles (x, y) está; N = nenhum.
 enum class Ajuste : uint8_t { Silencioso, Volume, Toque, Encontros, N };
 Ajuste ajuste_em(float x, float y);
+// O signo tocado na roda do Astrolábio; -1 = nenhum.
+int signo_em(float x, float y);
 inline constexpr int VOLUMES = 5, TOQUES = 3;
 
 // O que a tela Eu mostra além do bichinho.
@@ -51,6 +54,8 @@ public:
     const Papel& card(const colecao::Colecao* c, int vaga, const char* data = "");
     // reg = o registro do bichinho da tela, se ele está guardado na coleção; senão, nullptr.
     const Papel& eu(const nebulosa::Nascido& n, const contratos::Registro* reg, Parte parte, const Sobre& sobre);
+    // O mapa da jornada: um signo, ou a roda com os 12 (RODA). `ativo` = quem anda na trilha.
+    const Papel& astrolabio(uint32_t passos, int signo, const contratos::Registro* ativo);
     // A hora e o dia, na cor do bichinho; nullptr = o toy não sabe a hora.
     const Papel& relogio(desenho::Cor fundo, const tm* d);
     // O rosto inteiro de um bichinho guardado, parado. nullptr se ele não nasce.

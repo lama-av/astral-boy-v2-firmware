@@ -314,6 +314,122 @@ const Papel& Pintor::constelacao(const colecao::Colecao* c, int foco, Navegador:
     return p;
 }
 
+// ---- Astrolábio ----
+
+namespace {
+// Uma cor por elemento: fogo, terra, ar e água, na ordem dos signos.
+constexpr Cor ELEMENTO[4] = {{255, 122, 92}, {140, 214, 120}, {255, 214, 102}, {104, 182, 255}};
+constexpr float R_RODA = 150.f, MAPA = 190.f, X_MAPA = C - MAPA / 2, Y_MAPA = 100.f, D_ANDA = 46.f;
+
+void na_roda(int s, float& x, float& y) {
+    const float a = (float(s) * 30 - 90) * PI / 180;
+    x = C + R_RODA * std::cos(a), y = C + R_RODA * std::sin(a);
+}
+
+// 12345 vira 12.345
+void milhar(char* t, size_t n, uint32_t v) {
+    if (v < 1000) std::snprintf(t, n, "%u", unsigned(v));
+    else if (v < 1000000) std::snprintf(t, n, "%u.%03u", unsigned(v / 1000), unsigned(v % 1000));
+    else std::snprintf(t, n, "%u.%03u.%03u", unsigned(v / 1000000), unsigned(v / 1000 % 1000), unsigned(v % 1000));
+}
+}  // namespace
+
+int signo_em(float px, float py) {
+    for (int s = 0; s < jornada::SIGNOS; s++) {
+        float x, y;
+        na_roda(s, x, y);
+        if (std::hypot(px - x, py - y) < 37) return s;
+    }
+    return -1;
+}
+
+const Papel& Pintor::astrolabio(uint32_t passos, int s, const Registro* ativo) {
+    Papel& p = *papel_;
+    p.limpar(PRETO);
+    n_postos_ = 0;
+    ver_grande_ = false;
+    const jornada::Lugar l = jornada::onde(passos);
+    char t[48], a[16], b[16];
+    if (s < 0 || s >= jornada::SIGNOS) {
+        for (int i = 0; i < jornada::SIGNOS; i++) {
+            float x, y;
+            na_roda(i, x, y);
+            const Cor cor = ELEMENTO[i % 4];
+            const bool feito = i < l.signo, aqui = i == l.signo;
+            if (feito) p.disco(x, y, 31, cor);
+            if (aqui) {
+                p.anel(x, y, 31, 4, cor, .3f);
+                const float f = float(l.estrela) / float(jornada::signo(i).n);
+                if (f > 0) p.arco(x, y, 31, -90, -90 + 360 * f, 4, cor);
+            }
+            p.simbolo(jornada::signo(i).simbolo, x, y, 27, feito ? PRETO : aqui ? cor : CINZA, feito || aqui ? 1.f : .6f);
+        }
+        milhar(a, sizeof(a), passos);
+        texto_que_cabe(p, a, C - 12, 34, 190, BRANCO);
+        p.texto(passos == 1 ? "passo" : "passos", C, C + 24, 16, CINZA);
+        return p;
+    }
+
+    const jornada::Signo& g = jornada::signo(s);
+    const Cor cor = ELEMENTO[s % 4];
+    const int feitas = jornada::alcancadas(l, s);
+    const auto em = [&](int i, float& x, float& y) {
+        if (i >= 0) {
+            x = X_MAPA + MAPA * float(g.estrelas[i].x) / 100, y = Y_MAPA + MAPA * float(g.estrelas[i].y) / 100;
+            return;
+        }
+        // a entrada da trilha: um pouco antes da primeira estrela
+        float x0, y0, x1, y1;
+        x0 = X_MAPA + MAPA * float(g.estrelas[0].x) / 100, y0 = Y_MAPA + MAPA * float(g.estrelas[0].y) / 100;
+        x1 = X_MAPA + MAPA * float(g.estrelas[1].x) / 100, y1 = Y_MAPA + MAPA * float(g.estrelas[1].y) / 100;
+        const float d = std::hypot(x1 - x0, y1 - y0);
+        x = x0 + (x0 - x1) / d * 34, y = y0 + (y0 - y1) / d * 34;
+    };
+    float mx = 0, my = 0;
+    for (int i = 0; i < g.n; i++) {
+        float x0, y0, x1, y1;
+        em(g.estrelas[i].de, x0, y0), em(i, x1, y1);
+        if (i || s == l.signo) p.risco(x0, y0, x1, y1, 4, ESTRELA, i ? .45f : .25f);
+        const float f = i < feitas ? 1.f : s == l.signo && i == l.estrela ? l.fracao() : 0.f;
+        if (s == l.signo && i == l.estrela) mx = x0 + (x1 - x0) * f, my = y0 + (y1 - y0) * f;
+        if (f > 0 && (i || s == l.signo)) p.risco(x0, y0, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, 6, cor);
+    }
+    for (int i = 0; i < g.n; i++) {
+        float x, y;
+        em(i, x, y);
+        const bool final = i == g.n - 1;
+        const float r = final ? 12.f : 8.f;
+        p.disco(x, y, r + 3, PRETO);  // a trilha não encosta na estrela
+        if (i < feitas) p.disco(x, y, r, cor);
+        else p.anel(x, y, r - 1.5f, 3, final ? BRANCO : ESTRELA);
+        if (final) {  // a última brilha
+            for (int k = 0; k < 4; k++) {
+                const float dx = k == 0 ? 1.f : k == 1 ? -1.f : 0.f, dy = k == 2 ? 1.f : k == 3 ? -1.f : 0.f;
+                p.risco(x + dx * 17, y + dy * 17, x + dx * 22, y + dy * 22, 3, i < feitas ? cor : BRANCO);
+            }
+        }
+    }
+    if (s == l.signo) {
+        p.disco(mx, my, D_ANDA / 2 + 4, PRETO);
+        p.anel(mx, my, D_ANDA / 2 + 2, 3, BRANCO);
+        if (ativo) postos_[n_postos_++] = {pedir(*ativo), mx, my, D_ANDA};
+        else p.disco(mx, my, 10, BRANCO);
+    }
+    texto_que_cabe(p, g.nome, 50, 20, 200, cor);
+    if (s < l.signo) {
+        p.texto("Completo", C, 346, 18, BRANCO);
+    } else if (s > l.signo) {
+        p.texto("Ainda não", C, 346, 18, CINZA);
+    } else {
+        std::snprintf(t, sizeof(t), "Fase %d.%d", s + 1, l.estrela + 1);
+        p.texto(t, C, 338, 18, BRANCO);
+        milhar(a, sizeof(a), l.andou), milhar(b, sizeof(b), l.meta);
+        std::snprintf(t, sizeof(t), "%s de %s passos", a, b);
+        texto_que_cabe(p, t, 364, 15, 205, CINZA);
+    }
+    return p;
+}
+
 // Letra escura ou branca: a que der mais contraste com a cor do DNA.
 static Cor tinta_sobre(Cor f) {
     return f.r * 299 + f.g * 587 + f.b * 114 > 140000 ? Cor{20, 20, 28} : BRANCO;

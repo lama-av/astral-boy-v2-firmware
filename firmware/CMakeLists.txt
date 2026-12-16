@@ -15,6 +15,7 @@ set(EXTRA_COMPONENT_DIRS
     "${CMAKE_CURRENT_LIST_DIR}/contratos"
     "${CMAKE_CURRENT_LIST_DIR}/colecao"
     "${CMAKE_CURRENT_LIST_DIR}/encontros"
+    "${CMAKE_CURRENT_LIST_DIR}/jornada"
     "${CMAKE_CURRENT_LIST_DIR}/telas"
     "${CMAKE_CURRENT_LIST_DIR}/comportamento"
     "${CMAKE_CURRENT_LIST_DIR}/ouvidos"
@@ -23,7 +24,7 @@ set(EXTRA_COMPONENT_DIRS
 
 # Versão do firmware (2.0.0-etapa.N até o lançamento; correção: .1, .2...). Única fonte; ver docs/PROCESSO.md.
 # 0.7.1 = 2.0.0-etapa.7.1 na numeração nova (Bíblia de 09/12/2026).
-set(PROJECT_VER "2.0.0-etapa.10.3")
+set(PROJECT_VER "2.0.0-etapa.11")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(astral_boy_v2)

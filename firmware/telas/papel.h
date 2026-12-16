@@ -18,6 +18,8 @@ public:
     // Texto centralizado em x; `y` é o meio das letras maiúsculas e `altura` o tamanho delas.
     // Minúsculas viram maiúsculas. Tem números, - . : / e os acentos do português (UTF-8).
     void texto(const char* t, float x, float y, float altura, desenho::Cor cor, float alfa = 1.f);
+    // Um desenho de riscos, no formato das letras (papel.cpp), centralizado em (x, y).
+    void simbolo(const char* riscos, float x, float y, float altura, desenho::Cor cor, float alfa = 1.f);
     static float largura_do_texto(const char* t, float altura);
 
     desenho::Lista lista() const { return {contornos_, caminhos_, formas_, n_formas_}; }
@@ -30,6 +32,7 @@ private:
     static constexpr int MAX_PONTOS = 8192, MAX_CONTORNOS = 512, MAX_CAMINHOS = 128, MAX_FORMAS = 96;
     void ponto(float x, float y);
     void fechar_contorno(bool fechado);
+    void riscar(const char* riscos, float x, float topo, float escala);
     int fechar_caminho();
     void preencher(int caminho, desenho::Cor cor, float alfa);
     void tracar(int caminho, float largura, desenho::Cor cor, float alfa);

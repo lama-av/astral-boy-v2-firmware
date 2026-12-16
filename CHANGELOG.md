@@ -2,6 +2,18 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.11 — em teste (Astrolábio: o mapa da jornada)
+
+- **Tela nova, entre a Constelação e o Eu:** cada signo é uma constelação e cada estrela é uma fase. O seu bichinho anda pela trilha conforme os passos, e o caminho andado fica colorido (uma cor por elemento: fogo, terra, ar e água).
+- **Roda dos 12 signos:** tocar no mapa, ou deslizar para baixo, afasta para a roda, com o total de passos no meio. Tocar num signo entra nele.
+- **Contador de passos:** na Waveshare, quem conta é o próprio sensor, que continua ligado com o toy dormindo. Na dev240, um programa conta, só acordado. Só vale depois de 8 passos seguidos no mesmo ritmo.
+- **Metas (proposta):** 91 fases, de 10 a 10 mil passos, 136.205 no total. O total fica guardado na placa e nada regride. Nenhum aviso, som ou luz.
+- Comandos: `tela jornada`, `signo <0 a 12>`, `passos` e `passos <quantos>`.
+- Testado no PC: metas, mapa, todas as fases dentro do vidro e o contador com caminhada, corrida, chacoalhada e vibração de mentira. Na Waveshare, pelo monitor serial: telas, swipes a 33 quadros por segundo, passos guardados ao reiniciar.
+- **Não testado: andar de verdade.** O sensor aceitou a função de contar, mas ainda não contou nenhum passo real, nem acordado nem dormindo. Também falta o toque com o dedo.
+- O MPU6050 da dev240 não respondeu neste teste (provável mau contato nos fios), então ela está sem passos.
+- **Ainda não existe:** ovos e tela Nebulosa, prazo da estrela final, amigo especial e o negativo do 12º signo.
+
 ## 2.0.0-etapa.10.3 — em teste (encontro dormindo)
 
 - **Encontro no bolso:** dormindo, o toy liga o rádio por uns 50 ms a cada 10 s para dar um "oi" e, a cada 10 min, escuta por 13 s. Um toy acordado encontra um que dorme em uns 10 s; dois dormindo, em até 10 min. Não depende de os relógios estarem iguais.

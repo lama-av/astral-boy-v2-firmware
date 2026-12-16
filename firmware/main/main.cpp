@@ -39,6 +39,7 @@
 #include "animador.h"
 #include "audio.h"
 #include "comportamento.h"
+#include "caminhada.h"
 #include "constelacao.h"
 #include "contratos.h"
 #include "desenho.h"
@@ -317,6 +318,7 @@ bool mostrar_teste = false;  // a Constelação mostra os 300 registros de menti
 // Sono profundo: só o PWR acorda, ou o tempo. Com 0, confere de tanto em tanto se ligaram o carregador.
 [[noreturn]] void adormecer(int segundos) {
     hora::gravar();
+    caminhada::guardar();
     tensao_antes = 0;
     placa::dormir(segundos);
 }
@@ -397,7 +399,8 @@ void iniciar_telas() {
 telas::Navegador::Contexto contexto() {
     const colecao::Colecao* c = colecao_na_tela();
     const int ativo = c ? telas::posicao_da_vaga(*c, c->ativo()) : -1;
-    return {c ? c->quantos() : 0, ativo < 0 ? 0 : ativo, constelacao::proximo_meu(*nascidos[atual])};
+    return {c ? c->quantos() : 0, ativo < 0 ? 0 : ativo, constelacao::proximo_meu(*nascidos[atual]),
+            jornada::onde(caminhada::total()).signo};
 }
 
 // O bichinho que acabou de nascer entra na Constelação na hora, já com o rostinho pronto.
@@ -545,6 +548,9 @@ bool dedo(double agora) {
                     mudar_ajuste(telas::ajuste_em(g.x, g.y));
                     redesenhar = true;
                 }
+            } else if (onde.tela == Tela::Astrolabio) {
+                const int s = onde.signo == telas::RODA ? telas::signo_em(g.x, g.y) : telas::RODA;
+                if (s >= 0) nav.abrir_signo(s, agora);
             } else if (onde.tela == Tela::Constelacao) {
                 const int lugar = onde.card < 0 ? telas::lugar_em(g.x, g.y) : -1;
                 if (lugar == 0) abrir_card(agora);
@@ -712,6 +718,7 @@ bool comando_telas(const char* cmd, double agora) {
     const auto e = [&](const char* s) { return std::strcmp(cmd, s) == 0; };
     if (e("tela rosto")) nav.ir(Tela::Rosto, agora);
     else if (e("tela constelacao")) nav.ir(Tela::Constelacao, agora, contexto().foco);
+    else if (e("tela jornada")) nav.ir(Tela::Astrolabio, agora, contexto().signo);
     else if (e("tela eu")) nav.ir(Tela::Eu, agora);
     else if (e("tela relogio")) nav.ir(Tela::Relogio, agora);
     else if (e("silencioso")) mudar_ajuste(telas::Ajuste::Silencioso), redesenhar = true;
@@ -738,6 +745,12 @@ bool comando_telas(const char* cmd, double agora) {
                  unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
         ESP_LOGI(TAG, "Radio dormindo: %u ois (o ultimo levou %.0f ms) | respondeu a %u", k.ois, oi_ms, k.respostas);
     }
+    else if (std::sscanf(cmd, "signo %d", &n) == 1 && n >= 0 && n <= telas::RODA) {
+        if (nav.lugar().tela != Tela::Astrolabio) ESP_LOGW(TAG, "Abra antes a tela jornada");
+        else nav.abrir_signo(n ? n - 1 : telas::RODA, agora);
+    }
+    else if (e("passos")) caminhada::relatar();
+    else if (std::sscanf(cmd, "passos %d", &n) == 1) caminhada::somar(n), redesenhar = true;
     else if (e("mesa")) mesa_teste = !mesa_teste;
     else if (e("hora")) hora::comando("");
     else if (std::strncmp(cmd, "hora ", 5) == 0) hora::comando(cmd + 5);
@@ -803,8 +816,8 @@ bool comando_telas(const char* cmd, double agora) {
     } else if (e("tela")) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
-        ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; encontros; encontrar <codigo>; brincar <0 a 3>; radio; ronda <segundos>; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
+        ESP_LOGI(TAG, "tela rosto | constelacao | jornada | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; encontros; encontrar <codigo>; brincar <0 a 3>; radio; ronda <segundos>; passos [quantos]; signo <0 a 12>; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -1156,7 +1169,8 @@ extern "C" void app_main(void) {
     lembrar_ajustes();
     aplicar_ajustes();
     hora::iniciar();
-    placa::ao_desligar([] { hora::gravar(); });
+    caminhada::iniciar();
+    placa::ao_desligar([] { hora::gravar(), caminhada::guardar(); });
     constelacao::iniciar();
     lembrar_festas();
     ESP_LOGI(TAG, "RAM interna livre com a colecao: %u KB", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
@@ -1195,6 +1209,10 @@ extern "C" void app_main(void) {
                                               : telas::Navegador::Camera{float(meio.q), float(meio.r)};
             const telas::Papel& p = l.card >= 0 ? pintor->card(colecao_na_tela(), l.card, data_do_card(l.card))
                                                 : pintor->constelacao(colecao_na_tela(), l.foco, cam);
+            desenhar(p.lista(), p.fundo(), destino, pintor);
+        } else if (l.tela == telas::Tela::Astrolabio) {
+            const colecao::Colecao* c = constelacao::minha_colecao();
+            const telas::Papel& p = pintor->astrolabio(caminhada::total(), l.signo, c ? c->em(constelacao::vaga_de(*nascidos[atual])) : nullptr);
             desenhar(p.lista(), p.fundo(), destino, pintor);
         } else if (l.tela == telas::Tela::Eu) {
             const colecao::Colecao* c = constelacao::minha_colecao();
@@ -1304,6 +1322,7 @@ extern "C" void app_main(void) {
             adormecer(0);
         }
         cuidar_dos_encontros(agora);
+        if (caminhada::passo(agora) && nav.lugar().tela == telas::Tela::Astrolabio) redesenhar = true;
         // A imagem passeia até 5 pontos em volta do lugar, 1 por vez: nenhuma borda fica parada no vidro.
         placa::deslocar(int(std::lround(5 * std::sin(agora * 6.2832 / 83))), int(std::lround(5 * std::sin(agora * 6.2832 / 59))));
         if (pedir_fundo && !nav.em_troca()) {

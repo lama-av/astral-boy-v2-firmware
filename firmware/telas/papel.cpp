@@ -185,6 +185,41 @@ float Papel::largura_do_texto(const char* t, float altura) {
     return (w > 0 ? w - ENTRE_LETRAS : 0) * altura / 12;
 }
 
+void Papel::riscar(const char* r, float x, float topo, float e) {
+    auto por = [&](float gx, float gy) { ponto(x + gx * e, topo + gy * e); };
+    float ux = 0, uy = 0;
+    for (const char* s = r; *s;) {
+        if (*s == ' ') {
+            fechar_contorno(false);
+            s++;
+            continue;
+        }
+        const bool curva = *s == 'q';
+        if (curva) s++;
+        const float ax = float(hexa(s[0])), ay = float(hexa(s[1]));
+        s += 2;
+        if (!curva) {
+            por(ax, ay);
+            ux = ax, uy = ay;
+            continue;
+        }
+        const float bx = float(hexa(s[0])), by = float(hexa(s[1]));
+        s += 2;
+        for (int i = 1; i <= 8; i++) {
+            const float k = i / 8.f, j = 1 - k;
+            por(j * j * ux + 2 * j * k * ax + k * k * bx, j * j * uy + 2 * j * k * ay + k * k * by);
+        }
+        ux = bx, uy = by;
+    }
+    fechar_contorno(false);
+}
+
+void Papel::simbolo(const char* r, float x, float y, float altura, Cor cor, float alfa) {
+    const float e = altura / 12;
+    riscar(r, x - float(largura_da_letra(r)) * e / 2, y - altura / 2, e);
+    tracar(fechar_caminho(), altura * .1f, cor, alfa);
+}
+
 void Papel::texto(const char* t, float x, float y, float altura, Cor cor, float alfa) {
     const float e = altura / 12, topo = y - altura / 2;
     float px = x - largura_do_texto(t, altura) / 2;
@@ -197,31 +232,7 @@ void Papel::texto(const char* t, float x, float y, float altura, Cor cor, float 
         }
         const float w = float(largura_da_letra(r)), m = w / 2;
         auto por = [&](float gx, float gy) { ponto(px + gx * e, topo + gy * e); };
-        float ux = 0, uy = 0;
-        for (const char* s = r; *s;) {
-            if (*s == ' ') {
-                fechar_contorno(false);
-                s++;
-                continue;
-            }
-            const bool curva = *s == 'q';
-            if (curva) s++;
-            const float ax = float(hexa(s[0])), ay = float(hexa(s[1]));
-            s += 2;
-            if (!curva) {
-                por(ax, ay);
-                ux = ax, uy = ay;
-                continue;
-            }
-            const float bx = float(hexa(s[0])), by = float(hexa(s[1]));
-            s += 2;
-            for (int i = 1; i <= 8; i++) {
-                const float k = i / 8.f, j = 1 - k;
-                por(j * j * ux + 2 * j * k * ax + k * k * bx, j * j * uy + 2 * j * k * ay + k * k * by);
-            }
-            ux = bx, uy = by;
-        }
-        fechar_contorno(false);
+        riscar(r, px, topo, e);
         if (ac == '\'') {
             por(m, -3.2f), por(m + 2, -5.2f);
         } else if (ac == '^') {

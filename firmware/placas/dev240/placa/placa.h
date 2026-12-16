@@ -85,6 +85,8 @@ void parar_som();
 bool iniciar_movimento();
 // Uma leitura, nos eixos do próprio sensor: aceleração em g, giro em graus por segundo.
 bool ler_movimento(float acel[3], float giro[3]);
+// Passos contados pelo próprio sensor desde que ligou, até com o chip em sono leve. false = este não conta.
+bool ler_passos(uint32_t& total);
 // Como o sensor está montado: para cada eixo da tela (x direita, y cima, z saindo da tela),
 // qual eixo do sensor (1, 2 ou 3) e o sinal. O comando `calibrar` descobre e mostra.
 // Medido em 09/12/2026 (em pe: sensor x = -0,96 g; deitado: sensor z = +0,94 g).

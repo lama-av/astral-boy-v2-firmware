@@ -756,6 +756,37 @@ bool escrever_qmi(uint8_t reg, uint8_t valor) {
     const uint8_t b[2] = {reg, valor};
     return i2c_master_transmit(qmi, b, 2, 20) == ESP_OK;
 }
+
+bool conta_passos = false;
+
+// Um comando do sensor (CTRL9): manda, espera o aviso de pronto, confirma e espera o aviso sumir.
+bool comando_qmi(uint8_t comando) {
+    const auto esperar = [](bool pronto) {
+        for (int i = 0; i < 20; i++) {
+            uint8_t reg = 0x2D, v = 0;
+            if (i2c_master_transmit_receive(qmi, &reg, 1, &v, 1, 20) == ESP_OK && bool(v & 0x80) == pronto) return true;
+            vTaskDelay(pdMS_TO_TICKS(2));
+        }
+        return false;
+    };
+    return escrever_qmi(0x0A, comando) && esperar(true) && escrever_qmi(0x0A, 0x00) && esperar(false);
+}
+
+// O contador de passos do sensor, com ele ainda parado. Os tempos são em leituras (umas 120 por segundo).
+bool ligar_passos() {
+    const auto mandar = [](std::initializer_list<uint8_t> v) {
+        uint8_t reg = 0x0B;  // CAL1_L a CAL4_H
+        bool ok = true;
+        for (uint8_t x : v) ok &= escrever_qmi(reg++, x);
+        return ok && comando_qmi(0x0D);
+    };
+    constexpr uint16_t JANELA = 96, PICO_A_PICO = 200, PICO = 100;  // leituras, mg, mg
+    constexpr uint16_t MAIS_LENTO = 240;                            // 2 s entre dois passos
+    constexpr uint8_t MAIS_RAPIDO = 32, SEGUIDOS = 8, AVISA_A_CADA = 1;
+    return escrever_qmi(0x09, 0x80) &&  // o aviso de pronto vem no registrador, não num pino
+           mandar({JANELA & 255, JANELA >> 8, PICO_A_PICO & 255, PICO_A_PICO >> 8, PICO & 255, PICO >> 8, 0x02, 0x01}) &&
+           mandar({MAIS_LENTO & 255, MAIS_LENTO >> 8, MAIS_RAPIDO, SEGUIDOS, 0, AVISA_A_CADA, 0x02, 0x02});
+}
 }  // namespace
 
 // QMI8658: ±8 g e ±512 graus/s, 125 leituras por segundo, filtro passa-baixa ligado.
@@ -774,11 +805,25 @@ bool iniciar_movimento() {
     ok &= escrever_qmi(0x03, 0x26);      // acelerômetro ±8 g, 125 Hz
     ok &= escrever_qmi(0x04, 0x56);      // giroscópio ±512 graus/s, 125 Hz
     ok &= escrever_qmi(0x06, 0x55);      // filtro passa-baixa nos dois
+    conta_passos = ligar_passos();
     ok &= escrever_qmi(0x08, 0x03);      // liga acelerômetro e giroscópio
+    conta_passos = conta_passos && escrever_qmi(0x09, 0x90);
     vTaskDelay(pdMS_TO_TICKS(30));
     ESP_LOGI(TAG, "Movimento: QMI8658 em 0x%02X (quem sou eu = 0x%02X)%s", ENDERECO_QMI, quem,
              ok && quem == 0x05 ? "" : " - resposta estranha");
+    if (!conta_passos) ESP_LOGW(TAG, "O sensor nao aceitou contar passos: o programa conta, so acordado");
     return ok;
+}
+
+bool ler_passos(uint32_t& total) {
+    if (!conta_passos) return false;
+    uint8_t reg = 0x5A, b[3];
+    xSemaphoreTake(uso_mov, portMAX_DELAY);
+    const esp_err_t e = i2c_master_transmit_receive(qmi, &reg, 1, b, 3, 20);
+    xSemaphoreGive(uso_mov);
+    if (e != ESP_OK) return false;
+    total = uint32_t(b[0]) | uint32_t(b[1]) << 8 | uint32_t(b[2]) << 16;
+    return true;
 }
 
 bool ler_movimento(float acel[3], float giro[3]) {

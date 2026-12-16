@@ -1,4 +1,4 @@
-﻿COMANDOS DO TOY (versão 2.0.0-etapa.10.3)
+﻿COMANDOS DO TOY (versão 2.0.0-etapa.11)
 
 COMO USAR
   1. Ligue o toy no USB e feche o monitor serial do VS Code.
@@ -49,6 +49,11 @@ ROSTOS
 TELAS
   tela rosto            vai para o rosto
   tela constelacao      vai para a Constelação
+  tela jornada          vai para o mapa da jornada (Astrolábio)
+  signo <0 a 12>        na tela jornada: 1 a 12 entra no signo, 0 mostra a roda
+  passos                quantos passos ele já contou e em que fase está
+  passos <quantos>      soma passos de mentira, para ver o mapa andar.
+                        Exemplo: passos 500. Para zerar: passos -2000000
   tela eu               vai para a tela Eu
   tela relogio          mostra o relógio
   tela fica             [liga/desliga] não voltar sozinho para o rosto depois de 8 s
