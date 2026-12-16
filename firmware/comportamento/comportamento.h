@@ -28,6 +28,8 @@ enum class Evento {
     Virado,    // acelerômetro: de cabeça para baixo por 1 s (fica confuso)
     Plugou,    // ligaram na energia: come um pouco
     Marco,     // fez 7, 30 ou 100 dias: festa
+    Conheceu,  // conheceu outro toy enquanto ninguém olhava, e agora conta
+    Reviu,     // o mesmo, com um conhecido
 };
 
 const char* nome(Evento e);

@@ -325,16 +325,17 @@ int main(int argc, char** argv) {
     so.versao = so100.versao = V;
     so.dias = so.dias_vida = 12;
     so100.dias = so100.dias_vida = 100;
-    so100.silencioso = true, so100.volume = 5, so100.toque = 2;
+    so100.encontros = false, so100.silencioso = true, so100.volume = 5, so100.toque = 2;
     guardar(pintor.eu(nasc, c.em(0), Parte::Dados, so), "eu: dados");
     guardar(pintor.eu(nasc, c.em(0), Parte::Diario, so), "eu: diario");
     guardar(pintor.eu(nasc, c.em(0), Parte::Diario, so100), "eu: diario aos 100 dias");
     guardar(pintor.eu(nasc, c.em(0), Parte::Dono, so), "eu: dono");
     guardar(pintor.eu(nasc, c.em(0), Parte::Ajustes, so), "eu: ajustes");
     guardar(pintor.eu(nasc, c.em(0), Parte::Ajustes, so100), "eu: ajustes em silencio");
-    conferir(ajuste_em(206, 122) == Ajuste::Silencioso && ajuste_em(300, 180) == Ajuste::Volume &&
-             ajuste_em(120, 240) == Ajuste::Toque, "toque em cada ajuste");
-    conferir(ajuste_em(206, 70) == Ajuste::N && ajuste_em(206, 290) == Ajuste::N && ajuste_em(20, 122) == Ajuste::N, "toque fora dos ajustes");
+    conferir(ajuste_em(206, 122) == Ajuste::Silencioso && ajuste_em(300, 170) == Ajuste::Volume &&
+             ajuste_em(120, 220) == Ajuste::Toque &&
+             ajuste_em(300, 272) == Ajuste::Encontros, "toque em cada ajuste");
+    conferir(ajuste_em(206, 70) == Ajuste::N && ajuste_em(206, 314) == Ajuste::N && ajuste_em(20, 122) == Ajuste::N, "toque fora dos ajustes");
     {
         static Papel p;
         p.limpar({0, 0, 0});

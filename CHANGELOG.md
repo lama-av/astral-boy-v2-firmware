@@ -2,7 +2,18 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.9.13 — em teste (telas: Ajustes, Dados e card)
+## 2.0.0-etapa.10 — em teste (Encontros pelo rádio, parte 1)
+
+- **Encontro:** dois toys acordados e por perto trocam sozinhos um cartão com o DNA do rosto ativo, por ESP-NOW (rádio direto entre eles, sem rede nem internet). O outro entra como carta cinza na Constelação, que nunca vira rosto.
+- **Reencontro:** conta no máximo um por dia. O laço aparece no card: Conhecido, Amigo (5 reencontros) e Melhor amigo (20).
+- **Ao pegar o toy depois,** ele olha para cima e conta: curioso se conheceu alguém, feliz se reviu.
+- **Ajustes:** "Encontros" virou uma chavinha, ligada de fábrica. Com fome (bateria baixa) ou dormindo, o rádio desliga.
+- **Memória:** a RAM interna livre passou de 11 para 62 KB já com o rádio, com o bichinho guardado na PSRAM e faixas de desenho menores. Custo: de 30 para 28 quadros por segundo no rosto parado.
+- Comandos: `encontros`, `encontrar [código]` (finge outro toy; a carta fica na Constelação) e `radio`.
+- Testado no PC (cartão, reencontros, laço e coleção quase cheia) e, na Waveshare pelo monitor serial: o rádio liga e envia sem falhas, desliga e volta com a fome, a chavinha e o sono leve; encontro e reencontro fingidos. **Falta o principal: dois toys de verdade se encontrando** (só uma placa estava ligada). A dev240 compilou, mas não foi gravada. Consumo do rádio não medido.
+- **Não feito:** encontro com os dois dormindo, a brincadeira ao encostar e a assinatura com a chave da família.
+
+## 2.0.0-etapa.9.13 — aprovada pelo Raphael em 16/12/2026 (telas: Ajustes, Dados e card)
 
 - **Ajustes:** além do silencioso (agora uma chavinha), funcionam o **volume** (5 níveis, com um som de amostra) e o **toque** (Leve, Normal ou Firme: quanto tempo de dedo parado vira carinho, 0,4, 0,6 ou 0,9 s). Ficam guardados ao desligar. Mexer no volume tira do silencioso. Encontros e Wi-Fi aparecem apagados, porque ainda não existem; a vibração saiu da lista até haver o shield.
 - **Dados:** ganhou a fase (Filhote, Jovem, Adulto), os dias de vida e a raridade em cinco pontos.

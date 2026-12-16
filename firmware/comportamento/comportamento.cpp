@@ -26,6 +26,8 @@ const char* nome(Evento e) {
         case Evento::Virado: return "virado";
         case Evento::Plugou: return "plugou";
         case Evento::Marco: return "marco";
+        case Evento::Conheceu: return "conheceu";
+        case Evento::Reviu: return "reviu";
     }
     return "?";
 }
@@ -215,6 +217,14 @@ void Comportamento::evento(Evento e, double agora) {
             tocar(sons::Som::Jingle);
             ociosa_ = Ociosa::Cantarolar;  // balança, feliz
             ociosa_em_ = agora;
+            break;
+        }
+        case Evento::Conheceu:
+        case Evento::Reviu: {  // docs/ux/toy.md: ao pegar o aparelho, ele olha para cima
+            const bool novo = e == Evento::Conheceu;
+            humor_ = limitar(humor_ + 3, 0, 100);
+            reagir(novo ? p_curioso_ : p_feliz_, 4, agora, novo ? "Conheci alguem!" : "Revi um conhecido!");
+            anim_.olhar_para(0, -.8f, 3);
             break;
         }
         case Evento::Plugou: {

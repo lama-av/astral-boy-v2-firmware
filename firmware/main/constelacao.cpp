@@ -215,6 +215,38 @@ int guardar(const nebulosa::Nascido& n) {
     return vaga;
 }
 
+bool cartao_de(const nebulosa::Nascido& n, encontros::Cartao& c) {
+    Registro r;
+    if (!registro_novo(n, r)) return false;
+    c.tipo = r.tipo, c.linha = r.linha, c.pacote = r.pacote, c.arquetipo = r.arquetipo, c.dna = r.dna;
+    return true;
+}
+
+encontros::Resultado encontrar(const encontros::Cartao& c, uint32_t origem) {
+    using encontros::Resultado;
+    static encontros::Vistos vistos;
+    static bool leu = false;
+    if (!minha) return Resultado::Nada;
+    nvs_handle_t h;
+    if (!leu) {
+        leu = true;
+        vistos = {};
+        size_t n = sizeof(vistos);
+        if (nvs_open("encontros", NVS_READONLY, &h) == ESP_OK) {
+            if (nvs_get_blob(h, "vistos", &vistos, &n) != ESP_OK || n != sizeof(vistos)) vistos = {};
+            nvs_close(h);
+        }
+    }
+    const Resultado r = encontros::encontrar(*minha, vistos, c, origem, hora::utc(), hora::fuso_s());
+    if (r == Resultado::Nada) return r;
+    if (nvs_open("encontros", NVS_READWRITE, &h) == ESP_OK) {
+        if (nvs_set_blob(h, "vistos", &vistos, sizeof(vistos)) != ESP_OK || nvs_commit(h) != ESP_OK)
+            ESP_LOGW(TAG, "Nao guardou a lista de vistos");
+        nvs_close(h);
+    }
+    return r;
+}
+
 bool ativar(int vaga) { return minha && minha->ativar(vaga); }
 
 const colecao::Colecao* minha_colecao() { return minha; }

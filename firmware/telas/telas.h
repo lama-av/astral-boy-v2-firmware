@@ -24,7 +24,7 @@ int lugar_em(float x, float y);
 // (x, y) está no "Usar rosto" do card?
 bool no_usar_rosto(float x, float y);
 // O que dá para mudar em Eu -> Ajustes, e em qual deles (x, y) está; N = nenhum.
-enum class Ajuste : uint8_t { Silencioso, Volume, Toque, N };
+enum class Ajuste : uint8_t { Silencioso, Volume, Toque, Encontros, N };
 Ajuste ajuste_em(float x, float y);
 inline constexpr int VOLUMES = 5, TOQUES = 3;
 
@@ -34,6 +34,7 @@ struct Sobre {
     int dias = -1;        // de calendário desde o nascimento; -1 = não se sabe
     int dias_vida = -1;   // dias inteiros de vida, para a fase e os marcos
     bool silencioso = false;
+    bool encontros = true;
     int volume = 3;       // 1 a VOLUMES
     int toque = 1;        // 0 = leve, 1 = normal, 2 = firme
 };

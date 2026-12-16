@@ -1,0 +1,27 @@
+// O rádio dos Encontros: ESP-NOW, só entre toys. Não entra em rede nenhuma nem usa a internet.
+#pragma once
+#include <cstdint>
+
+#include "encontros.h"
+
+namespace radio {
+
+// Reserva a memória do rádio (chamar cedo: ela é da RAM interna). false = sem rádio; o resto funciona igual.
+bool iniciar(int n_arquetipos);
+void ligar(bool sim);  // desligado não gasta nada; precisa estar desligado antes do sono leve
+bool ligado();
+void mandar(const encontros::Cartao& c);  // para todos os toys por perto
+
+struct Chegou {
+    encontros::Cartao cartao;
+    uint32_t origem;  // o id do aparelho (contrato C1), tirado do MAC
+    int8_t sinal;     // dBm: mais perto de 0 = mais perto
+};
+bool proximo(Chegou& c);
+
+struct Conta {
+    unsigned mandou, falhou, ouviu, estranhos;
+};
+Conta conta();
+
+}  // namespace radio

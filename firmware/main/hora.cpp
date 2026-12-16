@@ -82,6 +82,8 @@ uint32_t utc() {
     return t >= time_t(MINIMO) ? uint32_t(t) : 0;
 }
 
+int fuso_s() { return fuso * 60; }
+
 bool agora(tm& d) { return local_de(utc(), d); }
 
 bool local_de(uint32_t s, tm& d) {

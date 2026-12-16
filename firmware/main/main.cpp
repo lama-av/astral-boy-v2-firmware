@@ -32,6 +32,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 
@@ -60,6 +61,7 @@
 #include "freertos/task.h"
 #include "pacote_teste.h"
 #include "placa.h"
+#include "radio.h"
 #include "rosto.h"
 #include "sensores.h"
 #include "sorteio.h"
@@ -215,6 +217,7 @@ void mostrar_nativo() {
 bool silencioso = false;
 int volume = 3;  // 1 a telas::VOLUMES
 int firmeza = 1; // telas::Sobre::toque
+bool encontros_ligados = true;
 
 void aplicar_ajustes() {
     static constexpr float VOLUME[telas::VOLUMES] = {.12f, .27f, .49f, .7f, .95f};
@@ -231,6 +234,7 @@ void lembrar_ajustes() {
     if (nvs_get_u8(h, "silencioso", &v) == ESP_OK) silencioso = v != 0;
     if (nvs_get_u8(h, "volume", &v) == ESP_OK && v >= 1 && v <= telas::VOLUMES) volume = v;
     if (nvs_get_u8(h, "toque", &v) == ESP_OK && v < telas::TOQUES) firmeza = v;
+    if (nvs_get_u8(h, "encontros", &v) == ESP_OK) encontros_ligados = v != 0;
     nvs_close(h);
 }
 
@@ -244,18 +248,20 @@ void mudar_ajuste(telas::Ajuste a) {
     if (a == Ajuste::Silencioso) silencioso = !silencioso;
     if (a == Ajuste::Volume) volume = volume % telas::VOLUMES + 1, silencioso = false;  // mexer no volume traz o som de volta
     if (a == Ajuste::Toque) firmeza = (firmeza + 1) % telas::TOQUES;
+    if (a == Ajuste::Encontros) encontros_ligados = !encontros_ligados;
     aplicar_ajustes();
     placa::esperar_envio();  // gravar na flash para os dois núcleos por um instante
     nvs_handle_t h;
     bool ok = nvs_open("ajustes", NVS_READWRITE, &h) == ESP_OK;
     if (ok) {
         ok = nvs_set_u8(h, "silencioso", silencioso) == ESP_OK && nvs_set_u8(h, "volume", uint8_t(volume)) == ESP_OK &&
-             nvs_set_u8(h, "toque", uint8_t(firmeza)) == ESP_OK && nvs_commit(h) == ESP_OK;
+             nvs_set_u8(h, "toque", uint8_t(firmeza)) == ESP_OK &&
+             nvs_set_u8(h, "encontros", encontros_ligados) == ESP_OK && nvs_commit(h) == ESP_OK;
         nvs_close(h);
     }
-    ESP_LOGI(TAG, "Ajustes: silencioso %s, volume %d de %d, toque %d%s", silencioso ? "sim" : "nao", volume, telas::VOLUMES,
-             firmeza, ok ? "" : " (nao gravou: volta ao ligar)");
-    if (a != Ajuste::Toque) tocar(sons::Som::Carinho);  // para ouvir como ficou
+    ESP_LOGI(TAG, "Ajustes: silencioso %s, volume %d de %d, toque %d, encontros %s%s", silencioso ? "sim" : "nao", volume, telas::VOLUMES,
+             firmeza, encontros_ligados ? "sim" : "nao", ok ? "" : " (nao gravou: volta ao ligar)");
+    if (a == Ajuste::Silencioso || a == Ajuste::Volume) tocar(sons::Som::Carinho);  // para ouvir como ficou
 }
 
 // O aparelho de cabeça para baixo: a imagem e o toque giram junto. Os _teste são os comandos.
@@ -552,6 +558,69 @@ bool dedo(double agora) {
     return g.carinho;
 }
 
+// ---- Encontros ----
+constexpr double CARTAO_S = 2;      // de quanto em quanto tempo manda o cartão, com uma folga sorteada
+constexpr double PARADO_S = 5;      // parado este tempo e mexido de novo = pegaram o aparelho
+bool falar_radio = false;           // comando `radio`
+bool tem_novidade = false;          // encontrou alguém e ainda não contou
+Evento novidade = Evento::Conheceu;
+
+void chegou_cartao(const encontros::Cartao& c, uint32_t origem) {
+    using encontros::Resultado;
+    const Resultado r = constelacao::encontrar(c, origem);
+    if (r == Resultado::Nada) return;
+    char codigo[16];
+    contratos::codigo_do_dna(c.dna, codigo);
+    static const char* const O_QUE[] = {"", "carta nova na Constelacao", "reencontro", "a Constelacao esta cheia", "nao gravou"};
+    ESP_LOGI(TAG, "Encontro: %s, aparelho %08lX: %s", codigo, (unsigned long)origem, O_QUE[int(r)]);
+    if (r != Resultado::Novo && r != Resultado::Reencontro) return;
+    if (!tem_novidade || r == Resultado::Novo) novidade = r == Resultado::Novo ? Evento::Conheceu : Evento::Reviu;
+    tem_novidade = true;
+    redesenhar = true;
+}
+
+// Todo passo, com a tela acesa ou apagada.
+void cuidar_dos_encontros(double agora) {
+    radio::ligar(encontros_ligados && !comp->com_fome());  // bateria baixa: pausa
+    static double prox = 0;
+    if (encontros::Cartao c; radio::ligado() && agora >= prox && constelacao::cartao_de(*nascidos[atual], c)) {
+        prox = agora + CARTAO_S * (.75 + (esp_random() % 1000) / 2000.);
+        radio::mandar(c);
+    }
+    if (nav.em_troca()) return;  // gravar na flash travaria o swipe; a fila espera
+    for (radio::Chegou c; radio::proximo(c);) {
+        if (falar_radio) ESP_LOGI(TAG, "Radio: ouviu %08lX a %d dBm", (unsigned long)c.origem, c.sinal);
+        chegou_cartao(c.cartao, c.origem);
+    }
+}
+
+// Ao pegar o aparelho depois de um encontro, ele conta.
+void contar_novidade(bool mexendo, double agora) {
+    static double mexeu = 0, contar_em = -1;
+    if (mexendo) {
+        if (tem_novidade && contar_em < 0 && agora - mexeu > PARADO_S) contar_em = agora + 1;
+        mexeu = agora;
+    }
+    if (contar_em < 0 || agora < contar_em || nav.lugar().tela != telas::Tela::Rosto || nav.em_troca()) return;
+    contar_em = -1;
+    tem_novidade = false;
+    comp->evento(novidade, agora);
+}
+
+// encontrar = alguém de mentira; encontrar <código> = esse, sempre do mesmo aparelho de mentira.
+void encontrar_de_mentira(const char* codigo) {
+    encontros::Cartao c;
+    char sorteado[16], hex[9];
+    if (!*codigo) sortear_codigo(sorteado), codigo = sorteado;
+    if (!nebulosa::ler_codigo(codigo, hex)) {
+        ESP_LOGW(TAG, "Codigo invalido: %s", codigo);
+        return;
+    }
+    c.dna = uint32_t(std::strtoul(hex, nullptr, 16));
+    c.arquetipo = uint8_t(c.dna % uint32_t(PACOTE.n_arquetipos));
+    chegou_cartao(c, 0xFA15A);
+}
+
 // true se o comando era das telas.
 bool comando_telas(const char* cmd, double agora) {
     using telas::Dir;
@@ -565,6 +634,16 @@ bool comando_telas(const char* cmd, double agora) {
     else if (e("silencioso")) mudar_ajuste(telas::Ajuste::Silencioso), redesenhar = true;
     else if (e("volume")) mudar_ajuste(telas::Ajuste::Volume), redesenhar = true;
     else if (e("toque")) mudar_ajuste(telas::Ajuste::Toque), redesenhar = true;
+    else if (e("encontros")) mudar_ajuste(telas::Ajuste::Encontros), redesenhar = true;
+    else if (e("encontrar")) encontrar_de_mentira("");
+    else if (std::strncmp(cmd, "encontrar ", 10) == 0) encontrar_de_mentira(cmd + 10);
+    else if (e("radio")) {
+        falar_radio = !falar_radio;
+        const radio::Conta k = radio::conta();
+        ESP_LOGI(TAG, "Radio %s | mandou %u (falhou %u) | ouviu %u cartoes, %u estranhos | contar cada um: %s | RAM interna %u KB",
+                 radio::ligado() ? "ligado" : "desligado", k.mandou, k.falhou, k.ouviu, k.estranhos, falar_radio ? "sim" : "nao",
+                 unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+    }
     else if (e("mesa")) mesa_teste = !mesa_teste;
     else if (e("hora")) hora::comando("");
     else if (std::strncmp(cmd, "hora ", 5) == 0) hora::comando(cmd + 5);
@@ -631,7 +710,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; encontros; encontrar <codigo>; radio; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -917,13 +996,26 @@ extern "C" void app_main(void) {
     // a tela recebe o quadro inteiro de uma vez enquanto o próximo é desenhado no outro. Mandar
     // faixa por faixa, enquanto desenha, deixava a tela meio quadro novo, meio velho por ~25 ms
     // (o "rasgo" quando o rosto mexe rápido).
-    // Duas memórias de faixa (uma por núcleo); se não couberem, faixas menores.
+    // Primeiro o que não encolhe: o rádio e a cena, que precisa de um pedaço inteiro.
+    esp_err_t e_nvs = nvs_flash_init();
+    if (e_nvs == ESP_ERR_NVS_NO_FREE_PAGES || e_nvs == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        nvs_flash_erase();  // memória num formato velho: começa limpa
+        e_nvs = nvs_flash_init();
+    }
+    if (e_nvs != ESP_OK) ESP_LOGW(TAG, "Memoria (nvs) nao iniciou: %s", esp_err_to_name(e_nvs));
+    if (!radio::iniciar(PACOTE.n_arquetipos)) ESP_LOGW(TAG, "Sem o radio: o resto funciona igual");
+    void* cena_mem = heap_caps_malloc(sizeof(nebulosa::Cena), MALLOC_CAP_INTERNAL);
+    anim_mem = heap_caps_malloc(sizeof(nebulosa::Animador), MALLOC_CAP_INTERNAL);
+    comp_mem = heap_caps_malloc(sizeof(Comportamento), MALLOC_CAP_INTERNAL);
+    // Duas memórias de faixa (uma por núcleo), do maior tamanho que ainda deixe SOBRA para as tarefas, os
+    // sensores e o rádio ligado.
+    constexpr size_t SOBRA = 48 * 1024;
     void* memoria = nullptr;
-    for (int f : {40, 24, 16, 8}) {
+    for (int f : {40, 24, 20, 16, 12, 8}) {
         const size_t b = desenho::Quadro::bytes_necessarios(w, f);
         memoria = heap_caps_malloc(b, MALLOC_CAP_INTERNAL);
         memoria_ajudante = heap_caps_malloc(b, MALLOC_CAP_INTERNAL);
-        if (memoria && memoria_ajudante) {
+        if (memoria && memoria_ajudante && heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >= SOBRA) {
             FAIXA = f;
             break;
         }
@@ -939,15 +1031,9 @@ extern "C" void app_main(void) {
     for (auto& e : envio)
         e = static_cast<uint16_t*>(
             heap_caps_aligned_alloc(64, w * h * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA));
-    void* cena_mem = heap_caps_malloc(sizeof(nebulosa::Cena), MALLOC_CAP_INTERNAL);
-    anim_mem = heap_caps_malloc(sizeof(nebulosa::Animador), MALLOC_CAP_INTERNAL);
-    comp_mem = heap_caps_malloc(sizeof(Comportamento), MALLOC_CAP_INTERNAL);
-    // os dois lugares do bichinho (~30 KB cada): RAM interna se couber, senão a PSRAM
-    for (auto& n : nascidos) {
-        void* m = heap_caps_malloc(sizeof(nebulosa::Nascido), MALLOC_CAP_INTERNAL);
-        if (!m) m = heap_caps_malloc(sizeof(nebulosa::Nascido), MALLOC_CAP_SPIRAM);
-        n = static_cast<nebulosa::Nascido*>(m);
-    }
+    // os dois lugares do bichinho (~30 KB cada), na PSRAM: a RAM interna é do rádio e do desenho
+    for (auto& n : nascidos)
+        n = static_cast<nebulosa::Nascido*>(heap_caps_malloc(sizeof(nebulosa::Nascido), MALLOC_CAP_SPIRAM));
     if (!memoria || !envio[0] || !envio[1] || !cena_mem || !anim_mem || !comp_mem || !nascidos[0] || !nascidos[1]) {
         ESP_LOGE(TAG, "Sem memoria para o desenho");
         return;
@@ -964,13 +1050,7 @@ extern "C" void app_main(void) {
     int arq_salvo = 0, ed_salvo = 0;
     bool lembrou = false;
     if (TESTE_NASCER_NO_BOOT) {
-        esp_err_t e = nvs_flash_init();
-        if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-            nvs_flash_erase();  // memória num formato velho: começa limpa
-            e = nvs_flash_init();
-        }
-        if (e != ESP_OK) ESP_LOGW(TAG, "Memoria (nvs) nao iniciou: %s", esp_err_to_name(e));
-        lembrou = e == ESP_OK && lembrar_bichinho(codigo_salvo, arq_salvo, ed_salvo) &&
+        lembrou = e_nvs == ESP_OK && lembrar_bichinho(codigo_salvo, arq_salvo, ed_salvo) &&
                   nascer(codigo_salvo, arq_salvo, ed_salvo);
         if (lembrou) ESP_LOGI(TAG, "Voltou o ultimo bichinho guardado");
     }
@@ -1028,7 +1108,7 @@ extern "C" void app_main(void) {
                           placa::shield().algum() ? " + shield" : "");
             telas::Sobre sobre;
             sobre.versao = versao;
-            sobre.silencioso = silencioso, sobre.volume = volume, sobre.toque = firmeza;
+            sobre.silencioso = silencioso, sobre.volume = volume, sobre.toque = firmeza, sobre.encontros = encontros_ligados;
             if (r) {
                 sobre.dias = hora::dias_desde(r->data);
                 const int64_t vida = hora::idade(r->data, hora::utc());
@@ -1127,6 +1207,7 @@ extern "C" void app_main(void) {
             ESP_LOGW(TAG, "Bateria no fim: dormindo");
             adormecer(0);
         }
+        cuidar_dos_encontros(agora);
         // A imagem passeia até 5 pontos em volta do lugar, 1 por vez: nenhuma borda fica parada no vidro.
         placa::deslocar(int(std::lround(5 * std::sin(agora * 6.2832 / 83))), int(std::lround(5 * std::sin(agora * 6.2832 / 59))));
         if (pedir_fundo && !nav.em_troca()) {
@@ -1179,6 +1260,7 @@ extern "C" void app_main(void) {
             const bool leve = agora < leve_ate;
             if ((leve || (agora - mexeram_em > cochila_s + DORME_S && !placa::no_computador())) && !audio::tocando()) {
                 // Contra a mesa o toque não vale: abre o olho de segundo em segundo para ver se desviraram.
+                radio::ligar(false);  // ele volta sozinho no próximo passo
                 const bool acordaram = placa::cochilar(mesa ? 1 : leve ? int(std::ceil(leve_ate - agora)) : 60, !mesa);
                 hora::conferir();
                 if (acordaram) engolir_toque = true;
@@ -1223,6 +1305,7 @@ extern "C" void app_main(void) {
         if (fim == telas::Navegador::Fim::Chegou && pedido.rosto >= 0) usar_rosto(pedido.rosto, agora);
         const bool carinho = dedo(agora);
         comp->entradas(carinho, agora);
+        contar_novidade(mexeram_em == agora || (tem_movimento && sensores::agitacao() > MEXEU_G), agora);
         if (nav.em_troca()) {
             // O swipe: o rosto congela na foto e as duas fotos deslizam coladas, na direção do dedo.
             if (!deslizando) {
