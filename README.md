@@ -10,7 +10,7 @@ O motor de rostos (Nebulosa) vive num repositório próprio: [lama-av/Nebulosa-m
 
 | Parte | Estado |
 | --- | --- |
-| `firmware/` | Etapas 1 a 3 aprovadas; 4 a 8 em teste, na dev240 e na Waveshare 1.46C (ver `HANDOFF.md`) |
+| `firmware/` | `2.0.0-etapa.12`, em teste na Waveshare 1.46C e na dev240: rosto, Constelação, encontros pelo rádio, jornada de passos e cristais (ver `HANDOFF.md` e `docs/relatorio-firmware-1612.md`) |
 | Web app e Worker | Repositório separado, a criar |
 | `tools/` | Planejado (script de bancada) |
 | `contracts/` | C1 (código do nativo) e C7 (registro de 32 bytes) prontos, com vetores; C2 a C6 planejados |
