@@ -593,6 +593,7 @@ void soltar_usb() {
 bool cochilar(int max_s, bool com_toque) {
     static int vezes = 0;
     static int64_t dormiu = 0, total = 0;
+    if (!usb_solto) vezes = 0, dormiu = total = 0;  // a tela acendeu desde o último: conta de novo
     esperar_envio();
     cochilando = true;  // o microfone e o movimento esperam: ninguém usa o I2C nem o som no meio
     xSemaphoreTake(uso_mic, portMAX_DELAY);
@@ -645,11 +646,8 @@ bool cochilar(int max_s, bool com_toque) {
     xSemaphoreGive(uso_mov);
     xSemaphoreGive(uso_mic);
     total += esp_timer_get_time() - ini;
-    if (acordaram || max_s >= 5) {
-        std::snprintf(relato_cochilo, sizeof(relato_cochilo), "Sono leve: dormiu %.1f de %.1f s, abriu o olho %d vezes; %s", dormiu / 1e6, total / 1e6, vezes,
-                 quem);
-        vezes = 0, dormiu = total = 0;
-    }
+    std::snprintf(relato_cochilo, sizeof(relato_cochilo), "Sono leve: dormiu %.1f de %.1f s, abriu o olho %d vezes; %s", dormiu / 1e6, total / 1e6, vezes,
+                  quem);
     return acordaram;
 }
 

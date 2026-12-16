@@ -4,24 +4,27 @@ namespace encontros {
 
 namespace {
 constexpr uint8_t MARCA[4] = {'A', 'B', '*', 1};
+constexpr uint8_t RESPONDA = 0x80;
 constexpr int32_t SEM_DIA = -1;
 int32_t dia_de(uint32_t utc, int fuso_s) { return utc ? int32_t((int64_t(utc) + fuso_s) / 86400) : SEM_DIA; }
 }  // namespace
 
-void escrever(const Cartao& c, uint8_t b[TAM_CARTAO]) {
+void escrever(const Cartao& c, uint8_t b[TAM_CARTAO], bool responda) {
     for (int i = 0; i < 4; i++) b[i] = MARCA[i], b[8 + i] = uint8_t(c.dna >> (8 * i));
-    b[4] = uint8_t(c.tipo);
+    b[4] = uint8_t(uint8_t(c.tipo) | (responda ? RESPONDA : 0));
     b[5] = c.linha;
     b[6] = c.pacote;
     b[7] = c.arquetipo;
 }
 
-bool ler(const uint8_t* b, size_t n, int n_arquetipos, Cartao& c) {
+bool ler(const uint8_t* b, size_t n, int n_arquetipos, Cartao& c, bool* responda) {
     if (n != TAM_CARTAO) return false;
     for (int i = 0; i < 4; i++)
         if (b[i] != MARCA[i]) return false;
-    if (b[4] > uint8_t(contratos::Tipo::Filho) || b[5] > 1 || b[6] != contratos::PACOTE_ED1 || b[7] >= n_arquetipos) return false;
-    c.tipo = contratos::Tipo(b[4]);
+    const uint8_t tipo = b[4] & uint8_t(~RESPONDA);
+    if (tipo > uint8_t(contratos::Tipo::Filho) || b[5] > 1 || b[6] != contratos::PACOTE_ED1 || b[7] >= n_arquetipos) return false;
+    c.tipo = contratos::Tipo(tipo);
+    if (responda) *responda = b[4] & RESPONDA;
     c.linha = b[5];
     c.pacote = b[6];
     c.arquetipo = b[7];

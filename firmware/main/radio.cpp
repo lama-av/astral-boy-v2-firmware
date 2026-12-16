@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "esp_event.h"
+#include "esp_timer.h"
 #include "esp_log.h"
 #include "esp_now.h"
 #include "esp_wifi.h"
@@ -21,7 +22,10 @@ constexpr uint8_t TODOS[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 QueueHandle_t fila = nullptr;
 bool pronto = false, ligado_ = false;
 int arquetipos = 0;
-std::atomic<unsigned> mandou{0}, falhou{0}, ouviu{0}, estranhos{0};
+std::atomic<unsigned> mandou{0}, falhou{0}, ouviu{0}, estranhos{0}, ois{0}, respostas{0};
+portMUX_TYPE trava = portMUX_INITIALIZER_UNLOCKED;
+uint8_t meu[encontros::TAM_CARTAO];
+bool tenho_meu = false;
 
 bool ok(esp_err_t e, const char* o_que) {
     if (e != ESP_OK) ESP_LOGW(TAG, "%s: %s", o_que, esp_err_to_name(e));
@@ -33,11 +37,20 @@ void recebeu(const esp_now_recv_info_t* de, const uint8_t* dados, int n) {
     Chegou c;
     c.e_recado = n > 0 && encontros::ler(dados, size_t(n), c.recado);
     if (!c.e_recado) {
-        if (n < 0 || !encontros::ler(dados, size_t(n), arquetipos, c.cartao)) {
+        bool responda = false;
+        if (n < 0 || !encontros::ler(dados, size_t(n), arquetipos, c.cartao, &responda)) {
             estranhos++;
             return;
         }
         ouviu++;
+        if (responda) {  // ele só escuta por um instante: responde daqui mesmo
+            uint8_t b[encontros::TAM_CARTAO];
+            portENTER_CRITICAL(&trava);
+            const bool tem = tenho_meu;
+            std::memcpy(b, meu, sizeof(b));
+            portEXIT_CRITICAL(&trava);
+            if (tem && esp_now_send(TODOS, b, sizeof(b)) == ESP_OK) respostas++;
+        }
     }
     c.origem = contratos::id_aparelho(de->src_addr);
     c.sinal = int8_t(de->rx_ctrl->rssi);
@@ -91,8 +104,32 @@ void mandar(const encontros::Recado& r) {
     if (ligado_) mandar(b, sizeof(b));
 }
 
+void meu_cartao(const encontros::Cartao& c) {
+    uint8_t b[encontros::TAM_CARTAO];
+    encontros::escrever(c, b);
+    portENTER_CRITICAL(&trava);
+    std::memcpy(meu, b, sizeof(b));
+    tenho_meu = true;
+    portEXIT_CRITICAL(&trava);
+}
+
+float oi(const encontros::Cartao& c) {
+    const int64_t t = esp_timer_get_time();
+    ligar(true);
+    if (!ligado_) return 0;
+    uint8_t b[encontros::TAM_CARTAO];
+    encontros::escrever(c, b, true);
+    for (int i = 0; i < 2; i++) {  // duas vezes, para o caso de outra conversa atropelar a primeira
+        mandar(b, sizeof(b));
+        vTaskDelay(pdMS_TO_TICKS(15));
+    }
+    ois++;
+    ligar(false);
+    return float(esp_timer_get_time() - t) / 1000;
+}
+
 bool proximo(Chegou& c) { return fila && xQueueReceive(fila, &c, 0) == pdTRUE; }
 
-Conta conta() { return {mandou, falhou, ouviu, estranhos}; }
+Conta conta() { return {mandou, falhou, ouviu, estranhos, ois, respostas}; }
 
 }  // namespace radio

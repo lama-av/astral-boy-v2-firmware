@@ -2,7 +2,16 @@
 
 Mais recente primeiro.
 
-## 2.0.0-etapa.10.2 — em teste (brincadeira entre dois toys)
+## 2.0.0-etapa.10.3 — em teste (encontro dormindo)
+
+- **Encontro no bolso:** dormindo, o toy liga o rádio por uns 50 ms a cada 10 s para dar um "oi" e, a cada 10 min, escuta por 13 s. Um toy acordado encontra um que dorme em uns 10 s; dois dormindo, em até 10 min. Não depende de os relógios estarem iguais.
+- Quem está escutando responde ao "oi" na hora, então os dois ficam sabendo.
+- **Correção:** depois de um sono leve no cabo, ele podia achar que tinham acabado de ligar a energia e "comer".
+- Comandos: `ronda <segundos>` encurta o tempo entre as escutas, para testar; `radio` conta os "ois" e as respostas.
+- Testado no PC (500 pares dormindo: o pior caso foi 571 s) e entre as duas placas: um dormindo e um acordado; os dois dormindo, com a ronda em 30 s (a dev240 não dorme de verdade, só segue o horário do rádio). Num dos testes a Waveshare acordou antes da hora e registrou um dedo na tela; não fui eu que toquei, então **falta o Raphael confirmar o acordar com toque**.
+- **Falta medir o consumo.** Pela conta, o rádio soma uns 3 mA em média ao sono. Dois toys que só passam um pelo outro, dormindo, podem não se encontrar.
+
+## 2.0.0-etapa.10.2 — aprovada pelo Raphael em 16/12/2026 (brincadeira entre dois toys)
 
 - **Brincadeira:** com dois toys encostados e os dois na tela do rosto, o amigo entra pela borda e eles brincam por 15 s, no mesmo tempo. São quatro: **pega-pega**, **espelho**, **dança** (só um alto-falante toca) e **troca de lugar**. Nunca repete a anterior.
 - **Tchau:** afastar no meio, trocar de tela ou perder o sinal encerra nos dois, e o amigo sai pela borda. Até o fim, os dois ficam felizes. Juntos na mesa, só brincam de novo depois de 5 min ou ao afastar e encostar.

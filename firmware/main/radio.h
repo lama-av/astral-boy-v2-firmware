@@ -14,6 +14,11 @@ bool ligado();
 void mandar(const encontros::Cartao& c);  // para todos os toys por perto
 void mandar(const encontros::Recado& r);
 
+// Dormindo: liga, dá um "oi" que pede resposta, ouve por um instante e desliga. Devolve quantos ms levou.
+float oi(const encontros::Cartao& c);
+// O cartão que o rádio manda sozinho, na hora, a quem pede resposta.
+void meu_cartao(const encontros::Cartao& c);
+
 struct Chegou {
     bool e_recado;  // da brincadeira; senão, um cartão
     encontros::Cartao cartao;
@@ -24,7 +29,7 @@ struct Chegou {
 bool proximo(Chegou& c);
 
 struct Conta {
-    unsigned mandou, falhou, ouviu, estranhos;
+    unsigned mandou, falhou, ouviu, estranhos, ois, respostas;
 };
 Conta conta();
 

@@ -1,10 +1,12 @@
 // Teste dos encontros: o cartão estelar, um reencontro por dia, o laço e a coleção quase cheia.
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <vector>
 
 #include "encontros.h"
+#include "ronda.h"
 
 using namespace encontros;
 using colecao::Colecao;
@@ -49,6 +51,36 @@ int main() {
     confere(ler(b, sizeof(b), 7, l) && l.dna == c.dna && l.linha == 1 && l.arquetipo == 6 && l.tipo == c.tipo, "cartao vai e volta igual");
     confere(!ler(b, sizeof(b) - 1, 7, l) && !ler(b, 0, 7, l), "recusa tamanho errado");
     confere(!ler(b, sizeof(b), 6, l), "recusa arquetipo que nao existe");
+    bool responda = true;
+    confere(ler(b, sizeof(b), 7, l, &responda) && !responda, "cartao comum nao pede resposta");
+    escrever(c, b, true);
+    confere(ler(b, sizeof(b), 7, l, &responda) && responda && l.tipo == c.tipo, "cartao de quem dorme pede resposta");
+    escrever(c, b);
+    {   // Dois toys dormindo, com começos e folgas sorteados: sempre se acham em até uma ronda.
+        double pior = 0, ligado = 0;
+        uint32_t s = 12345;
+        const auto sorte = [&] { return s = s * 1664525u + 1013904223u, double(s >> 8) / 16777216.; };
+        for (int n = 0; n < 500; n++) {
+            Ronda r[2];
+            double t[2] = {0, 40 * sorte()}, achou = -1;
+            const double inicio = t[1];
+            for (int i = 0; i < 2; i++) r[i].comecar(t[i], sorte());
+            while (achou < 0 && t[0] < 3000) {
+                const int i = t[0] <= t[1] ? 0 : 1;
+                if (r[i].escutando(t[i])) {
+                    t[i] += .05;
+                    continue;
+                }
+                const double f = r[i].falta(t[i]);
+                t[i] += f < 1 ? 1 : std::ceil(f);  // o sono é em segundos inteiros
+                if (r[i].hora_do_oi(t[i], sorte()) && t[i] > inicio && r[1 - i].escutando(t[i])) achou = t[i] - inicio;
+            }
+            pior = achou < 0 ? 1e9 : std::fmax(pior, achou);
+        }
+        (void)ligado;
+        std::printf("  dormindo, o pior caso foi %.0f s\n", pior);
+        confere(pior <= 640, "dois dormindo se acham em uma ronda");
+    }
     for (int i : {0, 3, 4, 5, 6}) {
         uint8_t x[TAM_CARTAO];
         std::memcpy(x, b, sizeof(x));

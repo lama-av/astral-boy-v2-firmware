@@ -64,6 +64,7 @@
 #include "pacote_teste.h"
 #include "placa.h"
 #include "radio.h"
+#include "ronda.h"
 #include "rosto.h"
 #include "sensores.h"
 #include "sorteio.h"
@@ -568,6 +569,9 @@ constexpr double PARADO_S = 5;      // parado este tempo e mexido de novo = pega
 constexpr double CARTAO_PERTO_S = .5;  // com alguém por perto, para saber logo se encostaram
 bool falar_radio = false;           // comando `radio`
 bool tela_acesa = true;
+encontros::Ronda ronda;             // os encontros dormindo
+bool radio_dorme = false;
+float oi_ms = 0;                    // quanto durou o último "oi"
 
 // O rosto do amigo na brincadeira. Nasce do cartão dele, como as cartas cinza, e nunca é guardado como rosto.
 struct Amigo {
@@ -620,14 +624,17 @@ void chegou_cartao(const encontros::Cartao& c, uint32_t origem) {
     redesenhar = true;
 }
 
+bool pode_encontrar() { return encontros_ligados && !comp->com_fome(); }  // bateria baixa: pausa
+
 // Todo passo, com a tela acesa ou apagada.
 void cuidar_dos_encontros(double agora) {
-    radio::ligar(encontros_ligados && !comp->com_fome());  // bateria baixa: pausa
+    radio::ligar(pode_encontrar() && !radio_dorme);
     static double prox = 0;
     const double cada = brinca.alguem_perto(agora) ? CARTAO_PERTO_S : CARTAO_S;
     if (prox > agora + cada * 1.25) prox = agora;
     if (encontros::Cartao c; radio::ligado() && agora >= prox && constelacao::cartao_de(*nascidos[atual], c)) {
         prox = agora + cada * (.75 + (esp_random() % 1000) / 2000.);
+        radio::meu_cartao(c);
         radio::mandar(c);
     }
     using Fase = encontros::Brincadeira::Fase;
@@ -659,6 +666,15 @@ void cuidar_dos_encontros(double agora) {
         if (falar_radio) ESP_LOGI(TAG, "Radio: ouviu %08lX a %d dBm", (unsigned long)c.origem, c.sinal);
         chegou_cartao(c.cartao, c.origem);
     }
+}
+
+double sorte() { return (esp_random() >> 8) / 16777216.; }
+
+// O "oi" de quem dorme. A resposta, se vier, espera na fila até o próximo passo.
+void dar_oi(double agora) {
+    encontros::Cartao c;
+    if (!pode_encontrar() || !ronda.hora_do_oi(agora, sorte()) || !constelacao::cartao_de(*nascidos[atual], c)) return;
+    oi_ms = radio::oi(c);
 }
 
 // Ao pegar o aparelho depois de um encontro, ele conta.
@@ -710,12 +726,17 @@ bool comando_telas(const char* cmd, double agora) {
             brinca.pedir(encontros::Jogo(n), agora);
         }
     }
+    else if (std::sscanf(cmd, "ronda %d", &n) == 1 && n >= 20) {
+        ronda.cada = n;
+        ESP_LOGI(TAG, "Ronda: dormindo, escuta a cada %d s (o normal e 600)", n);
+    }
     else if (e("radio")) {
         falar_radio = !falar_radio;
         const radio::Conta k = radio::conta();
         ESP_LOGI(TAG, "Radio %s | mandou %u (falhou %u) | ouviu %u cartoes, %u estranhos | contar cada um: %s | RAM interna %u KB",
                  radio::ligado() ? "ligado" : "desligado", k.mandou, k.falhou, k.ouviu, k.estranhos, falar_radio ? "sim" : "nao",
                  unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+        ESP_LOGI(TAG, "Radio dormindo: %u ois (o ultimo levou %.0f ms) | respondeu a %u", k.ois, oi_ms, k.respostas);
     }
     else if (e("mesa")) mesa_teste = !mesa_teste;
     else if (e("hora")) hora::comando("");
@@ -783,7 +804,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; encontros; encontrar <codigo>; brincar <0 a 3>; radio; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; encontros; encontrar <codigo>; brincar <0 a 3>; radio; ronda <segundos>; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -1313,7 +1334,7 @@ extern "C" void app_main(void) {
         if (boot || (mesa_antes && !mesa)) mexeram_em = agora;  // desvirar da mesa também acende
         mesa_antes = mesa;
         if (!apagada && (comp->dancando(agora) || (tem_movimento && sensores::agitacao() > MEXEU_G))) mexeram_em = agora;
-        if (int x, y; apagada && !mesa && placa::toque(x, y)) mexeram_em = agora, engolir_toque = true;
+        if (int x, y; apagada && !mesa && placa::toque(x, y)) mexeram_em = agora, leve_ate = -1, engolir_toque = true;
         const bool cochilo = (agora < leve_ate || agora - mexeram_em > cochila_s) && !nav.em_troca();
         if (const bool apagar = mesa || cochilo; apagar != apagada) {
             apagada = apagar;
@@ -1335,15 +1356,25 @@ extern "C" void app_main(void) {
         if (apagada) {
             const bool leve = agora < leve_ate;
             if ((leve || (agora - mexeram_em > cochila_s + DORME_S && !placa::no_computador())) && !audio::tocando()) {
+                ronda.comecar(agora, sorte());
+                radio_dorme = !pode_encontrar() || !ronda.escutando(agora);
+            } else {
+                ronda.parar();
+                radio_dorme = false;
+            }
+            if (radio_dorme) {
                 // Contra a mesa o toque não vale: abre o olho de segundo em segundo para ver se desviraram.
-                radio::ligar(false);  // ele volta sozinho no próximo passo
-                const bool acordaram = placa::cochilar(mesa ? 1 : leve ? int(std::ceil(leve_ate - agora)) : 60, !mesa);
+                radio::ligar(false);
+                const double ate = std::min(leve ? leve_ate - agora : 60., pode_encontrar() ? ronda.falta(agora) : 60.);
+                const bool acordaram = placa::cochilar(mesa ? 1 : std::max(1, int(std::ceil(ate))), !mesa);
+                if (!acordaram) dar_oi(audio::agora());
                 hora::conferir();
                 if (acordaram) engolir_toque = true;
                 if (acordaram || (leve && audio::agora() >= leve_ate)) mexeram_em = audio::agora(), leve_ate = -1;
-                if (acordaram || leve) prox_bateria = audio::agora() + 5;  // o USB leva um instante para voltar
+                if (acordaram) prox_bateria = audio::agora() + 5;
                 if (mesa) vTaskDelay(pdMS_TO_TICKS(150));
             }
+            if (leve) prox_bateria = audio::agora() + 5;  // o USB leva um instante para voltar: não é alguém ligando o cabo
             for (audio::Ouvido o; audio::proximo(o);) {
             }
             for (movimento::Gesto g; sensores::proximo(g);) {
@@ -1351,6 +1382,8 @@ extern "C" void app_main(void) {
             vTaskDelay(pdMS_TO_TICKS(50));
             continue;
         }
+        ronda.parar();
+        radio_dorme = false;
         for (audio::Ouvido o; audio::proximo(o);) {
             if (brinca.na_tela()) continue;  // a música é da brincadeira
             if (o.tipo == ouvidos::Ouviu::Susto)

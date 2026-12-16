@@ -1,4 +1,4 @@
-﻿COMANDOS DO TOY (versão 2.0.0-etapa.10.2)
+﻿COMANDOS DO TOY (versão 2.0.0-etapa.10.3)
 
 COMO USAR
   1. Ligue o toy no USB e feche o monitor serial do VS Code.
@@ -90,6 +90,8 @@ ENCONTROS (um toy conhecendo o outro)
   encontros             [liga/desliga] encontros automáticos (fica guardado)
   radio                 mostra se o rádio está ligado, quantos cartões mandou e ouviu,
                         e [liga/desliga] avisar cada cartão que chega
+  ronda <segundos>      dormindo, de quanto em quanto tempo ele escuta os outros.
+                        O normal é 600; volta ao normal ao reiniciar. Exemplo: ronda 30
   encontrar             finge que encontrou um toy qualquer. Atenção: a carta cinza
                         fica guardada na Constelação, e ainda não dá para apagar
   encontrar <código>    o mesmo, com esse bichinho. Exemplo: encontrar AB-3F9C-21E7-P

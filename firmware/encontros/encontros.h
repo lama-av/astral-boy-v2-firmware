@@ -19,11 +19,12 @@ struct Cartao {
     uint32_t dna = 0;
 };
 
+// O bit alto do tipo = "estou dormindo, me responda já".
 // "AB*", versão 1, tipo, linha, pacote, arquétipo, DNA (little-endian). Quem mandou é o MAC do rádio.
 inline constexpr size_t TAM_CARTAO = 12;
-void escrever(const Cartao& c, uint8_t bytes[TAM_CARTAO]);
+void escrever(const Cartao& c, uint8_t bytes[TAM_CARTAO], bool responda = false);
 // false (e `c` intacto) se não for um cartão que este firmware saiba desenhar.
-bool ler(const uint8_t* bytes, size_t n, int n_arquetipos, Cartao& c);
+bool ler(const uint8_t* bytes, size_t n, int n_arquetipos, Cartao& c, bool* responda = nullptr);
 
 // O laço sobe com os reencontros.
 inline constexpr int AMIGO = 5, MELHOR_AMIGO = 20;
