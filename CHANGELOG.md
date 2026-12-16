@@ -2,6 +2,13 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.9.12 — em teste (festa dos marcos)
+
+- Aos 7, 30 e 100 dias o bichinho faz uma festa de 6 s: feliz, balançando, com a musiquinha e estrelas em volta do rosto. Quanto maior o marco, mais estrelas; nos 100 dias a borda também se acende. No silencioso, sem som.
+- Cada marco é comemorado uma vez por bichinho, com ele na tela do Rosto. Se o dia chegar com o toy dormindo ou em outra tela, a festa espera. Se passou mais de um marco, vale o maior.
+- Comandos: `marco 7`, `marco 30`, `marco 100` mostram a festa; `marco limpar` esquece as que já foram feitas.
+- Testado no PC e, na Waveshare pelo monitor serial: as festas pelo comando, e a de 7 dias saindo sozinha com o relógio adiantado, sem repetir depois de reiniciar. **Falta** o Raphael ver na tela. A dev240 compilou, mas não foi gravada.
+
 ## 2.0.0-etapa.9.11 — em teste (fome, comendo, marcos no Diário)
 
 - **Fome:** abaixo de 20% de bateria, a cara de base vira `faminto`, e volta ao normal em 25% ou ao carregar. Não é punição: o humor não cai e ele continua reagindo a tudo.

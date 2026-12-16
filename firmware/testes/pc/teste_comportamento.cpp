@@ -216,6 +216,16 @@ int main() {
         confere(m.rosto() != come || !tem, "acabou de comer", m.rosto());
     }
     {
+        std::printf("marco\n");
+        Mundo m;
+        m.anda(1);
+        m.c.evento(Evento::Marco, m.agora);
+        m.anda(1);
+        confere(m.rosto() == "feliz" && m.anim.dancando(), "marco: festa, feliz e balancando", m.rosto());
+        m.anda(Comportamento::FESTA);
+        confere(!m.anim.dancando(), "a festa acaba", m.rosto());
+    }
+    {
         std::printf("pose fixa (comando pose)\n");
         Mundo m;
         m.anda(1);

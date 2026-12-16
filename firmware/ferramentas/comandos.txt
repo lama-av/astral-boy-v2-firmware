@@ -1,4 +1,4 @@
-﻿COMANDOS DO TOY (versão 2.0.0-etapa.9.11)
+﻿COMANDOS DO TOY (versão 2.0.0-etapa.9.12)
 
 COMO USAR
   1. Ligue o toy no USB e feche o monitor serial do VS Code.
@@ -34,6 +34,8 @@ CARINHO E REAÇÕES
   ociosa                faz uma animação de quem está à toa
                         (olha em volta, boceja ou cantarola)
   dancar                dança
+  marco 7               mostra a festa de 7 dias de vida (também vale 30 e 100)
+  marco limpar          esquece as festas já feitas, para testar de novo
 
 
 ROSTOS

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "comum.h"
+#include "festa.h"
 #include "pacote_teste.h"
 #include "telas.h"
 
@@ -264,12 +265,7 @@ int main(int argc, char** argv) {
     constexpr int COL = 5, LIN = 4;
     std::vector<uint8_t> folha(size_t(W) * COL * W * LIN * 3);
     int k = 0;
-    auto guardar = [&](const Papel& p, const char* o_que) {
-        std::vector<uint16_t> img = desenhar(p.lista(), p.fundo());
-        pintor.colar(img.data());
-        char t[100];
-        std::snprintf(t, sizeof(t), "%s: nada estoura nem sai do vidro (alcance %.0f de 206)", o_que, p.alcance());
-        conferir(!p.estourou() && p.alcance() <= 207.f, t);
+    auto colar_na_folha = [&](const std::vector<uint16_t>& img) {
         for (int y = 0; y < W; y++)
             for (int x = 0; x < W; x++) {
                 const uint16_t v = destrocar(img[size_t(y) * W + x]);
@@ -279,6 +275,20 @@ int main(int argc, char** argv) {
                 d[2] = uint8_t((v & 31) * 255 / 31);
             }
         k++;
+    };
+    auto guardar = [&](const Papel& p, const char* o_que) {
+        std::vector<uint16_t> img = desenhar(p.lista(), p.fundo());
+        pintor.colar(img.data());
+        char t[100];
+        std::snprintf(t, sizeof(t), "%s: nada estoura nem sai do vidro (alcance %.0f de 206)", o_que, p.alcance());
+        conferir(!p.estourou() && p.alcance() <= 207.f, t);
+        colar_na_folha(img);
+    };
+    auto com_festa = [&](int marco, float t) {
+        const nebulosa::Cena* r = pintor.rosto_de(*c.em(3));
+        std::vector<uint16_t> img = desenhar(r->lista(), r->fundo);
+        festa(img.data(), W, t, marco);
+        colar_na_folha(img);
     };
     // card >= 0: o card; senão o mapa com a câmera `andou` casas para a direita do foco
     auto com_rostos = [&](int foco, int card, float andou = 0) -> const Papel& {
@@ -329,6 +339,22 @@ int main(int argc, char** argv) {
     guardar(pintor.relogio(nasc.b.fundo, &quando), "relogio");
     guardar(pintor.relogio({250, 250, 250}, &quando), "relogio claro");
     guardar(pintor.relogio(nasc.b.fundo, nullptr), "relogio sem hora");
+    com_festa(7, 2.5f);
+    com_festa(30, 3);
+    com_festa(100, 3.5f);
+    {
+        Festas f = {};
+        conferir(marco_de(6) == 0 && marco_de(7) == 7 && marco_de(29) == 7 && marco_de(30) == 30 && marco_de(400) == 100, "marcos: 7, 30 e 100");
+        conferir(!f.fazer(1, 0) && f.fazer(1, 7) && !f.fazer(1, 7), "festa: uma vez por marco");
+        conferir(f.fazer(2, 7) && f.fazer(1, 30) && !f.fazer(1, 7) && !f.fazer(1, 30), "festa: cada bichinho tem a sua");
+        for (uint32_t d = 10; d < 100; d++) f.fazer(d, 100);
+        conferir(!f.fazer(99, 100) && f.fazer(1, 30), "festa: a lista cheia troca os mais antigos");
+        std::vector<uint16_t> so(size_t(W) * W + 1, 0x1234), antes = so;
+        festa(so.data(), W, -1, 100), festa(so.data(), W, float(FESTA_S), 100);
+        conferir(so == antes, "festa: antes e depois, nada muda");
+        for (float t = 0; t < FESTA_S; t += .05f) festa(so.data(), W, t, 100);
+        conferir(so != antes && so.back() == 0x1234, "festa: desenha so dentro do quadro");
+    }
     teste::salvar_png(pasta + "/saida/telas.png", folha.data(), W * COL, W * LIN);
     std::printf("%s (%d falhas)\n", falhas ? "FALHOU" : "PASSOU", falhas);
     return falhas ? 1 : 0;

@@ -25,6 +25,7 @@ const char* nome(Evento e) {
         case Evento::Queda: return "queda";
         case Evento::Virado: return "virado";
         case Evento::Plugou: return "plugou";
+        case Evento::Marco: return "marco";
     }
     return "?";
 }
@@ -207,6 +208,13 @@ void Comportamento::evento(Evento e, double agora) {
         case Evento::Virado: {  // confuso; a pose `confuso` ainda não existe, então usa curioso
             interagiu(agora);
             reagir(p_curioso_, 1.4, agora, "Ha? Ta tudo de cabeca para baixo...");
+            break;
+        }
+        case Evento::Marco: {  // ninguém precisou aparecer: não conta como interação
+            reagir(p_feliz_, FESTA, agora, "Festa! Mais um marco!");
+            tocar(sons::Som::Jingle);
+            ociosa_ = Ociosa::Cantarolar;  // balança, feliz
+            ociosa_em_ = agora;
             break;
         }
         case Evento::Plugou: {

@@ -27,6 +27,7 @@ enum class Evento {
     Queda,     // acelerômetro: caiu (queda livre)
     Virado,    // acelerômetro: de cabeça para baixo por 1 s (fica confuso)
     Plugou,    // ligaram na energia: come um pouco
+    Marco,     // fez 7, 30 ou 100 dias: festa
 };
 
 const char* nome(Evento e);
@@ -95,6 +96,7 @@ public:
     // Números das regras (públicos para o teste no PC conferir).
     static constexpr double SOZINHO_ATE_SAUDADE = 3 * 3600.0;  // v1: 3 h sem ninguém
     static constexpr float SEGURAR = 0.6f;  // soltar antes disso = cutucada; segurar = carinho
+    static constexpr double FESTA = 6.0;     // s de festa num marco
     static constexpr double COMENDO = 12.0;  // s comendo ao ligar na energia
     static constexpr int CARINHO_DEMAIS = 5;      // v1: 5 carinhos em 40 s = "chega!"
     static constexpr double CARINHO_JANELA = 40.0;

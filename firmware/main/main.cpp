@@ -49,6 +49,7 @@
 #include "esp_random.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "festa.h"
 #include "fisica.h"
 #include "hora.h"
 #include "hora_conta.h"
@@ -300,6 +301,46 @@ void mostrar_idade() {
     else ESP_LOGI(TAG, "Idade: %d dias, %02d:%02d:%02d (%lld s)", int(s / 86400), int(s / 3600 % 24), int(s / 60 % 60), int(s % 60), (long long)s);
 }
 
+// A festa dos marcos. O que já foi comemorado fica na flash.
+telas::Festas festas = {};
+double festa_em = -1;
+int festa_marco = 0;
+
+void lembrar_festas() {
+    nvs_handle_t h;
+    if (nvs_open("festas", NVS_READONLY, &h) != ESP_OK) return;
+    size_t n = sizeof(festas);
+    if (nvs_get_blob(h, "feitas", &festas, &n) != ESP_OK || n != sizeof(festas)) festas = {};
+    nvs_close(h);
+}
+
+void guardar_festas() {
+    placa::esperar_envio();  // gravar na flash para os dois núcleos por um instante
+    nvs_handle_t h;
+    if (nvs_open("festas", NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_set_blob(h, "feitas", &festas, sizeof(festas)) != ESP_OK || nvs_commit(h) != ESP_OK)
+        ESP_LOGW(TAG, "Nao guardou a festa");
+    nvs_close(h);
+}
+
+void fazer_festa(int marco, double agora) {
+    ESP_LOGI(TAG, "Festa dos %d dias", marco);
+    festa_em = agora;
+    festa_marco = marco;
+    comp->evento(Evento::Marco, agora);
+}
+
+// O bichinho da tela chegou a um marco que ainda não comemorou?
+void ver_marco(double agora) {
+    const colecao::Colecao* c = constelacao::minha_colecao();
+    const contratos::Registro* r = c ? c->em(constelacao::vaga_de(*nascidos[atual])) : nullptr;
+    const int64_t s = r ? hora::idade(r->data, hora::utc()) : -1;
+    const int marco = s < 0 ? 0 : telas::marco_de(s / 86400);
+    if (!marco || !festas.fazer(r->dna, marco)) return;
+    guardar_festas();
+    fazer_festa(marco, agora);
+}
+
 const colecao::Colecao* colecao_na_tela() {
     return mostrar_teste ? constelacao::colecao_de_teste() : constelacao::minha_colecao();
 }
@@ -512,6 +553,15 @@ bool comando_telas(const char* cmd, double agora) {
         ESP_LOGI(TAG, "I2C respondeu:%s", t);
     }
     else if (e("idade")) mostrar_idade();
+    else if (e("marco limpar")) {
+        festas = {};
+        guardar_festas();
+        ESP_LOGI(TAG, "Nenhuma festa foi feita ainda");
+    }
+    else if (std::sscanf(cmd, "marco %d", &n) == 1 && telas::marco_de(n) == n && n) {
+        nav.ir(Tela::Rosto, agora);
+        fazer_festa(n, agora);
+    }
     else if (std::sscanf(cmd, "leve %d", &n) == 1 && n > 0) leve_ate = agora + n;
     else if (e("leve")) ESP_LOGI(TAG, "%s", placa::ultimo_cochilo());
     else if (e("dormir")) adormecer(0);
@@ -550,7 +600,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; mesa; perifericos; idade; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -901,6 +951,7 @@ extern "C" void app_main(void) {
     hora::iniciar();
     placa::ao_desligar([] { hora::gravar(); });
     constelacao::iniciar();
+    lembrar_festas();
     ESP_LOGI(TAG, "RAM interna livre com a colecao: %u KB", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
     iniciar_telas();
     ajuda();
@@ -1218,8 +1269,17 @@ extern "C" void app_main(void) {
             const bool fez = pintor->preparar_um() != telas::Pintor::Feito::Nada;
             prox_antecipar = t0 + (fez ? 400000 : 1000000);
         }
+        static double prox_marco = 5;
+        if (agora >= prox_marco) {
+            prox_marco = agora + 1;
+            ver_marco(agora);
+        }
         const int64_t t1 = esp_timer_get_time();
         desenhar(cena->lista(), cena->fundo, envio[quadro_envio]);
+        if (festa_em >= 0) {
+            telas::festa(envio[quadro_envio], w, float(agora - festa_em), festa_marco);
+            if (agora - festa_em >= telas::FESTA_S) festa_em = -1;
+        }
         const int64_t te = esp_timer_get_time();
         enviar();
         const int64_t espera = esp_timer_get_time() - te;
