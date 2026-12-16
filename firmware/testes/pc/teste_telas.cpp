@@ -262,7 +262,7 @@ int main(int argc, char** argv) {
     static Pintor pintor(P, W, [](size_t n) { return std::malloc(n); });
     conferir(pintor.pronto(), "memoria");
 
-    constexpr int COL = 5, LIN = 4;
+    constexpr int COL = 5, LIN = 5;
     std::vector<uint8_t> folha(size_t(W) * COL * W * LIN * 3);
     int k = 0;
     auto colar_na_folha = [&](const std::vector<uint16_t>& img) {
@@ -294,7 +294,7 @@ int main(int argc, char** argv) {
     auto com_rostos = [&](int foco, int card, float andou = 0) -> const Papel& {
         const Celula m = celula(foco);
         const auto fazer = [&]() -> const Papel& {
-            return card >= 0 ? pintor.card(&c, card) : pintor.constelacao(&c, foco, {float(m.q) + andou, float(m.r)});
+            return card >= 0 ? pintor.card(&c, card, "16 dez 2026") : pintor.constelacao(&c, foco, {float(m.q) + andou, float(m.r)});
         };
         fazer();
         while (pintor.preparar_um() != Pintor::Feito::Nada) {
@@ -321,12 +321,20 @@ int main(int argc, char** argv) {
     guardar(com_rostos(0, 3), "card de outro meu");
     guardar(com_rostos(0, 4), "card de amigo");
     guardar(pintor.constelacao(&vazia, 0, {}), "constelacao vazia");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Dados, V), "eu: dados");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Diario, V, 12, false, 12), "eu: diario");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Diario, V, 100, false, 100), "eu: diario aos 100 dias");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Dono, V), "eu: dono");
-    guardar(pintor.eu(nasc, c.em(0), Parte::Ajustes, V, -1, true), "eu: ajustes");
-    conferir(no_silencioso(206, 118) && !no_silencioso(206, 160), "toque no silencioso"); 
+    Sobre so, so100;
+    so.versao = so100.versao = V;
+    so.dias = so.dias_vida = 12;
+    so100.dias = so100.dias_vida = 100;
+    so100.silencioso = true, so100.volume = 5, so100.toque = 2;
+    guardar(pintor.eu(nasc, c.em(0), Parte::Dados, so), "eu: dados");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Diario, so), "eu: diario");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Diario, so100), "eu: diario aos 100 dias");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Dono, so), "eu: dono");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Ajustes, so), "eu: ajustes");
+    guardar(pintor.eu(nasc, c.em(0), Parte::Ajustes, so100), "eu: ajustes em silencio");
+    conferir(ajuste_em(206, 122) == Ajuste::Silencioso && ajuste_em(300, 180) == Ajuste::Volume &&
+             ajuste_em(120, 240) == Ajuste::Toque, "toque em cada ajuste");
+    conferir(ajuste_em(206, 70) == Ajuste::N && ajuste_em(206, 290) == Ajuste::N && ajuste_em(20, 122) == Ajuste::N, "toque fora dos ajustes");
     {
         static Papel p;
         p.limpar({0, 0, 0});

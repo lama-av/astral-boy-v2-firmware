@@ -1,4 +1,4 @@
-﻿COMANDOS DO TOY (versão 2.0.0-etapa.9.12)
+﻿COMANDOS DO TOY (versão 2.0.0-etapa.9.13)
 
 COMO USAR
   1. Ligue o toy no USB e feche o monitor serial do VS Code.
@@ -79,6 +79,9 @@ SONS E MICROFONE
   som carinho
   som danca
   silencioso            [liga/desliga] modo silencioso (fica guardado ao desligar)
+  volume                passa para o próximo volume, de 1 a 5, e depois volta ao 1
+  toque                 passa para o próximo: leve, normal ou firme. É o tempo de
+                        dedo parado que vira carinho
   ouvidos               [liga/desliga] mostra o que o microfone mede, a cada 10 s
   testar ouvidos        toca uma música, e ele deve ouvir e dançar
 

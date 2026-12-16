@@ -2,6 +2,14 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.9.13 — em teste (telas: Ajustes, Dados e card)
+
+- **Ajustes:** além do silencioso (agora uma chavinha), funcionam o **volume** (5 níveis, com um som de amostra) e o **toque** (Leve, Normal ou Firme: quanto tempo de dedo parado vira carinho, 0,4, 0,6 ou 0,9 s). Ficam guardados ao desligar. Mexer no volume tira do silencioso. Encontros e Wi-Fi aparecem apagados, porque ainda não existem; a vibração saiu da lista até haver o shield.
+- **Dados:** ganhou a fase (Filhote, Jovem, Adulto), os dias de vida e a raridade em cinco pontos.
+- **Card da Constelação:** ganhou a data, "Nasceu 16 dez 2026" nos seus e "Desde..." nos amigos. "Elétrico" com acento.
+- Comandos: `volume` e `toque`, um passo por vez.
+- Testado no PC (desenho das telas e área de toque de cada ajuste) e, na Waveshare pelo monitor serial: os três ajustes mudam, volume e toque continuam depois de reiniciar, e as telas abrem. **Falta** o Raphael ver as telas, tocar nos ajustes com o dedo e ouvir os volumes. A dev240 compilou, mas não foi gravada.
+
 ## 2.0.0-etapa.9.12 — em teste (festa dos marcos)
 
 - Aos 7, 30 e 100 dias o bichinho faz uma festa de 6 s: feliz, balançando, com a musiquinha e estrelas em volta do rosto. Quanto maior o marco, mais estrelas; nos 100 dias a borda também se acende. No silencioso, sem som.

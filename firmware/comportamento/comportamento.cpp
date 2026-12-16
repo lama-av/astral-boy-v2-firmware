@@ -266,7 +266,7 @@ void Comportamento::entradas(bool toque, double agora) {
         toque_.desde = agora;
         toque_.segurou = false;
     }
-    if (toque && !toque_.segurou && agora - toque_.desde >= SEGURAR) {
+    if (toque && !toque_.segurou && agora - toque_.desde >= segurar_) {
         toque_.segurou = true;
         evento(Evento::Carinho, agora);
     }

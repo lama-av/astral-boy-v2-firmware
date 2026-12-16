@@ -24,6 +24,8 @@ double agora();
 void tocar(sons::Som s);
 // O alto-falante está tocando (ou acabou de tocar: a fila ainda está saindo).
 bool tocando();
+// Volume geral: 1 = o mais alto sem distorcer.
+void volume(float v);
 
 // Próximo aviso dos ouvidos. Devolve false se não tem nenhum.
 bool proximo(Ouvido& o);

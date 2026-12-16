@@ -42,6 +42,8 @@ public:
     // Estado do toque neste quadro (true = encostando). Reconhece cutucada e carinho.
     // `agora` em segundos desde que ligou.
     void entradas(bool toque, double agora);
+    // Quanto tempo de dedo parado vira carinho (Eu -> Ajustes -> Toque).
+    void segurar_para_carinho(float s) { segurar_ = s; }
 
     // Um evento direto (comandos seriais, ouvidos, acelerômetro).
     void evento(Evento e, double agora);
@@ -118,6 +120,7 @@ private:
     Aviso aviso_;
     Tocar tocar_ = nullptr;
     bool silencioso_ = false;
+    float segurar_ = SEGURAR;
     uint32_t sorteio_;
 
     // poses usadas (procuradas pelo id uma vez)

@@ -23,8 +23,20 @@ int posicao_da_vaga(const colecao::Colecao& c, int vaga);
 int lugar_em(float x, float y);
 // (x, y) está no "Usar rosto" do card?
 bool no_usar_rosto(float x, float y);
-// (x, y) está no "Silencioso" dos Ajustes?
-bool no_silencioso(float x, float y);
+// O que dá para mudar em Eu -> Ajustes, e em qual deles (x, y) está; N = nenhum.
+enum class Ajuste : uint8_t { Silencioso, Volume, Toque, N };
+Ajuste ajuste_em(float x, float y);
+inline constexpr int VOLUMES = 5, TOQUES = 3;
+
+// O que a tela Eu mostra além do bichinho.
+struct Sobre {
+    const char* versao = "";
+    int dias = -1;        // de calendário desde o nascimento; -1 = não se sabe
+    int dias_vida = -1;   // dias inteiros de vida, para a fase e os marcos
+    bool silencioso = false;
+    int volume = 3;       // 1 a VOLUMES
+    int toque = 1;        // 0 = leve, 1 = normal, 2 = firme
+};
 
 class Pintor {
 public:
@@ -34,12 +46,10 @@ public:
 
     // O mapa visto pela câmera, com o rosto `foco` (o índice) no centro quando ela está parada.
     const Papel& constelacao(const colecao::Colecao* c, int foco, Navegador::Camera camera);
-    const Papel& card(const colecao::Colecao* c, int vaga);
+    // `data` = o dia em que nasceu ou se conheceram, já em texto; vazio = não se sabe.
+    const Papel& card(const colecao::Colecao* c, int vaga, const char* data = "");
     // reg = o registro do bichinho da tela, se ele está guardado na coleção; senão, nullptr.
-    // `dias` = de calendário, para o texto; `marcos_dias` = dias inteiros de vida, para os marcos.
-    const Papel& eu(const nebulosa::Nascido& n, const contratos::Registro* reg, Parte parte, const char* versao,
-                    int dias = -1,  // de vida; -1 = não se sabe
-                    bool silencioso = false, int marcos_dias = -1);
+    const Papel& eu(const nebulosa::Nascido& n, const contratos::Registro* reg, Parte parte, const Sobre& sobre);
     // A hora e o dia, na cor do bichinho; nullptr = o toy não sabe a hora.
     const Papel& relogio(desenho::Cor fundo, const tm* d);
     // O rosto inteiro de um bichinho guardado, parado. nullptr se ele não nasce.

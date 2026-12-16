@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <new>
 
 namespace telas {
@@ -15,7 +16,8 @@ namespace {
 constexpr float C = 206.f, PI = 3.14159265f;
 // O mapa: diâmetro do rosto no centro e dos vizinhos, e a distância entre eles.
 constexpr float D_MINI = 136.f, D_VIZINHO = 88.f, PASSO_MAPA = 130.f;
-constexpr float D_GRANDE = 184.f, Y_GRANDE = 130.f, Y_USAR = 362.f, Y_SILENCIO = 118.f;
+constexpr float D_GRANDE = 184.f, Y_GRANDE = 130.f, Y_USAR = 366.f;
+constexpr float Y_AJUSTE = 122.f, PASSO_AJUSTE = 58.f;
 
 constexpr Cor PRETO{0, 0, 0}, BRANCO{255, 255, 255}, CINZA{150, 156, 175}, ESTRELA{120, 130, 170};
 constexpr Cor DESTAQUE{255, 214, 102}, VAZIO{28, 31, 44};
@@ -45,6 +47,21 @@ const char* nome_tipo(Tipo t) {
         case Tipo::Amigo: return "Amigo";
     }
     return "";
+}
+
+// O id do pacote não tem acento.
+const char* nome_arquetipo(const char* id) { return std::strcmp(id, "eletrico") == 0 ? "Elétrico" : id; }
+
+// Fases de docs/ux/toy.md: filhote até o dia 7, jovem até o 30, depois adulto.
+const char* nome_fase(int dias_vida) { return dias_vida < 7 ? "Filhote" : dias_vida < 30 ? "Jovem" : "Adulto"; }
+
+// A raridade em cinco pontos.
+void pontos_nivel(Papel& p, int nivel, float y, Cor cor) {
+    for (int i = 0; i < 5; i++) {
+        const float x = C + 22.f * float(i - 2);
+        if (i <= nivel) p.disco(x, y, 6, cor);
+        else p.anel(x, y, 5, 2, cor, .5f);
+    }
 }
 
 // Texto centralizado que cabe em `max` de largura: encolhe a letra se precisar.
@@ -80,7 +97,10 @@ int lugar_em(float px, float py) {
 
 bool no_usar_rosto(float x, float y) { return std::fabs(x - C) < 120 && std::fabs(y - Y_USAR) < 28; }
 
-bool no_silencioso(float x, float y) { return std::fabs(x - C) < 150 && std::fabs(y - Y_SILENCIO) < 28; }
+Ajuste ajuste_em(float x, float y) {
+    const int k = int(std::floor((y - Y_AJUSTE) / PASSO_AJUSTE + .5f));
+    return std::fabs(x - C) < 165 && k >= 0 && k < int(Ajuste::N) ? Ajuste(k) : Ajuste::N;
+}
 
 // ---- Pintor ----
 
@@ -231,7 +251,7 @@ void Pintor::colar(uint16_t* quadro, int de, int ate) const {
     for (int i = 0; i < n_postos_; i++) por(mini_[postos_[i].mini], postos_[i].x, postos_[i].y, postos_[i].d);
 }
 
-const Papel& Pintor::card(const colecao::Colecao* c, int vaga) {
+const Papel& Pintor::card(const colecao::Colecao* c, int vaga, const char* data) {
     Papel& p = *papel_;
     p.limpar(PRETO);
     n_postos_ = 0;
@@ -245,12 +265,20 @@ const Papel& Pintor::card(const colecao::Colecao* c, int vaga) {
     p.disco(C, Y_GRANDE, D_GRANDE / 2, VAZIO);
     p.anel(C, Y_GRANDE, D_GRANDE / 2 + 5, 4, ativo ? DESTAQUE : meu ? ESTRELA : CINZA);
     contratos::codigo_do_dna(r->dna, t);
-    texto_que_cabe(p, t, 258, 24, 290, BRANCO);
+    texto_que_cabe(p, t, 252, 24, 290, BRANCO);
     if (r->arquetipo < pacote_.n_arquetipos)
-        texto_que_cabe(p, pacote_.arquetipos[r->arquetipo].id, 294, 17, 250, CINZA);
+        texto_que_cabe(p, nome_arquetipo(pacote_.arquetipos[r->arquetipo].id), 283, 16, 250, CINZA);
     const char* nivel = grande_.feita ? nome_nivel(grande_.nivel) : "";
     std::snprintf(t, sizeof(t), "%s%s%s", nome_tipo(r->tipo), *nivel ? " - " : "", nivel);
-    texto_que_cabe(p, t, 324, 17, 240, CINZA);
+    texto_que_cabe(p, t, 308, 16, 240, CINZA);
+    if (*data) {
+        std::snprintf(t, sizeof(t), "%s %s", r->tipo == Tipo::Amigo ? "Desde" : "Nasceu", data);
+        if (r->tipo == Tipo::Amigo && r->contador) {
+            const size_t n = std::strlen(t);
+            std::snprintf(t + n, sizeof(t) - n, " - %d vezes", int(r->contador) + 1);
+        }
+        texto_que_cabe(p, t, 333, 14, 250, CINZA, .8f);
+    }
     if (ativo) p.texto("Ativo", C, Y_USAR, 18, DESTAQUE);
     else if (meu) p.texto("Usar rosto", C, Y_USAR, 18, BRANCO);
     return p;
@@ -306,8 +334,7 @@ const Papel& Pintor::relogio(Cor fundo, const tm* d) {
     return p;
 }
 
-const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte parte, const char* versao, int dias, bool silencioso,
-                        int marcos_dias) {
+const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte parte, const Sobre& sobre) {
     Papel& p = *papel_;
     const Cor f = n.b.fundo;
     p.limpar(f);
@@ -321,10 +348,17 @@ const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte p
     switch (parte) {
         case Parte::Dados:
             p.texto("Dados", C, 70, 17, tinta, .7f);
-            texto_que_cabe(p, n.codigo, 140, 27, 300, tinta);
-            texto_que_cabe(p, pacote_.arquetipos[n.arquetipo].id, 196, 24, 290, tinta);
-            p.texto(nome_nivel(n.nivel), C, 250, 24, tinta);
-            p.texto(reg ? nome_tipo(reg->tipo) : "De teste", C, 304, 24, tinta);
+            texto_que_cabe(p, n.codigo, 126, 25, 262, tinta);
+            texto_que_cabe(p, nome_arquetipo(pacote_.arquetipos[n.arquetipo].id), 172, 22, 290, tinta);
+            p.texto(nome_nivel(n.nivel), C, 216, 22, tinta);
+            pontos_nivel(p, n.nivel, 246, tinta);
+            if (sobre.dias_vida >= 0) {
+                char t[40];
+                if (sobre.dias_vida == 0) std::snprintf(t, sizeof(t), "%s - 1º dia", nome_fase(0));
+                else std::snprintf(t, sizeof(t), "%s - %d dia%s", nome_fase(sobre.dias_vida), sobre.dias_vida, sobre.dias_vida > 1 ? "s" : "");
+                texto_que_cabe(p, t, 286, 20, 270, tinta);
+            }
+            p.texto(reg ? nome_tipo(reg->tipo) : "De teste", C, 326, 18, tinta, .7f);
             break;
         case Parte::Diario:
             p.texto("Diário", C, 70, 17, tinta, .7f);
@@ -334,15 +368,15 @@ const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte p
                 p.risco(C - dx, 138 - dy, C + dx, 138 + dy, 7, tinta);
             }
             p.texto("Nasceu", C, 214, 28, tinta);
-            if (dias >= 0) {
+            if (sobre.dias >= 0) {
                 char t[32] = "Hoje";
-                if (dias == 1) std::snprintf(t, sizeof(t), "Ontem");
-                if (dias > 1) std::snprintf(t, sizeof(t), "Há %d dias", dias);
+                if (sobre.dias == 1) std::snprintf(t, sizeof(t), "Ontem");
+                if (sobre.dias > 1) std::snprintf(t, sizeof(t), "Há %d dias", sobre.dias);
                 p.texto(t, C, 254, 19, tinta, .8f);
             }
             for (int i = 0; i < 3; i++) {  // marcos: cheio = já chegou
                 static constexpr int MARCOS[3] = {7, 30, 100};
-                const bool chegou = marcos_dias >= MARCOS[i];
+                const bool chegou = sobre.dias_vida >= MARCOS[i];
                 const float x = C + 76.f * float(i - 1);
                 char t[8];
                 std::snprintf(t, sizeof(t), "%d", MARCOS[i]);
@@ -359,11 +393,27 @@ const Papel& Pintor::eu(const nebulosa::Nascido& n, const Registro* reg, Parte p
             break;
         case Parte::Ajustes: {
             p.texto("Ajustes", C, 70, 17, tinta, .7f);
-            static const char* const ITENS[] = {"Volume", "Vibração", "Toque", "Encontros", "Wi-Fi"};
-            texto_que_cabe(p, silencioso ? "Silencioso: sim" : "Silencioso: não", Y_SILENCIO, 21, 290, tinta);
-            for (int i = 0; i < 5; i++)  // apagados: ainda não funcionam
-                p.texto(ITENS[i], C, Y_SILENCIO + 38.f * float(i + 1), 19, tinta, .45f);
-            texto_que_cabe(p, versao, 344, 14, 200, tinta);
+            static const char* const NOMES[] = {"Silencioso", "Volume", "Toque"};
+            static const char* const TOQUE[] = {"Leve", "Normal", "Firme"};
+            for (int i = 0; i < int(Ajuste::N); i++) {
+                const float y = Y_AJUSTE + PASSO_AJUSTE * float(i), x = C + 98;
+                const float apagado = i == int(Ajuste::Volume) && sobre.silencioso ? .35f : 1.f;
+                p.texto(NOMES[i], C - 55, y, 19, tinta, apagado);
+                if (Ajuste(i) == Ajuste::Silencioso) {  // uma chavinha
+                    p.risco(x - 14, y, x + 14, y, 30, tinta, sobre.silencioso ? 1.f : .3f);
+                    p.disco(x + (sobre.silencioso ? 14.f : -14.f), y, 11, sobre.silencioso ? f : tinta);
+                } else if (Ajuste(i) == Ajuste::Volume) {
+                    for (int k = 0; k < VOLUMES; k++) {
+                        const float xk = x + 13.f * float(k - 2), alto = 4.f + 5.f * float(k);
+                        p.risco(xk, y + 12 - alto, xk, y + 12, 7, tinta, k < sobre.volume ? apagado : .25f);
+                    }
+                } else {
+                    p.texto(TOQUE[sobre.toque], x, y, 15, tinta);
+                }
+            }
+            p.texto("Encontros", C, 288, 16, tinta, .4f);  // apagados: ainda não funcionam
+            p.texto("Wi-Fi", C, 314, 16, tinta, .4f);
+            texto_que_cabe(p, sobre.versao, 346, 13, 200, tinta, .8f);
             break;
         }
         case Parte::N: break;

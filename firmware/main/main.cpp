@@ -213,12 +213,24 @@ void mostrar_nativo() {
 // Faz o bichinho do código e troca o animador e o comportamento por novos.
 // Silencioso (Eu -> Ajustes), guardado na flash.
 bool silencioso = false;
+int volume = 3;  // 1 a telas::VOLUMES
+int firmeza = 1; // telas::Sobre::toque
+
+void aplicar_ajustes() {
+    static constexpr float VOLUME[telas::VOLUMES] = {.12f, .27f, .49f, .7f, .95f};
+    static constexpr float SEGURAR[telas::TOQUES] = {.4f, Comportamento::SEGURAR, .9f};
+    audio::volume(VOLUME[volume - 1]);
+    comp->silenciar(silencioso);
+    comp->segurar_para_carinho(SEGURAR[firmeza]);
+}
 
 void lembrar_ajustes() {
     nvs_handle_t h;
     if (nvs_open("ajustes", NVS_READONLY, &h) != ESP_OK) return;
     uint8_t v = 0;
     if (nvs_get_u8(h, "silencioso", &v) == ESP_OK) silencioso = v != 0;
+    if (nvs_get_u8(h, "volume", &v) == ESP_OK && v >= 1 && v <= telas::VOLUMES) volume = v;
+    if (nvs_get_u8(h, "toque", &v) == ESP_OK && v < telas::TOQUES) firmeza = v;
     nvs_close(h);
 }
 
@@ -226,18 +238,24 @@ void tocar(sons::Som s) {
     if (!silencioso) audio::tocar(s);
 }
 
-void mudar_silencioso() {
-    silencioso = !silencioso;
-    comp->silenciar(silencioso);
+void mudar_ajuste(telas::Ajuste a) {
+    using telas::Ajuste;
+    if (a == Ajuste::N) return;
+    if (a == Ajuste::Silencioso) silencioso = !silencioso;
+    if (a == Ajuste::Volume) volume = volume % telas::VOLUMES + 1, silencioso = false;  // mexer no volume traz o som de volta
+    if (a == Ajuste::Toque) firmeza = (firmeza + 1) % telas::TOQUES;
+    aplicar_ajustes();
     placa::esperar_envio();  // gravar na flash para os dois núcleos por um instante
     nvs_handle_t h;
     bool ok = nvs_open("ajustes", NVS_READWRITE, &h) == ESP_OK;
     if (ok) {
-        ok = nvs_set_u8(h, "silencioso", silencioso) == ESP_OK && nvs_commit(h) == ESP_OK;
+        ok = nvs_set_u8(h, "silencioso", silencioso) == ESP_OK && nvs_set_u8(h, "volume", uint8_t(volume)) == ESP_OK &&
+             nvs_set_u8(h, "toque", uint8_t(firmeza)) == ESP_OK && nvs_commit(h) == ESP_OK;
         nvs_close(h);
     }
-    ESP_LOGI(TAG, "Silencioso: %s%s", silencioso ? "sim" : "nao", ok ? "" : " (nao gravou: volta ao ligar)");
-    tocar(sons::Som::Carinho);  // mostra que o som voltou
+    ESP_LOGI(TAG, "Ajustes: silencioso %s, volume %d de %d, toque %d%s", silencioso ? "sim" : "nao", volume, telas::VOLUMES,
+             firmeza, ok ? "" : " (nao gravou: volta ao ligar)");
+    if (a != Ajuste::Toque) tocar(sons::Som::Carinho);  // para ouvir como ficou
 }
 
 // O aparelho de cabeça para baixo: a imagem e o toque giram junto. Os _teste são os comandos.
@@ -261,7 +279,7 @@ bool nascer(const char* codigo, int arquetipo, int edicao) {
     anim = new (anim_mem) nebulosa::Animador(*B, esp_random());
     comp = new (comp_mem) Comportamento(*anim, *B, avisar, esp_random());
     comp->ao_tocar(audio::tocar);
-    comp->silenciar(silencioso);
+    aplicar_ajustes();
     contar_bichinho();
     return true;
 }
@@ -343,6 +361,17 @@ void ver_marco(double agora) {
 
 const colecao::Colecao* colecao_na_tela() {
     return mostrar_teste ? constelacao::colecao_de_teste() : constelacao::minha_colecao();
+}
+
+const char* data_do_card(int vaga) {
+    static char t[24];
+    static const char* const MES[] = {"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"};
+    const colecao::Colecao* c = colecao_na_tela();
+    const contratos::Registro* r = c ? c->em(vaga) : nullptr;
+    tm d;
+    t[0] = 0;
+    if (r && hora::local_de(r->data, d)) std::snprintf(t, sizeof(t), "%d %s %d", d.tm_mday, MES[d.tm_mon], d.tm_year + 1900);
+    return t;
 }
 
 void iniciar_telas() {
@@ -501,8 +530,8 @@ bool dedo(double agora) {
             } else if (onde.tela == Tela::Relogio) {
                 nav.ir(Tela::Rosto, agora);
             } else if (onde.tela == Tela::Eu) {
-                if (telas::Parte(onde.parte) == telas::Parte::Ajustes && telas::no_silencioso(g.x, g.y)) {
-                    mudar_silencioso();
+                if (telas::Parte(onde.parte) == telas::Parte::Ajustes) {
+                    mudar_ajuste(telas::ajuste_em(g.x, g.y));
                     redesenhar = true;
                 }
             } else if (onde.tela == Tela::Constelacao) {
@@ -533,7 +562,9 @@ bool comando_telas(const char* cmd, double agora) {
     else if (e("tela constelacao")) nav.ir(Tela::Constelacao, agora, contexto().foco);
     else if (e("tela eu")) nav.ir(Tela::Eu, agora);
     else if (e("tela relogio")) nav.ir(Tela::Relogio, agora);
-    else if (e("silencioso")) mudar_silencioso(), redesenhar = true;
+    else if (e("silencioso")) mudar_ajuste(telas::Ajuste::Silencioso), redesenhar = true;
+    else if (e("volume")) mudar_ajuste(telas::Ajuste::Volume), redesenhar = true;
+    else if (e("toque")) mudar_ajuste(telas::Ajuste::Toque), redesenhar = true;
     else if (e("mesa")) mesa_teste = !mesa_teste;
     else if (e("hora")) hora::comando("");
     else if (std::strncmp(cmd, "hora ", 5) == 0) hora::comando(cmd + 5);
@@ -600,7 +631,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -947,7 +978,7 @@ extern "C" void app_main(void) {
     ESP_LOGI(TAG, "Sorteio feito em %.1f ms; RAM interna livre: %u KB", (esp_timer_get_time() - t_nascer) / 1000.f,
              unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
     lembrar_ajustes();
-    comp->silenciar(silencioso);
+    aplicar_ajustes();
     hora::iniciar();
     placa::ao_desligar([] { hora::gravar(); });
     constelacao::iniciar();
@@ -986,7 +1017,7 @@ extern "C" void app_main(void) {
             const telas::Celula meio = telas::celula(l.foco);
             const auto cam = l == nav.lugar() ? nav.camera(audio::agora())
                                               : telas::Navegador::Camera{float(meio.q), float(meio.r)};
-            const telas::Papel& p = l.card >= 0 ? pintor->card(colecao_na_tela(), l.card)
+            const telas::Papel& p = l.card >= 0 ? pintor->card(colecao_na_tela(), l.card, data_do_card(l.card))
                                                 : pintor->constelacao(colecao_na_tela(), l.foco, cam);
             desenhar(p.lista(), p.fundo(), destino, pintor);
         } else if (l.tela == telas::Tela::Eu) {
@@ -995,9 +1026,15 @@ extern "C" void app_main(void) {
             char versao[48];
             std::snprintf(versao, sizeof(versao), "%s%s", esp_app_get_description()->version,
                           placa::shield().algum() ? " + shield" : "");
-            const telas::Papel& p = pintor->eu(*nascidos[atual], r, telas::Parte(l.parte),
-                                               versao, r ? hora::dias_desde(r->data) : -1, silencioso,
-                                               r ? int(hora::idade(r->data, hora::utc()) / 86400) : -1);
+            telas::Sobre sobre;
+            sobre.versao = versao;
+            sobre.silencioso = silencioso, sobre.volume = volume, sobre.toque = firmeza;
+            if (r) {
+                sobre.dias = hora::dias_desde(r->data);
+                const int64_t vida = hora::idade(r->data, hora::utc());
+                if (vida >= 0) sobre.dias_vida = int(vida / 86400);
+            }
+            const telas::Papel& p = pintor->eu(*nascidos[atual], r, telas::Parte(l.parte), sobre);
             desenhar(p.lista(), p.fundo(), destino);
         } else if (l.tela == telas::Tela::Relogio) {
             tm d;

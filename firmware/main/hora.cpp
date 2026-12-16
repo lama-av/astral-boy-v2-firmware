@@ -82,9 +82,10 @@ uint32_t utc() {
     return t >= time_t(MINIMO) ? uint32_t(t) : 0;
 }
 
-bool agora(tm& d) {
-    const uint32_t s = utc();
-    if (!s) return false;
+bool agora(tm& d) { return local_de(utc(), d); }
+
+bool local_de(uint32_t s, tm& d) {
+    if (s < MINIMO) return false;
     const time_t l = time_t(local(s));
     gmtime_r(&l, &d);
     return true;

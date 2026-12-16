@@ -23,6 +23,7 @@ static_assert(placa::TAXA_MICROFONE == ouvidos::Ouvidos::TAXA, "os ouvidos esper
 
 std::atomic<int> pedido{-1};           // som pedido (-1 = nenhum)
 std::atomic<bool> tocando_{false};
+std::atomic<float> volume_{.49f};
 std::atomic<bool> numeros{false};
 std::atomic<bool> escutar_proprio{false};
 QueueHandle_t fila = nullptr;
@@ -39,6 +40,7 @@ void tarefa_som(void*) {
             tocando_ = true;
         }
         if (sint.tocando()) {
+            sint.volume = volume_;
             sint.gerar(buf, PEDACO_SOM);
             placa::tocar(buf, PEDACO_SOM);  // espera lugar na fila: é o que dá o ritmo
             fim = agora() + FILA_SAINDO;
@@ -87,6 +89,7 @@ void tocar(sons::Som s) {
 }
 
 bool tocando() { return tocando_; }
+void volume(float v) { volume_ = v; }
 
 bool proximo(Ouvido& o) { return fila && xQueueReceive(fila, &o, 0) == pdTRUE; }
 
