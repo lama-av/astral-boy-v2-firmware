@@ -31,11 +31,14 @@ bool ok(esp_err_t e, const char* o_que) {
 // Roda na tarefa do Wi-Fi: só confere e põe na fila.
 void recebeu(const esp_now_recv_info_t* de, const uint8_t* dados, int n) {
     Chegou c;
-    if (n < 0 || !encontros::ler(dados, size_t(n), arquetipos, c.cartao)) {
-        estranhos++;
-        return;
+    c.e_recado = n > 0 && encontros::ler(dados, size_t(n), c.recado);
+    if (!c.e_recado) {
+        if (n < 0 || !encontros::ler(dados, size_t(n), arquetipos, c.cartao)) {
+            estranhos++;
+            return;
+        }
+        ouviu++;
     }
-    ouviu++;
     c.origem = contratos::id_aparelho(de->src_addr);
     c.sinal = int8_t(de->rx_ctrl->rssi);
     xQueueSend(fila, &c, 0);  // fila cheia: ele manda de novo daqui a pouco
@@ -74,11 +77,18 @@ void ligar(bool sim) {
 
 bool ligado() { return ligado_; }
 
+static void mandar(const uint8_t* b, size_t n) { (esp_now_send(TODOS, b, n) == ESP_OK ? mandou : falhou)++; }
+
 void mandar(const encontros::Cartao& c) {
-    if (!ligado_) return;
     uint8_t b[encontros::TAM_CARTAO];
     encontros::escrever(c, b);
-    (esp_now_send(TODOS, b, sizeof(b)) == ESP_OK ? mandou : falhou)++;
+    if (ligado_) mandar(b, sizeof(b));
+}
+
+void mandar(const encontros::Recado& r) {
+    uint8_t b[encontros::TAM_RECADO];
+    encontros::escrever(r, b);
+    if (ligado_) mandar(b, sizeof(b));
 }
 
 bool proximo(Chegou& c) { return fila && xQueueReceive(fila, &c, 0) == pdTRUE; }

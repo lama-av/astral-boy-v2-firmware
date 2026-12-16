@@ -30,6 +30,8 @@ enum class Evento {
     Marco,     // fez 7, 30 ou 100 dias: festa
     Conheceu,  // conheceu outro toy enquanto ninguém olhava, e agora conta
     Reviu,     // o mesmo, com um conhecido
+    Brincou,   // brincou com outro toy até o fim
+    Tchau,     // o amigo foi embora no meio da brincadeira
 };
 
 const char* nome(Evento e);

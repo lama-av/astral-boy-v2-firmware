@@ -2,6 +2,15 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.10.2 — em teste (brincadeira entre dois toys)
+
+- **Brincadeira:** com dois toys encostados e os dois na tela do rosto, o amigo entra pela borda e eles brincam por 15 s, no mesmo tempo. São quatro: **pega-pega**, **espelho**, **dança** (só um alto-falante toca) e **troca de lugar**. Nunca repete a anterior.
+- **Tchau:** afastar no meio, trocar de tela ou perder o sinal encerra nos dois, e o amigo sai pela borda. Até o fim, os dois ficam felizes. Juntos na mesa, só brincam de novo depois de 5 min ou ao afastar e encostar.
+- **Correção na dev240:** com dois rostos na tela, o envio direto da PSRAM ficava sem dados e a placa reiniciava. Agora copia aos pedaços pela RAM interna, como a Waveshare.
+- Comando: `brincar <0 a 3>`, em qualquer um dos dois.
+- Testado no PC (combinação entre dois toys de mentira e desenho em `saida/brincadeira.png`) e entre a Waveshare e a dev240: as quatro brincadeiras, o tchau por distância e o fim juntos. Na brincadeira, a Waveshare faz de 15 a 24 quadros por segundo (28 no rosto parado) e a dev240, 31.
+- **Falta:** o Raphael ver e aprovar o visual; três ou mais toys; testar dentro do case, que muda o sinal.
+
 ## 2.0.0-etapa.10.1 — em teste (primeiro encontro de verdade)
 
 - **Correção:** um toy que ainda não sabia a hora contava um reencontro falso assim que ela era acertada.

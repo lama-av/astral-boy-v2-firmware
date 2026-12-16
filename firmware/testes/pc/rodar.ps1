@@ -9,6 +9,7 @@
 #   teste_colecao a colecao (Constelacao) com queda de energia em cada gravacao
 #   teste_telas   a navegacao e o desenho das telas Constelacao e Eu (grava saida\telas.png)
 #   teste_encontros o cartao estelar, os reencontros e o laco
+#   teste_brincadeira dois toys combinando a brincadeira (grava saida\brincadeira.png)
 #   teste_hora    a idade em tempo real, o relogio que perde a hora e a bateria
 # Uso: na pasta firmware\testes\pc, rode   powershell -ExecutionPolicy Bypass -File rodar.ps1
 # Termina com "RESULTADO GERAL: PASSOU" ou "RESULTADO GERAL: FALHOU". As imagens ficam em saida\.
@@ -20,9 +21,9 @@ if (-not $vs) { throw 'Não achei o Visual Studio com C++ (componente "Desenvolv
 $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 New-Item -ItemType Directory -Force (Join-Path $aqui 'saida') | Out-Null
 $fw = Resolve-Path (Join-Path $aqui '..\..')
-$neb = "`"$fw\nebulosa\desenho.cpp`" `"$fw\nebulosa\fisica.cpp`" `"$fw\nebulosa\rosto.cpp`" `"$fw\nebulosa\animador.cpp`" `"$fw\nebulosa\sorteio.cpp`" `"$fw\comportamento\comportamento.cpp`" `"$fw\ouvidos\ouvidos.cpp`" `"$fw\sons\sons.cpp`" `"$fw\movimento\movimento.cpp`" `"$fw\contratos\contratos.cpp`" `"$fw\colecao\colecao.cpp`" `"$fw\encontros\encontros.cpp`" `"$fw\telas\papel.cpp`" `"$fw\telas\mapa.cpp`" `"$fw\telas\navegador.cpp`" `"$fw\telas\telas.cpp`" `"$fw\telas\festa.cpp`""
+$neb = "`"$fw\nebulosa\desenho.cpp`" `"$fw\nebulosa\fisica.cpp`" `"$fw\nebulosa\rosto.cpp`" `"$fw\nebulosa\animador.cpp`" `"$fw\nebulosa\sorteio.cpp`" `"$fw\comportamento\comportamento.cpp`" `"$fw\ouvidos\ouvidos.cpp`" `"$fw\sons\sons.cpp`" `"$fw\movimento\movimento.cpp`" `"$fw\contratos\contratos.cpp`" `"$fw\colecao\colecao.cpp`" `"$fw\encontros\encontros.cpp`" `"$fw\encontros\brincadeira.cpp`" `"$fw\telas\bolha.cpp`" `"$fw\telas\papel.cpp`" `"$fw\telas\mapa.cpp`" `"$fw\telas\navegador.cpp`" `"$fw\telas\telas.cpp`" `"$fw\telas\festa.cpp`""
 $falhou = $false
-foreach ($t in 'teste_desenho', 'teste_bichinho', 'teste_comportamento', 'teste_ouvidos', 'teste_sorteio', 'teste_movimento', 'teste_contratos', 'teste_colecao', 'teste_telas', 'teste_hora', 'teste_encontros') {
+foreach ($t in 'teste_desenho', 'teste_bichinho', 'teste_comportamento', 'teste_ouvidos', 'teste_sorteio', 'teste_movimento', 'teste_contratos', 'teste_colecao', 'teste_telas', 'teste_hora', 'teste_encontros', 'teste_brincadeira') {
     $obj = Join-Path $aqui "saida\obj_$t"
     New-Item -ItemType Directory -Force $obj | Out-Null
     $cmd = "`"$vcvars`" >nul && cl /nologo /std:c++17 /O2 /EHsc /utf-8 /W4 /D_CRT_SECURE_NO_WARNINGS " +

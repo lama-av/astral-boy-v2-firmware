@@ -55,6 +55,8 @@
 #include "hora.h"
 #include "hora_conta.h"
 #include "bateria_conta.h"
+#include "bolha.h"
+#include "brincadeira.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -293,6 +295,7 @@ bool nascer(const char* codigo, int arquetipo, int edicao) {
 // ---- Telas do dono (etapa 9): Constelação e Eu, com o dedo no vidro ou pelo monitor serial ----
 telas::Navegador nav;
 telas::Gestos gestos;
+encontros::Brincadeira brinca;
 telas::Pintor* pintor = nullptr;
 // As "fotos" das duas telas de um swipe: a que sai e a que entra. O swipe só desliza as fotos.
 uint16_t* foto[2] = {nullptr, nullptr};
@@ -532,6 +535,7 @@ bool dedo(double agora) {
         case Tipo::Tocou:
             ESP_LOGI(TAG, "Toque em (%.0f, %.0f)", g.x, g.y);
             if (onde.tela == Tela::Rosto) {
+                if (brinca.na_tela()) break;
                 comp->evento(Evento::Cutucada, agora);
             } else if (onde.tela == Tela::Relogio) {
                 nav.ir(Tela::Rosto, agora);
@@ -561,7 +565,44 @@ bool dedo(double agora) {
 // ---- Encontros ----
 constexpr double CARTAO_S = 2;      // de quanto em quanto tempo manda o cartão, com uma folga sorteada
 constexpr double PARADO_S = 5;      // parado este tempo e mexido de novo = pegaram o aparelho
+constexpr double CARTAO_PERTO_S = .5;  // com alguém por perto, para saber logo se encostaram
 bool falar_radio = false;           // comando `radio`
+bool tela_acesa = true;
+
+// O rosto do amigo na brincadeira. Nasce do cartão dele, como as cartas cinza, e nunca é guardado como rosto.
+struct Amigo {
+    nebulosa::Nascido* n = nullptr;
+    nebulosa::Cena* cena = nullptr;
+    void* anim_mem = nullptr;
+    nebulosa::Animador* anim = nullptr;
+} amigo;
+
+bool preparar_amigo() {
+    if (!amigo.n) {
+        amigo.n = static_cast<nebulosa::Nascido*>(heap_caps_malloc(sizeof(nebulosa::Nascido), MALLOC_CAP_SPIRAM));
+        void* c = heap_caps_malloc(sizeof(nebulosa::Cena), MALLOC_CAP_SPIRAM);
+        if (c) amigo.cena = new (c) nebulosa::Cena();
+        amigo.anim_mem = heap_caps_malloc(sizeof(nebulosa::Animador), MALLOC_CAP_INTERNAL);
+    }
+    if (!amigo.n || !amigo.cena || !amigo.anim_mem) return false;
+    const encontros::Cartao& c = brinca.cartao();
+    char codigo[16];
+    contratos::codigo_do_dna(c.dna, codigo);
+    if (nebulosa::nascer(PACOTE, codigo, c.arquetipo, c.linha, *amigo.n)) return false;
+    amigo.anim = new (amigo.anim_mem) nebulosa::Animador(amigo.n->b, esp_random());
+    return true;
+}
+
+// Um dos dois faz o que a coreografia manda.
+void atuar(nebulosa::Animador& a, const encontros::Instante::Ator& ator, double t) {
+    const int pose = std::max(0, a.achar_pose(ator.pose));
+    if (pose != a.pose()) a.escolher_pose(pose);
+    if (ator.danca) a.dancar(sons::DANCA_BPM, a.tempo() + float(1.05 - t), 1);  // a música começa em t = 1
+    else {
+        if (a.dancando()) a.parar_danca();
+        a.olhar_para(ator.ox, ator.oy, .3f);
+    }
+}
 bool tem_novidade = false;          // encontrou alguém e ainda não contou
 Evento novidade = Evento::Conheceu;
 
@@ -583,12 +624,38 @@ void chegou_cartao(const encontros::Cartao& c, uint32_t origem) {
 void cuidar_dos_encontros(double agora) {
     radio::ligar(encontros_ligados && !comp->com_fome());  // bateria baixa: pausa
     static double prox = 0;
+    const double cada = brinca.alguem_perto(agora) ? CARTAO_PERTO_S : CARTAO_S;
+    if (prox > agora + cada * 1.25) prox = agora;
     if (encontros::Cartao c; radio::ligado() && agora >= prox && constelacao::cartao_de(*nascidos[atual], c)) {
-        prox = agora + CARTAO_S * (.75 + (esp_random() % 1000) / 2000.);
+        prox = agora + cada * (.75 + (esp_random() % 1000) / 2000.);
         radio::mandar(c);
     }
+    using Fase = encontros::Brincadeira::Fase;
+    static Fase antes = Fase::Livre;
+    brinca.passo(radio::ligado() && pintor && tela_acesa && !nav.em_troca() && nav.lugar().tela == telas::Tela::Rosto &&
+                     festa_em < 0 && !comp->pose_fixa() && !comp->com_fome(),
+                 agora);
+    if (encontros::Recado r; brinca.mandar(r, agora)) radio::mandar(r);
+    if (const Fase f = brinca.fase(); f != antes) {
+        if (f == Fase::Brincando)
+            ESP_LOGI(TAG, "Brincadeira: %s com %08lX (%.0f dBm), %s", encontros::nome(brinca.jogo()), (unsigned long)brinca.origem(),
+                     brinca.sinal(), brinca.conduz() ? "eu conduzo" : "ele conduz");
+        if (f == Fase::Saindo) {
+            ESP_LOGI(TAG, "Brincadeira: %s aos %.1f s (%.0f dBm)", brinca.foi_ate_o_fim() ? "fim" : "tchau", brinca.tempo(agora),
+                     brinca.sinal());
+            if (brinca.jogo() == encontros::Jogo::Danca) audio::calar();
+        }
+        if (antes == Fase::Saindo) comp->evento(brinca.foi_ate_o_fim() ? Evento::Brincou : Evento::Tchau, agora);
+        antes = f;
+    }
+    if (brinca.na_tela()) mexeram_em = agora;
     if (nav.em_troca()) return;  // gravar na flash travaria o swipe; a fila espera
     for (radio::Chegou c; radio::proximo(c);) {
+        if (c.e_recado) {
+            brinca.recado(c.recado, c.origem, c.sinal, agora);
+            continue;
+        }
+        brinca.ouviu(c.origem, c.cartao, c.sinal, agora);
         if (falar_radio) ESP_LOGI(TAG, "Radio: ouviu %08lX a %d dBm", (unsigned long)c.origem, c.sinal);
         chegou_cartao(c.cartao, c.origem);
     }
@@ -601,7 +668,7 @@ void contar_novidade(bool mexendo, double agora) {
         if (tem_novidade && contar_em < 0 && agora - mexeu > PARADO_S) contar_em = agora + 1;
         mexeu = agora;
     }
-    if (contar_em < 0 || agora < contar_em || nav.lugar().tela != telas::Tela::Rosto || nav.em_troca()) return;
+    if (contar_em < 0 || agora < contar_em || nav.lugar().tela != telas::Tela::Rosto || nav.em_troca() || brinca.na_tela()) return;
     contar_em = -1;
     tem_novidade = false;
     comp->evento(novidade, agora);
@@ -637,6 +704,12 @@ bool comando_telas(const char* cmd, double agora) {
     else if (e("encontros")) mudar_ajuste(telas::Ajuste::Encontros), redesenhar = true;
     else if (e("encontrar")) encontrar_de_mentira("");
     else if (std::strncmp(cmd, "encontrar ", 10) == 0) encontrar_de_mentira(cmd + 10);
+    else if (e("brincar") || std::sscanf(cmd, "brincar %d", &n) == 1) {
+        if (n >= 0 && n < int(encontros::Jogo::N)) {
+            ESP_LOGI(TAG, "Brincar: %s (so se o outro estiver encostado; sinal %.0f dBm)", encontros::nome(encontros::Jogo(n)), brinca.sinal());
+            brinca.pedir(encontros::Jogo(n), agora);
+        }
+    }
     else if (e("radio")) {
         falar_radio = !falar_radio;
         const radio::Conta k = radio::conta();
@@ -710,7 +783,7 @@ bool comando_telas(const char* cmd, double agora) {
         const telas::Lugar& l = nav.lugar();
         ESP_LOGI(TAG, "Tela %s | foco %d | card %d | parte %d", telas::nome(l.tela), l.foco, l.card, l.parte + 1);
         ESP_LOGI(TAG, "tela rosto | constelacao | eu | relogio | fica | teste; hora; swipe esquerda | direita | cima | baixo; "
-                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; encontros; encontrar <codigo>; radio; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
+                      "camera <0 a 5>; card; usar; vidro; limpar <minutos>; fundo; silencioso; volume; toque; encontros; encontrar <codigo>; brincar <0 a 3>; radio; mesa; perifericos; idade; marco 7 | 30 | 100; cochilo <segundos>; leve <segundos>; bateria; dormir <segundos>");
     } else return false;
     return true;
 }
@@ -845,6 +918,7 @@ void sentiu(const char* texto) { ESP_LOGI("movimento", "%s", texto); }
 
 // Um gesto do acelerômetro vira um evento do comportamento.
 void gesto(movimento::Gesto g, double agora) {
+    if (brinca.na_tela()) return;
     switch (g) {
         case movimento::Gesto::Sacudiu: comp->evento(Evento::Tonto, agora); break;
         case movimento::Gesto::Caiu: comp->evento(Evento::Queda, agora); break;
@@ -1004,6 +1078,7 @@ extern "C" void app_main(void) {
     }
     if (e_nvs != ESP_OK) ESP_LOGW(TAG, "Memoria (nvs) nao iniciou: %s", esp_err_to_name(e_nvs));
     if (!radio::iniciar(PACOTE.n_arquetipos)) ESP_LOGW(TAG, "Sem o radio: o resto funciona igual");
+    if (uint8_t mac[6]; esp_efuse_mac_get_default(mac) == ESP_OK) brinca.iniciar(contratos::id_aparelho(mac), esp_random());
     void* cena_mem = heap_caps_malloc(sizeof(nebulosa::Cena), MALLOC_CAP_INTERNAL);
     anim_mem = heap_caps_malloc(sizeof(nebulosa::Animador), MALLOC_CAP_INTERNAL);
     comp_mem = heap_caps_malloc(sizeof(Comportamento), MALLOC_CAP_INTERNAL);
@@ -1079,8 +1154,8 @@ extern "C" void app_main(void) {
     bool boot_preso = false;  // já fez nascer neste aperto: espera soltar
     // Desenha nos dois núcleos.
     const auto desenhar = [&](const desenho::Lista& lista, desenho::Cor fundo, uint16_t* destino,
-                              const telas::Pintor* rostinhos = nullptr) {
-        trabalho = {&lista, cantos, fundo, destino, w, h, nullptr, 0, rostinhos};
+                              const telas::Pintor* rostinhos = nullptr, int lado = 0) {  // lado = desenha menor, para a bolha
+        trabalho = {&lista, lado ? nullptr : cantos, fundo, destino, lado ? lado : w, lado ? lado : h, nullptr, 0, rostinhos};
         proxima_faixa = 0;
         xSemaphoreGive(comecar_ajudante);
         const int64_t t = esp_timer_get_time();
@@ -1242,6 +1317,7 @@ extern "C" void app_main(void) {
         const bool cochilo = (agora < leve_ate || agora - mexeram_em > cochila_s) && !nav.em_troca();
         if (const bool apagar = mesa || cochilo; apagar != apagada) {
             apagada = apagar;
+            tela_acesa = !apagada;
             if (apagada) {  // o vidro descansa no preto: com a luz apagada, a imagem ainda marcaria
                 placa::luz(false);
                 placa::esperar_envio();
@@ -1276,6 +1352,7 @@ extern "C" void app_main(void) {
             continue;
         }
         for (audio::Ouvido o; audio::proximo(o);) {
+            if (brinca.na_tela()) continue;  // a música é da brincadeira
             if (o.tipo == ouvidos::Ouviu::Susto)
                 comp->evento(Evento::Barulho, agora);
             else if (o.tipo == ouvidos::Ouviu::Musica)
@@ -1304,7 +1381,7 @@ extern "C" void app_main(void) {
         if (fim != telas::Navegador::Fim::Nada) parada = false;
         if (fim == telas::Navegador::Fim::Chegou && pedido.rosto >= 0) usar_rosto(pedido.rosto, agora);
         const bool carinho = dedo(agora);
-        comp->entradas(carinho, agora);
+        comp->entradas(carinho && !brinca.na_tela(), agora);
         contar_novidade(mexeram_em == agora || (tem_movimento && sensores::agitacao() > MEXEU_G), agora);
         if (nav.em_troca()) {
             // O swipe: o rosto congela na foto e as duas fotos deslizam coladas, na direção do dedo.
@@ -1335,7 +1412,29 @@ extern "C" void app_main(void) {
             ultimo_aviso = esp_timer_get_time();
         }
         if (tm d; hora::agora(d)) comp->noite(d.tm_hour >= 21 || d.tm_hour < 6);
-        comp->passo(agora);
+        static bool brincava = false;
+        bool brincando = brinca.na_tela() && nav.lugar().tela == telas::Tela::Rosto;
+        if (brincando && !brincava) {
+            placa::esperar_envio();
+            brincando = preparar_amigo();
+        }
+        encontros::Instante cena_dupla = {};
+        if (brincando) {
+            const double t = brinca.tempo(agora), saindo = brinca.saindo_ha(agora);
+            cena_dupla = encontros::instante(brinca.jogo(), t, brinca.conduz(), saindo);
+            static bool tocou = false;  // um alto-falante só: o de quem conduz
+            if (!brincava) tocou = false;
+            if (!tocou && t >= 1 && saindo < 0 && brinca.conduz()) {
+                tocou = true;
+                tocar(brinca.jogo() == encontros::Jogo::Danca ? sons::Som::Danca : sons::Som::Carinho);
+            }
+            atuar(*anim, cena_dupla.eu, t);
+            atuar(*amigo.anim, cena_dupla.amigo, t);
+        } else {
+            comp->passo(agora);
+        }
+        if (brincava && !brincando && amigo.anim) amigo.anim->~Animador(), amigo.anim = nullptr;
+        brincava = brincando;
         if (nav.lugar().tela == telas::Tela::Rosto) {  // nas outras telas ele espera parado
             forcas_da_fisica(agora, std::fmin(.05f, float(t0 - ultimo) / 1e6f));
             {
@@ -1344,8 +1443,10 @@ extern "C" void app_main(void) {
                 const float dt = float(t0 - ultimo) / 1e6f;
                 const int passos = std::max(1, int(std::ceil(dt * 60)));
                 for (int i = 0; i < passos; i++) anim->passo(dt / passos);
+                for (int i = 0; brincando && i < passos; i++) amigo.anim->passo(dt / passos);
             }
             anim->montar(*cena);
+            if (brincando) amigo.anim->montar(*amigo.cena);
         }
         ultimo = t0;
         if (cena->estourou() && !avisou_estouro) {
@@ -1383,19 +1484,35 @@ extern "C" void app_main(void) {
             continue;
         }
         parada = false;
-        if (pintor && t0 >= prox_antecipar) {
+        if (pintor && !brincando && t0 >= prox_antecipar) {
             // Deixa o começo da Constelação pronto, um rostinho por vez, para o swipe não esperar.
             pintor->antecipar(colecao_na_tela(), contexto().foco, 1);
             const bool fez = pintor->preparar_um() != telas::Pintor::Feito::Nada;
             prox_antecipar = t0 + (fez ? 400000 : 1000000);
         }
         static double prox_marco = 5;
-        if (agora >= prox_marco) {
+        if (!brincando && agora >= prox_marco) {
             prox_marco = agora + 1;
             ver_marco(agora);
         }
         const int64_t t1 = esp_timer_get_time();
-        desenhar(cena->lista(), cena->fundo, envio[quadro_envio]);
+        const nebulosa::Cena& fundo = brincando && cena_dupla.amigo_no_fundo ? *amigo.cena : *cena;
+        desenhar(fundo.lista(), fundo.fundo, envio[quadro_envio]);
+        if (brincando) {
+            const nebulosa::Cena& outro = cena_dupla.amigo_no_fundo ? *cena : *amigo.cena;
+            const float k = w / 412.f;
+            const int lado = std::min(w, int(cena_dupla.d * k)), x = int(cena_dupla.x * k), y = int(cena_dupla.y * k);
+            if (x - lado / 2 < w && x + lado / 2 > 0) {
+                // A bolha é redesenhada um quadro sim, outro não: na tela de 412, dois rostos por quadro pesam.
+                static int lado_pronto = 0;
+                static bool pula = false;
+                static const nebulosa::Cena* de_quem = nullptr;
+                pula = !pula && lado == lado_pronto && de_quem == &outro;
+                if (!pula) desenhar(outro.lista(), outro.fundo, foto[1], nullptr, lado);
+                lado_pronto = lado, de_quem = &outro;
+                telas::bolha(envio[quadro_envio], w, foto[1], lado, x, y, 5 * k);
+            }
+        }
         if (festa_em >= 0) {
             telas::festa(envio[quadro_envio], w, float(agora - festa_em), festa_marco);
             if (agora - festa_em >= telas::FESTA_S) festa_em = -1;

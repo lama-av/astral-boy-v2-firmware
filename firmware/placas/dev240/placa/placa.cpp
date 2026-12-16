@@ -2,6 +2,7 @@
 // Pinos da montagem da v1 (config.h de lama-av/astral-boy, 05/11/2026).
 #include "placa.h"
 
+#include <cstring>
 #include <cmath>
 
 #include "driver/gpio.h"
@@ -122,14 +123,51 @@ constexpr int DESLOCAMENTO_Y = 0;      // se a imagem aparecer cortada, teste 80
 constexpr int VELOCIDADE_SPI_HZ = 80 * 1000 * 1000;  // 80 MHz: o quadro inteiro vai em ~12 ms (40 MHz: ~23 ms)
 
 esp_lcd_panel_handle_t painel = nullptr;
-SemaphoreHandle_t envio_pronto = nullptr;
+esp_lcd_panel_io_handle_t io_tela = nullptr;
+SemaphoreHandle_t envio_pronto = nullptr, comecar_envio = nullptr, pedaco_livre = nullptr;
+constexpr int LINHAS_POR_ENVIO = 20;
+uint16_t* pedacos[2] = {nullptr, nullptr};
+const uint16_t* quadro_a_enviar = nullptr;
+int envio_y0 = 0, envio_altura = 0;
 bool envio_pendente = false;
 bool serial_uart = false, serial_usb = false;
 
 bool ao_terminar_envio(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void*) {
     BaseType_t acordar = pdFALSE;
-    xSemaphoreGiveFromISR(envio_pronto, &acordar);
+    xSemaphoreGiveFromISR(pedaco_livre, &acordar);
     return acordar == pdTRUE;
+}
+
+// Copia o quadro da PSRAM aos pedaços para a RAM interna, e a tela lê de lá. Lendo direto da PSRAM, o
+// envio ficava sem dados quando os dois núcleos desenhavam muito ("DMA TX underflow") e o toy reiniciava.
+void tarefa_tela(void*) {
+    while (true) {
+        xSemaphoreTake(comecar_envio, portMAX_DELAY);
+        const int x0 = DESLOCAMENTO_X, x1 = x0 + LARGURA - 1;
+        const int y0 = envio_y0 + DESLOCAMENTO_Y, y1 = y0 + envio_altura - 1;
+        const uint8_t col[4] = {uint8_t(x0 >> 8), uint8_t(x0), uint8_t(x1 >> 8), uint8_t(x1)};
+        const uint8_t lin[4] = {uint8_t(y0 >> 8), uint8_t(y0), uint8_t(y1 >> 8), uint8_t(y1)};
+        esp_lcd_panel_io_tx_param(io_tela, 0x2A, col, 4);
+        esp_lcd_panel_io_tx_param(io_tela, 0x2B, lin, 4);
+        for (int y = 0, qual = 0; y < envio_altura; y += LINHAS_POR_ENVIO, qual ^= 1) {
+            const int n = envio_altura - y < LINHAS_POR_ENVIO ? envio_altura - y : LINHAS_POR_ENVIO;
+            const size_t bytes = size_t(LARGURA) * n * sizeof(uint16_t);
+            if (xSemaphoreTake(pedaco_livre, pdMS_TO_TICKS(200)) != pdTRUE) {
+                ESP_LOGW(TAG, "A tela parou de receber");
+                break;
+            }
+            std::memcpy(pedacos[qual], quadro_a_enviar + size_t(y) * LARGURA, bytes);
+            // 0x2C começa a escrever na janela; 0x3C continua de onde parou
+            if (esp_lcd_panel_io_tx_color(io_tela, y ? 0x3C : 0x2C, pedacos[qual], bytes) != ESP_OK) {
+                ESP_LOGW(TAG, "Pedaco perdido no envio para a tela");
+                xSemaphoreGive(pedaco_livre);
+            }
+        }
+        for (int i = 0; i < 2; i++) xSemaphoreTake(pedaco_livre, pdMS_TO_TICKS(200));  // o último terminou
+        xSemaphoreGive(pedaco_livre);
+        xSemaphoreGive(pedaco_livre);
+        xSemaphoreGive(envio_pronto);
+    }
 }
 
 }  // namespace
@@ -141,6 +179,11 @@ int altura() { return ALTURA; }
 
 void iniciar() {
     envio_pronto = xSemaphoreCreateBinary();
+    comecar_envio = xSemaphoreCreateBinary();
+    pedaco_livre = xSemaphoreCreateCounting(2, 2);
+    for (auto& p : pedacos)
+        p = static_cast<uint16_t*>(heap_caps_malloc(size_t(LARGURA) * LINHAS_POR_ENVIO * 2, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+    ESP_ERROR_CHECK(pedacos[0] && pedacos[1] ? ESP_OK : ESP_ERR_NO_MEM);
 
     // Luz de fundo começa apagada, para não mostrar lixo da memória da tela.
     gpio_config_t luz = {};
@@ -174,7 +217,7 @@ void iniciar() {
     barramento.miso_io_num = -1;
     barramento.quadwp_io_num = -1;
     barramento.quadhd_io_num = -1;
-    barramento.max_transfer_sz = LARGURA * ALTURA * sizeof(uint16_t);
+    barramento.max_transfer_sz = LARGURA * LINHAS_POR_ENVIO * sizeof(uint16_t);
     ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &barramento, SPI_DMA_CH_AUTO));
 
     esp_lcd_panel_io_handle_t io = nullptr;
@@ -186,9 +229,9 @@ void iniciar() {
     io_cfg.lcd_param_bits = 8;
     io_cfg.spi_mode = 0;
     io_cfg.trans_queue_depth = 4;
-    io_cfg.flags.psram_dma_direct = 1;  // o quadro inteiro fica na PSRAM: a tela lê direto de lá
     io_cfg.on_color_trans_done = ao_terminar_envio;
     ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io_cfg, &io));
+    io_tela = io;
 
     esp_lcd_panel_dev_config_t painel_cfg = {};
     painel_cfg.reset_gpio_num = PINO_RST;
@@ -202,6 +245,7 @@ void iniciar() {
     ESP_ERROR_CHECK(esp_lcd_panel_set_gap(painel, DESLOCAMENTO_X, DESLOCAMENTO_Y));
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(painel, true));
 
+    xTaskCreatePinnedToCore(tarefa_tela, "tela", 4096, nullptr, 10, nullptr, 1);
     gpio_set_level(PINO_LUZ, 1);
     ESP_LOGI(TAG, "Tela ST7789 %dx%d ligada (SPI %d MHz)", LARGURA, ALTURA, VELOCIDADE_SPI_HZ / 1000000);
 
@@ -218,9 +262,8 @@ void iniciar() {
 }
 
 void enviar_quadro(const uint16_t* pixels) {
+    enviar_faixa(0, ALTURA, pixels);
     esperar_envio();
-    ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(painel, 0, 0, LARGURA, ALTURA, pixels));
-    xSemaphoreTake(envio_pronto, portMAX_DELAY);
 }
 
 void esperar_envio() {
@@ -232,8 +275,11 @@ void esperar_envio() {
 
 void enviar_faixa(int y0, int altura, const uint16_t* pixels) {
     esperar_envio();
-    ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(painel, 0, y0, LARGURA, y0 + altura, pixels));
+    quadro_a_enviar = pixels;
+    envio_y0 = y0;
+    envio_altura = altura;
     envio_pendente = true;
+    xSemaphoreGive(comecar_envio);
 }
 
 void deslocar(int, int) {}  // só a tela da ws146c marca

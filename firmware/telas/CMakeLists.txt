@@ -1,4 +1,4 @@
 # As telas do dono (Constelação e Eu), a troca entre elas e a letra: C++ puro, roda igual no PC.
-idf_component_register(SRCS "papel.cpp" "mapa.cpp" "navegador.cpp" "telas.cpp" "festa.cpp"
+idf_component_register(SRCS "papel.cpp" "mapa.cpp" "navegador.cpp" "telas.cpp" "festa.cpp" "bolha.cpp"
                        INCLUDE_DIRS "."
                        REQUIRES encontros nebulosa contratos colecao)

@@ -1,4 +1,4 @@
-﻿COMANDOS DO TOY (versão 2.0.0-etapa.10.1)
+﻿COMANDOS DO TOY (versão 2.0.0-etapa.10.2)
 
 COMO USAR
   1. Ligue o toy no USB e feche o monitor serial do VS Code.
@@ -94,6 +94,12 @@ ENCONTROS (um toy conhecendo o outro)
                         fica guardada na Constelação, e ainda não dá para apagar
   encontrar <código>    o mesmo, com esse bichinho. Exemplo: encontrar AB-3F9C-21E7-P
                         Repetir no mesmo dia não conta como reencontro
+  brincar <0 a 3>       começa a brincadeira já, com os dois toys encostados e os dois
+                        na tela do rosto. O número é qual:
+                            0 = pega-pega
+                            1 = espelho
+                            2 = dança
+                            3 = troca de lugar
 
 
 MOVIMENTO (finge o gesto, sem mexer no toy)

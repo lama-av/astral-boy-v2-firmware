@@ -21,6 +21,7 @@ constexpr double FILA_SAINDO = 0.12;  // o que já foi para a fila do alto-falan
 
 static_assert(placa::TAXA_MICROFONE == ouvidos::Ouvidos::TAXA, "os ouvidos esperam 16 000 amostras por segundo");
 
+constexpr int CALAR = -2;
 std::atomic<int> pedido{-1};           // som pedido (-1 = nenhum)
 std::atomic<bool> tocando_{false};
 std::atomic<float> volume_{.49f};
@@ -38,6 +39,8 @@ void tarefa_som(void*) {
         if (p >= 0) {
             sint.tocar(sons::Som(p));
             tocando_ = true;
+        } else if (p == CALAR) {
+            sint.parar();
         }
         if (sint.tocando()) {
             sint.volume = volume_;
@@ -87,6 +90,8 @@ void tocar(sons::Som s) {
     tocando_ = true;  // já conta como tocando, para os ouvidos não se assustarem com o começo
     pedido = int(s);
 }
+
+void calar() { pedido = CALAR; }
 
 bool tocando() { return tocando_; }
 void volume(float v) { volume_ = v; }

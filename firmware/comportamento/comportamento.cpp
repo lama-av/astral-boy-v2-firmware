@@ -28,6 +28,8 @@ const char* nome(Evento e) {
         case Evento::Marco: return "marco";
         case Evento::Conheceu: return "conheceu";
         case Evento::Reviu: return "reviu";
+        case Evento::Brincou: return "brincou";
+        case Evento::Tchau: return "tchau";
     }
     return "?";
 }
@@ -217,6 +219,16 @@ void Comportamento::evento(Evento e, double agora) {
             tocar(sons::Som::Jingle);
             ociosa_ = Ociosa::Cantarolar;  // balança, feliz
             ociosa_em_ = agora;
+            break;
+        }
+        case Evento::Brincou:
+        case Evento::Tchau: {
+            const bool fim = e == Evento::Brincou;
+            interagiu(agora);
+            saudade_ = false;
+            humor_ = limitar(humor_ + (fim ? 8 : 4), 0, 100);
+            reagir(fim ? p_feliz_ : p_curioso_, 4, agora, fim ? "Que brincadeira boa!" : "Ue, ja vai? Tchau!");
+            if (fim) tocar(sons::Som::Carinho);
             break;
         }
         case Evento::Conheceu:

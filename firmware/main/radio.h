@@ -2,6 +2,7 @@
 #pragma once
 #include <cstdint>
 
+#include "brincadeira.h"
 #include "encontros.h"
 
 namespace radio {
@@ -11,9 +12,12 @@ bool iniciar(int n_arquetipos);
 void ligar(bool sim);  // desligado não gasta nada; precisa estar desligado antes do sono leve
 bool ligado();
 void mandar(const encontros::Cartao& c);  // para todos os toys por perto
+void mandar(const encontros::Recado& r);
 
 struct Chegou {
+    bool e_recado;  // da brincadeira; senão, um cartão
     encontros::Cartao cartao;
+    encontros::Recado recado;
     uint32_t origem;  // o id do aparelho (contrato C1), tirado do MAC
     int8_t sinal;     // dBm: mais perto de 0 = mais perto
 };

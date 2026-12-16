@@ -23,6 +23,7 @@ double agora();
 // Pede um som (o que estava tocando para).
 void tocar(sons::Som s);
 // O alto-falante está tocando (ou acabou de tocar: a fila ainda está saindo).
+void calar();  // para o som que estiver tocando
 bool tocando();
 // Volume geral: 1 = o mais alto sem distorcer.
 void volume(float v);
