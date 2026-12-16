@@ -32,10 +32,11 @@ Pode acontecer se a pilha de backup acabar ou for desligada, e o toy ficar sem a
 - **A hora nunca volta para trás.** Se a hora lida for menor que o último horário conhecido, use o último horário conhecido. Assim nenhum bichinho fica mais novo.
 - **Pulo para a frente pelo NTP é aceito.** Esse pulo é tempo real que passou.
 
-## 3. Bateria em 5% — DECIDIDO (simplificado)
+## 3. Bateria em 5% — DECIDIDO
 
-- Ao chegar nos 5% (PROPOSTA, faixa 3 a 8%), grave o último horário conhecido e entre em sono profundo, ou desligue.
-- Como o relógio continua contando com a pilha, desligar já não perde a idade. O sono profundo deixa de ser obrigatório: escolha o que gastar menos e for mais simples.
+- Ao chegar nos **5%** (PROPOSTA, faixa 3 a 8%), grave o último horário conhecido e entre em **sono profundo**. A regra continua na Bíblia, conferida com a UX em 16/12.
+- Acorda ao ligar o carregador ou ao apertar o PWR.
+- A idade já não depende disso, porque o relógio conta com a pilha. O sono profundo serve para o toy acordar sozinho no carregador.
 
 ## 4. Versões sem a pilha — DECIDIDO
 
@@ -49,4 +50,4 @@ Pode acontecer se a pilha de backup acabar ou for desligada, e o toy ficar sem a
 | Envelhece desligado | Comando `idade` mostra a idade do bichinho ativo. Desligar 10 min e religar: a idade subiu ~10 min (±2 s) |
 | Hora perdida | Na bancada, tirar as duas baterias e religar: o toy volta ao último horário conhecido, avisa no monitor e não trava |
 | Não volta no tempo | Comando de teste que atrasa o PCF em 1 dia: a idade não diminui |
-| 5% | Simular bateria em 5% (comando de teste): grava e dorme ou desliga; ao religar, a idade está certa |
+| 5% | Simular bateria em 5% (comando de teste): grava e entra em sono profundo; ligar o carregador acorda, com a idade certa |

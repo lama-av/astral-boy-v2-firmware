@@ -35,6 +35,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "esp_private/periph_ctrl.h"
+#include "hal/usb_serial_jtag_ll.h"
 
 namespace placa {
 
@@ -66,7 +68,7 @@ constexpr int VELOCIDADE_HZ = 40 * 1000 * 1000;  // o driver sugere 20 MHz; a de
 constexpr int LINHAS_POR_ENVIO = 10;
 
 // I2C (touch, QMI8658, PCF85063 e o expansor TCA9554 dividem o mesmo barramento)
-constexpr gpio_num_t PINO_TOQUE_INT = GPIO_NUM_4;  // o touch avisa aqui; acorda do sono profundo
+constexpr gpio_num_t PINO_TOQUE_INT = GPIO_NUM_4;  // o touch avisa aqui; acorda do sono leve
 constexpr gpio_num_t PINO_LED_SHIELD = GPIO_NUM_12;
 constexpr gpio_num_t PINO_SDA = GPIO_NUM_11;
 constexpr gpio_num_t PINO_SCL = GPIO_NUM_10;
@@ -97,7 +99,12 @@ uint16_t* pedacos[2] = {nullptr, nullptr};
 const uint16_t* quadro_a_enviar = nullptr;
 int envio_y0 = 0, envio_altura = 0;
 bool envio_pendente = false;
-RTC_DATA_ATTR bool toque_armado = false;  // sobrevive ao sono, para contar ao acordar
+constexpr int CONFERE_S = 120;          // no sono dos 5%: de quanto em quanto tempo vê se carregou
+RTC_DATA_ATTR bool conferindo = false;  // sobrevive ao sono
+volatile bool cochilando = false;
+char relato_cochilo[120] = "Sono leve: ainda nao dormiu";  // o USB some no cochilo: `leve` mostra depois
+bool usb_solto = false;  // no cochilo, o computador deixa de ver o toy
+SemaphoreHandle_t uso_mic = nullptr, uso_mov = nullptr;  // quem lê o som e o movimento os segura
 volatile int desloca_x = 0, desloca_y = 0;
 void (*avisar_desligar)() = nullptr;
 volatile bool desligando = false;  // o PWR pediu para desligar: a tarefa da tela para de mandar
@@ -185,6 +192,13 @@ bool ao_terminar_envio(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*
 constexpr int SEGURAR_DESLIGAR_MS = 3000;
 void tela_preta();
 void comando_tela(uint8_t cmd);
+
+void ligar_usb() {
+    usb_serial_jtag_driver_config_t usb = {};
+    usb.rx_buffer_size = 256;
+    usb.tx_buffer_size = 256;
+    serial_usb = usb_serial_jtag_driver_install(&usb) == ESP_OK;
+}
 
 void apagar_tela() {
     desligando = true;
@@ -398,10 +412,8 @@ void iniciar() {
     // Fonte: FAQ da Waveshare (1.46). Na USB não faz diferença.
     if (esp_reset_reason() == ESP_RST_DEEPSLEEP) {
         const uint64_t quem = esp_sleep_get_ext1_wakeup_status();
-        ESP_LOGI(TAG, "Acordou com %s (toque armado: %s)", !quem ? "o tempo" : quem >> PINO_TOQUE_INT & 1 ? "um toque na tela" : "o botao PWR",
-                 toque_armado ? "sim" : "nao");
+        ESP_LOGI(TAG, "Acordou com %s", quem ? "o botao PWR" : "o tempo");
     }
-    rtc_gpio_deinit(PINO_TOQUE_INT);
     rtc_gpio_deinit(PINO_BOTAO_PWR);
     gpio_deep_sleep_hold_dis();  // os pinos presos durante o sono
     gpio_hold_dis(PINO_TRAVA_BATERIA);
@@ -415,6 +427,8 @@ void iniciar() {
     ESP_ERROR_CHECK(gpio_config(&pwr));
     xTaskCreatePinnedToCore(tarefa_pwr, "pwr", 4096, nullptr, 2, nullptr, 0);
 
+    uso_mic = xSemaphoreCreateMutex();
+    uso_mov = xSemaphoreCreateMutex();
     envio_pronto = xSemaphoreCreateBinary();
     comecar_envio = xSemaphoreCreateBinary();
     pedaco_livre = xSemaphoreCreateCounting(2, 2);
@@ -489,10 +503,7 @@ void iniciar() {
     ESP_ERROR_CHECK(gpio_isr_handler_add(PINO_TE, ao_pulso_te, nullptr));
     xTaskCreatePinnedToCore(tarefa_tela, "tela", 4096, nullptr, 10, nullptr, 1);
 
-    usb_serial_jtag_driver_config_t usb = {};
-    usb.rx_buffer_size = 256;
-    usb.tx_buffer_size = 256;
-    serial_usb = usb_serial_jtag_driver_install(&usb) == ESP_OK;
+    ligar_usb();
 }
 
 void esperar_envio() {
@@ -556,52 +567,128 @@ bool no_computador() { return usb_serial_jtag_is_connected(); }
 bool acordou_do_sono() { return esp_reset_reason() == ESP_RST_DEEPSLEEP; }
 
 const Shield& shield() { return achado; }
+const char* ultimo_cochilo() { return relato_cochilo; }
 void listar_i2c(char* texto, int max) { listar(texto, max); }
 void ao_desligar(void (*avisar)()) { avisar_desligar = avisar; }
 
-void dormir(int segundos) {
-    gpio_set_level(PINO_LUZ, 0);
-    // A tela e o toque são o mesmo chip: aqui só a imagem desliga (0x28), sem 0x10. Ainda não se
-    // sabe se o toque continua vivo com a tela dormindo de vez (docs/retorno-hardware-1512.md).
-    desligando = true;
+bool so_conferindo() {
+    return esp_reset_reason() == ESP_RST_DEEPSLEEP && conferindo && !esp_sleep_get_ext1_wakeup_status();
+}
+
+// Aparecer e sumir a cada olhada do cochilo emperra a conversa com o computador, e ele nem percebe
+// que o toy sumiu. Aqui os dois fios vão a 0, como se tirassem o cabo, até a tela acender (luz()).
+void soltar_usb() {
+    if (usb_solto) return;
+    usb_solto = true;
+    usb_serial_jtag_pull_override_vals_t fora = {};
+    fora.dp_pd = fora.dm_pd = true;
+    usb_serial_jtag_ll_phy_enable_pull_override(&fora);
     vTaskDelay(pdMS_TO_TICKS(100));
-    tela_preta();
-    comando_tela(0x28);
-    // Apagar gera um aviso do touch, que fica preso em 0 até alguém ler. Espera 0,5 s de sossego.
+    usb_serial_jtag_ll_phy_enable_pad(false);
+}
+
+// O toque morre quando a imagem desliga (0x28), medido em 15/12/2026. Por isso o cochilo mantém a tela
+// ligada, preta e sem luz: o touch avisa no GPIO 4. Sem dedo ele também avisa, umas 2 vezes por
+// segundo; aí o chip lê, vê que não há ninguém e volta a dormir.
+bool cochilar(int max_s, bool com_toque) {
+    static int vezes = 0;
+    static int64_t dormiu = 0, total = 0;
+    esperar_envio();
+    cochilando = true;  // o microfone e o movimento esperam: ninguém usa o I2C nem o som no meio
+    xSemaphoreTake(uso_mic, portMAX_DELAY);
+    xSemaphoreTake(uso_mov, portMAX_DELAY);
+    i2s_channel_disable(microfone);
+    soltar_usb();
     gpio_set_direction(PINO_TOQUE_INT, GPIO_MODE_INPUT);
     gpio_set_pull_mode(PINO_TOQUE_INT, GPIO_PULLUP_ONLY);
-    for (int i = 0, quieto = 0; i < 200 && quieto < 25; i++) {
-        vTaskDelay(pdMS_TO_TICKS(20));
-        quieto = gpio_get_level(PINO_TOQUE_INT) ? quieto + 1 : 0;
-        int x, y;
-        if (!quieto) toque(x, y);
+    for (const gpio_num_t p : {PINO_LUZ, PINO_TRAVA_BATERIA}) gpio_hold_en(p);
+    for (const gpio_num_t p : {PINO_CS, PINO_CLK, PINO_D0, PINO_D1, PINO_D2, PINO_D3, PINO_SDA, PINO_SCL, PINO_LED_SHIELD})
+        gpio_sleep_sel_dis(p);  // no sono, continuam como estão
+    for (const gpio_num_t p : {PINO_BOTAO_PWR, GPIO_NUM_0}) gpio_wakeup_enable(p, GPIO_INTR_LOW_LEVEL);
+    esp_sleep_enable_gpio_wakeup();
+    const auto botao = [] { return !gpio_get_level(PINO_BOTAO_PWR) || !gpio_get_level(GPIO_NUM_0); };
+    const int64_t ini = esp_timer_get_time(), fim = ini + int64_t(max_s) * 1000000;
+    bool acordaram = false;
+    char quem[40] = "ninguem tocou";
+    while (true) {
+        bool preso = false;
+        if (com_toque) {
+            for (int i = 0; i < 4 && !acordaram && (preso = !gpio_get_level(PINO_TOQUE_INT)); i++) {
+                int x, y;
+                acordaram = toque(x, y);
+                if (acordaram) std::snprintf(quem, sizeof(quem), "um dedo em %d, %d", x, y);
+                vTaskDelay(pdMS_TO_TICKS(26));
+            }
+            if (preso) gpio_wakeup_disable(PINO_TOQUE_INT);
+            else gpio_wakeup_enable(PINO_TOQUE_INT, GPIO_INTR_LOW_LEVEL);
+        }
+        if (!acordaram && (acordaram = botao()))
+            std::snprintf(quem, sizeof(quem), "o botao %s", gpio_get_level(GPIO_NUM_0) ? "PWR" : "BOOT");
+        if (acordaram) break;
+        int64_t falta = fim - esp_timer_get_time();
+        if (falta < 1000) break;
+        if (preso && falta > 150000) falta = 150000;  // o aviso não sossega: olha de tempos em tempos
+        esp_sleep_enable_timer_wakeup(uint64_t(falta));
+        const int64_t t = esp_timer_get_time();
+        if (esp_light_sleep_start() != ESP_OK) vTaskDelay(1);
+        dormiu += esp_timer_get_time() - t;
+        vezes++;
+    }
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+    for (const gpio_num_t p : {PINO_TOQUE_INT, PINO_BOTAO_PWR, GPIO_NUM_0}) {
+        gpio_wakeup_disable(p);
+        gpio_set_intr_type(p, GPIO_INTR_DISABLE);
+    }
+    for (const gpio_num_t p : {PINO_LUZ, PINO_TRAVA_BATERIA}) gpio_hold_dis(p);
+    i2s_channel_enable(microfone);
+    cochilando = false;
+    xSemaphoreGive(uso_mov);
+    xSemaphoreGive(uso_mic);
+    total += esp_timer_get_time() - ini;
+    if (acordaram || max_s >= 5) {
+        std::snprintf(relato_cochilo, sizeof(relato_cochilo), "Sono leve: dormiu %.1f de %.1f s, abriu o olho %d vezes; %s", dormiu / 1e6, total / 1e6, vezes,
+                 quem);
+        vezes = 0, dormiu = total = 0;
+    }
+    return acordaram;
+}
+
+void dormir(int segundos) {
+    conferindo = segundos <= 0;
+    if (io_tela) {
+        gpio_set_level(PINO_LUZ, 0);
+        apagar_tela();
+        ESP_LOGI(TAG, "Dormindo: acorda com o PWR%s", conferindo ? " ou com o carregador" : " ou com o tempo");
+        vTaskDelay(pdMS_TO_TICKS(200));  // a mensagem sai antes de o USB cair
     }
     gpio_hold_en(PINO_LUZ);
     gpio_hold_en(PINO_TRAVA_BATERIA);  // sem isto, na bateria, dormir vira desligar
     gpio_deep_sleep_hold_en();
-    // O pino do touch parado em 0 acordaria na hora: nesse caso, só o PWR e o tempo.
-    uint64_t pinos = 1ULL << PINO_BOTAO_PWR;
-    const bool toque_serve = gpio_get_level(PINO_TOQUE_INT) == 1;
-    toque_armado = toque_serve;
-    // Num case sem botão, dormir sem o toque armado seria não acordar nunca mais: volta em 1 min.
-    if (!toque_serve && (segundos == 0 || segundos > 60)) segundos = 60;
-    if (segundos > 0) esp_sleep_enable_timer_wakeup(uint64_t(segundos) * 1000000);
-    if (toque_serve) pinos |= 1ULL << PINO_TOQUE_INT;
-    ESP_LOGI(TAG, "Dormindo: acorda com o PWR%s", toque_serve ? " ou um toque na tela" : "; o touch esta com o aviso preso em 0");
-    vTaskDelay(pdMS_TO_TICKS(200));  // a mensagem sai antes de o USB cair
-    // Os resistores que seguram os dois pinos em 1 precisam continuar ligados durante o sono.
-    for (const gpio_num_t p : {PINO_TOQUE_INT, PINO_BOTAO_PWR}) {
-        rtc_gpio_init(p);
-        rtc_gpio_set_direction(p, RTC_GPIO_MODE_INPUT_ONLY);
-        rtc_gpio_pulldown_dis(p);
-        rtc_gpio_pullup_en(p);
-    }
+    esp_sleep_enable_timer_wakeup(uint64_t(conferindo ? CONFERE_S : segundos) * 1000000);
+    // O resistor que segura o pino em 1 precisa continuar ligado durante o sono.
+    rtc_gpio_init(PINO_BOTAO_PWR);
+    rtc_gpio_set_direction(PINO_BOTAO_PWR, RTC_GPIO_MODE_INPUT_ONLY);
+    rtc_gpio_pulldown_dis(PINO_BOTAO_PWR);
+    rtc_gpio_pullup_en(PINO_BOTAO_PWR);
     esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
-    esp_sleep_enable_ext1_wakeup(pinos, ESP_EXT1_WAKEUP_ANY_LOW);
+    esp_sleep_enable_ext1_wakeup(1ULL << PINO_BOTAO_PWR, ESP_EXT1_WAKEUP_ANY_LOW);
     esp_deep_sleep_start();
 }
 
-void luz(bool acesa) { gpio_set_level(PINO_LUZ, acesa ? 1 : 0); }
+void luz(bool acesa) {
+    gpio_set_level(PINO_LUZ, acesa ? 1 : 0);
+    if (!acesa || !usb_solto) return;
+    // Depois do sono leve o USB do chip não responde mais: recomeça do zero, como ao ligar.
+    if (serial_usb) usb_serial_jtag_driver_uninstall();
+    PERIPH_RCC_ATOMIC() {
+        usb_serial_jtag_ll_enable_bus_clock(true);
+        usb_serial_jtag_ll_reset_register();
+    }
+    usb_serial_jtag_ll_phy_disable_pull_override();
+    usb_serial_jtag_ll_phy_enable_pad(true);
+    ligar_usb();
+    usb_solto = false;
+}
 
 bool botao_boot() { return gpio_get_level(GPIO_NUM_0) == 0; }
 
@@ -631,7 +718,11 @@ int ler_microfone(int16_t* destino, int n) {
     while (feitas < n) {
         const int pedir = n - feitas < 256 ? n - feitas : 256;
         size_t lidos = 0;
-        if (i2s_channel_read(microfone, bruto, pedir * sizeof(int32_t), &lidos, portMAX_DELAY) != ESP_OK) break;
+        while (cochilando) vTaskDelay(pdMS_TO_TICKS(10));
+        xSemaphoreTake(uso_mic, portMAX_DELAY);
+        const esp_err_t e = i2s_channel_read(microfone, bruto, pedir * sizeof(int32_t), &lidos, portMAX_DELAY);
+        xSemaphoreGive(uso_mic);
+        if (e != ESP_OK) break;
         const int k = int(lidos / sizeof(int32_t));
         for (int i = 0; i < k; i++) {
             int32_t v = bruto[i] >> DESLOCAMENTO_MIC;
@@ -695,7 +786,11 @@ bool iniciar_movimento() {
 bool ler_movimento(float acel[3], float giro[3]) {
     if (!qmi) return false;
     uint8_t reg = 0x35, b[12];  // AX_L ... GZ_H
-    if (i2c_master_transmit_receive(qmi, &reg, 1, b, 12, 20) != ESP_OK) return false;
+    while (cochilando) vTaskDelay(pdMS_TO_TICKS(10));
+    xSemaphoreTake(uso_mov, portMAX_DELAY);
+    const esp_err_t e = i2c_master_transmit_receive(qmi, &reg, 1, b, 12, 20);
+    xSemaphoreGive(uso_mov);
+    if (e != ESP_OK) return false;
     bool tudo_zero = true;
     for (uint8_t x : b) tudo_zero &= x == 0;
     if (tudo_zero) return false;

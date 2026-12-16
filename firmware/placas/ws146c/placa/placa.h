@@ -43,8 +43,14 @@ float bateria_volts();
 // Ligado a um computador. Um carregador de parede não aparece aqui.
 bool no_computador();
 
-// Sono profundo: acorda depois de `segundos` (0 = nunca), no toque ou no PWR, se a placa tiver, e reinicia.
+// Sono leve: o programa para e continua daqui. Volta depois de `max_s`, num botão ou, se
+// `com_toque`, num dedo na tela. true = alguém acordou. A tela precisa estar preta e sem luz.
+bool cochilar(int max_s, bool com_toque);
+const char* ultimo_cochilo();  // quanto dormiu e quem acordou, em texto
+// Sono profundo: reinicia ao acordar, depois de `segundos` ou no PWR, se a placa tiver. O toque não
+// acorda. Com 0, acorda a cada CONFERE_S só para ver a bateria: so_conferindo() = foi isso.
 [[noreturn]] void dormir(int segundos);
+bool so_conferindo();  // pode ser chamada antes de iniciar(), como bateria_volts() e dormir()
 bool acordou_do_sono();
 // Chamada logo antes de o botão PWR cortar a energia.
 void ao_desligar(void (*avisar)());

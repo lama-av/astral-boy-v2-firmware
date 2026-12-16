@@ -246,9 +246,15 @@ const Shield& shield() {
 }
 void listar_i2c(char* texto, int max) { std::snprintf(texto, max, " (nao se aplica)"); }
 void ao_desligar(void (*)()) {}  // sem botão PWR
+bool so_conferindo() { return false; }
+bool cochilar(int, bool) {  // ligada por cabo: não economiza, só espera
+    vTaskDelay(pdMS_TO_TICKS(50));
+    return false;
+}
+const char* ultimo_cochilo() { return "Sono leve: esta placa nao tem"; }
 void dormir(int segundos) {
     gpio_set_level(PINO_LUZ, 0);
-    esp_sleep_enable_timer_wakeup(uint64_t(segundos) * 1000000);
+    esp_sleep_enable_timer_wakeup(uint64_t(segundos > 0 ? segundos : 60) * 1000000);
     esp_deep_sleep_start();
 }
 void luz(bool acesa) { gpio_set_level(PINO_LUZ, acesa ? 1 : 0); }

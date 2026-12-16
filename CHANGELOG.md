@@ -2,6 +2,15 @@
 
 Mais recente primeiro.
 
+## 2.0.0-etapa.9.10 — em teste (acordar com o dedo, idade em tempo real)
+
+- **Correção: o toque não acordava o toy.** Dormindo fundo, o chip da tela desliga o toque junto com a imagem. Agora, fora do computador, o toy entra em sono leve: a tela fica preta, o toque continua vivo e ele volta na hora, sem reiniciar. PWR e BOOT também acordam. Contra a mesa, desvirar acende em até uns 2 s.
+- **Idade em tempo real:** agora menos o nascimento, com o tempo desligado incluído. Substitui o contador da 9.6. A hora nunca volta para trás; se o relógio da placa parar, o toy retoma o último horário conhecido, guardado a cada 15 min. Comando `idade`; `hora atrasar` testa.
+- **Bateria em 5%:** dorme fundo e, a cada 2 min, confere pela tensão se ligaram o carregador.
+- Comandos: `leve <segundos>` testa o sono leve no computador; `leve` conta como foi o último. O comando `vida` saiu.
+- Testado na Waveshare pelo monitor serial, na USB: 5 min de sono leve, 94% do tempo dormindo, nenhum alarme falso; relógio atrasado 1 dia e relógio sem energia, com o toy retomando o último horário; 5% fingido, dormiu e acordou sozinho ao ver a tensão de carga. Testes do PC passaram.
+- **Falta testar:** acordar com o dedo, com o registro de quem acordou; tudo na bateria; ligar um carregador de parede nos 5%; consumo. A dev240 compilou, mas não foi gravada.
+
 ## 2.0.0-etapa.9.9.1 — em teste (usar rosto, janela de comandos)
 
 - "Usar rosto" volta a ir direto para o Rosto, já com o escolhido (pedido do Raphael).

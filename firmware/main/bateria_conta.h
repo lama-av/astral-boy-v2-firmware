@@ -1,4 +1,4 @@
-// Da tensão da bateria para a carga, sem nada de placa: roda igual no PC (testes/pc/teste_vida.cpp).
+// Da tensão da bateria para a carga, sem nada de placa: roda igual no PC (testes/pc/teste_hora.cpp).
 #pragma once
 
 namespace bateria {
@@ -15,6 +15,12 @@ inline float carga(float volts) {
     for (int i = 1; i < N; i++)
         if (volts < T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (volts - T[i - 1][0]) / (T[i][0] - T[i - 1][0]);
     return 100;
+}
+
+// Dormindo nos 5%, a cada tanto: ligaram o carregador? `antes` = a conferência anterior (0 = nenhuma).
+// Parada, a bateria se recupera um pouco sozinha; por isso só um salto entre conferências conta.
+inline bool voltou(float antes, float agora) {
+    return agora >= 3.75f || (antes >= 2.5f && agora - antes >= .06f);
 }
 
 class Conta {

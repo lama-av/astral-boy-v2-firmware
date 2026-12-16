@@ -15,7 +15,7 @@ Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? E
 | Silencioso (substitui virar de cabeça para baixo) | Primeiro item de Eu → Ajustes, sem gesto. Fonte: `docs/origem/handoff-ux-1512-corpo.md` |
 | De cabeça para baixo (substitui emburrado + silencioso) | Fica confuso e o rosto gira até ficar de pé. Mesma fonte |
 | Tela contra a mesa | Apaga a tela; nada dispara até desvirar. Mesma fonte |
-| Idade do bichinho | Conta só o tempo ligado ou dormindo; desligado não envelhece. Fonte: `docs/origem/handoff-idade-1512.md` |
+| Idade do bichinho | Conta o tempo real, desligado inclusive (decisão de 15/12/2026, com a bateria de backup do relógio). A hora nunca volta para trás. Substitui a regra de contar só o tempo ligado. Fonte: `docs/origem/handoff-idade-1512.md` |
 | Dormir em vez de desligar | O case não tem botão: o toy dorme sozinho e acorda só com toque. 5 min é proposta do firmware |
 | Bateria | O toy terá bateria |
 | Shield | Em aberto: pode sair. Ver `docs/retorno-hardware-1512.md` |

@@ -62,7 +62,7 @@ Feito como no `handoff-ux-1512-camera.md`: colmeia em espiral, 7 rostos na tela,
 - **Fantasma na tela:** o Raphael ainda vê a marca do bichinho, mais forte no relógio. A marca troca para o rosto atual e continua depois de desligar e ligar. O firmware não manda nada do bichinho na tela do relógio (conferido na placa), então é retenção no vidro, temporária. Na 9.6 a imagem passeia 5 pontos para evitar. Conferido hoje: os comandos de início da tela são idênticos aos do exemplo oficial da Waveshare (402 de 402), o que descarta configuração errada. A suspeita principal é retenção de imagem no vidro. O comando `vidro` mostra um cinza liso, sem nada desenhado: se o bichinho aparecer ali, a marca está no vidro. Se for confirmado, a UX precisa evitar imagem parada por muito tempo.
 - **Data dos bichinhos:** é gravada quando o bichinho entra na coleção, se o toy souber a hora. Sem hora, fica 0 e a tela não mostra idade.
 
-- **Tempo de vida (`handoff-idade-1512.md`), feito na 9.6:** contador, gravação a cada 15 min e sono medido pelo PCF85063 (298 s dormindo, 298 s contados). O sono nos 5% foi feito na 9.9 e falta testar com a bateria. A idade por bichinho está em aberto.
+- **Tempo de vida (`handoff-idade-1512.md`), feito na 9.6:** contador, gravação a cada 15 min e sono medido pelo PCF85063 (298 s dormindo, 298 s contados). O sono nos 5% foi feito na 9.9 e falta testar com a bateria. A idade por bichinho está em aberto. **Substituído na 9.10:** a idade conta o tempo real, com a bateria do relógio.
 - **Dormindo, o relógio não perde a hora** (testado na USB). Se o botão PWR fizer o toy dormir em vez de cortar a energia, a hora deve se manter enquanto houver bateria. Depende do consumo dormindo, ainda não medido.
 
 ## 5. Decisões que preciso
