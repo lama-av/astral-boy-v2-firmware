@@ -19,7 +19,7 @@ Registro das decisões do Raphael, mais recentes primeiro. Mudou uma decisão? E
 | Dormir em vez de desligar | O case não tem botão: o toy dorme sozinho e acorda só com toque. 5 min é proposta do firmware |
 | Bateria | O toy terá bateria |
 | Shield | Em aberto: pode sair. Ver `docs/retorno-hardware-1512.md` |
-| Usar rosto | Continua na Constelação; não volta sozinho para o Rosto na hora |
+| Usar rosto | Vai direto para o Rosto, com o bichinho escolhido |
 | Bichinho novo | Entra na Constelação no instante em que nasce |
 | Letra das telas | O Raphael vai trazer um pacote de fontes; a letra de riscos é provisória |
 

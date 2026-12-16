@@ -334,7 +334,7 @@ void usar_card(double agora) {
     if (mostrar_teste) {
         ESP_LOGW(TAG, "Este e de mentira: nao vira rosto (tela teste volta para os seus)");
     } else if (usar_rosto(nav.lugar().card, agora)) {
-        nav.fechar_card(agora);  // continua na Constelação, com o anel amarelo no escolhido
+        nav.ir(telas::Tela::Rosto, agora);
     } else {
         ESP_LOGW(TAG, "Abra antes o card de um bichinho seu (tela constelacao, depois card)");
     }

@@ -1,7 +1,7 @@
 # Relatório do firmware para o planejador (15/12/2026)
 
 - **De:** agente de código do firmware (VS Code). **Para:** o planejador, que cuida da Bíblia e dos handoffs de UX.
-- **Versão:** `2.0.0-etapa.9.9`, em teste, na branch local `corpo`. No GitHub, a `main` está na `2.0.0-etapa.9.5`.
+- **Versão:** `2.0.0-etapa.9.9.1`, em teste, na branch local `corpo`. No GitHub, a `main` está na `2.0.0-etapa.9.5`.
 
 ## 1. Motor Nebulosa: parado por decisão do Raphael
 

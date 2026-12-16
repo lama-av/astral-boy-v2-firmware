@@ -6,7 +6,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 
 ## Onde paramos
 
-- **Versão:** `2.0.0-etapa.9.9`, **em teste**: bateria, sono profundo automático, bichinho novo na Constelação na hora, acordar só com toque (9.8), detecção do shield, cochilo (9.7), tempo de vida (9.6) e prevenção do fantasma. A 9.5 (levantar para ver a hora e animações ociosas) foi **aprovada pelo Raphael em 15/12/2026**. Branch local `corpo`; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.5`, publicada em 15/12/2026 com aprovação do Raphael; da 9.5.1 em diante, só no PC.
+- **Versão:** `2.0.0-etapa.9.9.1`, **em teste**: bateria, sono profundo automático, bichinho novo na Constelação na hora, acordar só com toque (9.8), detecção do shield, cochilo (9.7), tempo de vida (9.6) e prevenção do fantasma. A 9.5 (levantar para ver a hora e animações ociosas) foi **aprovada pelo Raphael em 15/12/2026**. Branch local `corpo`; ela inclui a 9.4 (reações do corpo, **aprovada pelo Raphael em 15/12/2026**) e a `relogio` (9.2 a 9.3.1). A `main` do GitHub está na `2.0.0-etapa.9.5`, publicada em 15/12/2026 com aprovação do Raphael; da 9.5.1 em diante, só no PC.
 - **Antes:** `2.0.0-etapa.8.4`, **aprovada pelo Raphael em 15/12/2026** (ver "Constelação na flash" abaixo): a coleção fica guardada na placa. Já na `main`; falta a tag.
 - **Antes:** `2.0.0-etapa.8.2`, **em teste**: contratos C1 (código do nativo) e C7 (registro de 32 bytes), já na `main` (ver "Contratos" abaixo).
 - **Antes:** `2.0.0-etapa.8.1`, **em teste**: a Waveshare ESP32-S3-Touch-LCD-1.46C (`placas/ws146c`) funciona: tela 412 × 412, toque, som, microfone e movimento conferidos pelo Raphael na placa em 11/12/2026. A 8.1 trouxe velocidade (23 a 30 quadros por segundo, conforme o bichinho), correção das travas, bateria e desligar pelo PWR. O "fantasma" na tela foi resolvido, segundo o Raphael em 15/12/2026 (ver "Etapa 8" abaixo).
@@ -22,6 +22,7 @@ Passagem de contexto. Atualize ao fim de cada sessão de trabalho.
 - **Decisão da equipe (15/12/2026):** o toy terá bateria. O shield segue em aberto.
 - **Código:** `main/bateria_conta.h` (curva e regra dos 5%, testadas no PC), `placa::bateria_volts` (GPIO 8, divisor por 3, do exemplo da Waveshare), `DORME_S` em `main.cpp`.
 - **Limites:** o firmware reconhece um computador no USB, não um carregador de parede. Ligar o carregador não acorda o toy: não achamos um pino para isso.
+- **Comandos sem o VS Code:** `firmware/ferramentas/comandos.bat`.
 - **Constelação:** `entrar_na_constelacao()` guarda, ativa e faz o rostinho ao nascer.
 - **Falta:** testar com bateria e dedo; medir consumo e a curva da nossa bateria; fome com bateria baixa e "comendo" ao carregar (`docs/ux/toy.md`).
 
