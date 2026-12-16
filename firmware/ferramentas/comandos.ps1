@@ -48,6 +48,7 @@ function Send-Toy($comando) {
 
 if ($args.Count) { Send-Toy ($args -join ' '); exit }
 Write-Host 'Escreva um comando e aperte Enter. Exemplos: cochilo 10 | bateria | hora | idade'
+Write-Host 'A lista completa, explicada, esta no comandos.txt, nesta mesma pasta.'
 Write-Host 'Para sair, feche a janela ou escreva sair.'
 while ($true) {
     $c = (Read-Host "`ntoy").Trim()

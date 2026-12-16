@@ -8,6 +8,7 @@ Mais recente primeiro.
 - **Idade em tempo real:** agora menos o nascimento, com o tempo desligado incluído. Substitui o contador da 9.6. A hora nunca volta para trás; se o relógio da placa parar, o toy retoma o último horário conhecido, guardado a cada 15 min. Comando `idade`; `hora atrasar` testa.
 - **Bateria em 5%:** dorme fundo e, a cada 2 min, confere pela tensão se ligaram o carregador.
 - Comandos: `leve <segundos>` testa o sono leve no computador; `leve` conta como foi o último. O comando `vida` saiu.
+- `firmware/ferramentas/comandos.txt`: todos os comandos, explicados.
 - Testado na Waveshare pelo monitor serial, na USB: 5 min de sono leve, 94% do tempo dormindo, nenhum alarme falso; relógio atrasado 1 dia e relógio sem energia, com o toy retomando o último horário; 5% fingido, dormiu e acordou sozinho ao ver a tensão de carga. Testes do PC passaram.
 - **Falta testar:** acordar com o dedo, com o registro de quem acordou; tudo na bateria; ligar um carregador de parede nos 5%; consumo. A dev240 compilou, mas não foi gravada.
 

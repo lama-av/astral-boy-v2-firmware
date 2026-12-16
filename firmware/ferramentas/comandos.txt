@@ -1,0 +1,161 @@
+﻿COMANDOS DO TOY (versão 2.0.0-etapa.9.10)
+
+COMO USAR
+  1. Ligue o toy no USB e feche o monitor serial do VS Code.
+  2. Abra o comandos.bat com dois cliques.
+  3. Escreva o comando e aperte Enter.
+
+COMO LER OS NÚMEROS
+  Onde está escrito <segundos>, troque por um número, sem os sinais < >.
+  Exemplo: "leve <segundos>" vira   leve 60   e quer dizer "durma por 60 segundos".
+  Escreva tudo em minúsculas e sem acento.
+
+  Vários comandos são de liga e desliga: escreva de novo para voltar ao normal.
+  Eles estão marcados com [liga/desliga].
+
+
+OS MAIS ÚTEIS
+  idade                 há quanto tempo o bichinho da tela nasceu
+  hora                  mostra a data e a hora do toy
+  bateria               mostra a tensão e a carga aproximada
+                        (no USB aparece a tensão de carga, não a carga real)
+  estado                o rosto, o humor, a saudade e a irritação dele agora
+  ajuda                 o toy lista parte dos comandos
+  tela                  diz em que tela ele está e lista os outros comandos
+
+
+CARINHO E REAÇÕES
+  cutucar               como um toque rápido na tela
+  carinho               como segurar o dedo na tela
+  chamar                como chamar a atenção dele
+  barulho               leva um susto, como se ouvisse um barulho
+  tonto                 fica tonto
+  sozinho               finge 3 horas sem ninguém (para ver a saudade)
+  ociosa                faz uma animação de quem está à toa
+                        (olha em volta, boceja ou cantarola)
+  dancar                dança
+
+
+ROSTOS
+  pose                  lista as poses
+  pose <nome>           trava o rosto nessa pose. Exemplo: pose feliz
+                        neutro, feliz, assustado, sono, curioso, bravo, carinho,
+                        saudade, astral, tonto, dancando, comendo, faminto
+  pose auto             destrava: ele volta a reagir sozinho
+
+
+TELAS
+  tela rosto            vai para o rosto
+  tela constelacao      vai para a Constelação
+  tela eu               vai para a tela Eu
+  tela relogio          mostra o relógio
+  tela fica             [liga/desliga] não voltar sozinho para o rosto depois de 8 s
+  tela teste            [liga/desliga] Constelação cheia de bichinhos de mentira.
+                        Use no rosto. Os seus não são apagados.
+
+  swipe esquerda        finge arrastar o dedo para esse lado
+  swipe direita
+  swipe cima
+  swipe baixo
+
+  Dentro da Constelação:
+  card                  abre o card do bichinho que está no centro
+  usar                  com o card aberto, é o botão "usar rosto"
+  camera <0 a 5>        anda para o bichinho vizinho. O número é a direção:
+                            0 = direita
+                            1 = direita e para cima
+                            2 = esquerda e para cima
+                            3 = esquerda
+                            4 = esquerda e para baixo
+                            5 = direita e para baixo
+                        Exemplo: camera 3
+
+
+SONS E MICROFONE
+  som jingle            toca esse som
+  som susto
+  som carinho
+  som danca
+  silencioso            [liga/desliga] modo silencioso (fica guardado ao desligar)
+  ouvidos               [liga/desliga] mostra o que o microfone mede, a cada 10 s
+  testar ouvidos        toca uma música, e ele deve ouvir e dançar
+
+
+MOVIMENTO (finge o gesto, sem mexer no toy)
+  sacudir               sacudida forte: fica tonto
+  chacoalhar            chacoalhada: as peças do rosto balançam e ele se assusta
+  cair                  queda
+  virar                 [liga/desliga] de cabeça para baixo
+  levantar              trazer para a frente do rosto: mostra a hora
+  mesa                  [liga/desliga] tela virada para a mesa (a tela apaga)
+  gravidade             [liga/desliga] as peças do rosto ficam soltas e caem
+  movimento             [liga/desliga] mostra os números do sensor
+  calibrar              ensina ao toy qual lado é para cima. Siga o que ele pedir.
+
+
+DORMIR
+  cochilo <segundos>    quanto tempo parado até a tela apagar. O normal é 300 (5 min).
+                        Volta ao normal quando o toy reinicia.
+                        Exemplo: cochilo 10   apaga depois de 10 segundos parado
+  leve <segundos>       dorme agora por esse tempo. Um toque na tela acorda antes.
+                        O barulho do cabo desconectando é normal.
+                        Exemplo: leve 60
+  leve                  (sem número) conta como foi o último sono e quem acordou
+  dormir <segundos>     sono profundo por esse tempo. O toque NÃO acorda, só o
+                        botão PWR ou o fim do tempo. Exemplo: dormir 30
+  dormir                (sem número) sono profundo até apertar o PWR ou até ele
+                        perceber que está carregando (confere a cada 2 minutos)
+
+
+TESTES DE BATERIA E RELÓGIO
+  bateria <carga>       finge uma carga, em %. Com 5 ou menos, ele entra em sono
+                        profundo na hora. Exemplo: bateria 5
+  bateria -1            para de fingir
+  hora <número> <fuso>  acerta a hora. Não precisa usar: abra o acertar-hora.bat,
+                        que faz isso sozinho.
+  hora atrasar          estraga o relógio de propósito (atrasa 1 dia), para testar.
+                        Depois de reiniciar, o toy se corrige, mas pode ficar até
+                        15 minutos atrasado. Aí use o acertar-hora.bat.
+
+
+MARCA NA TELA ("FANTASMA")  -  use no rosto
+  limpar                chiado preto e branco por 30 minutos, para tirar a marca
+  limpar <minutos>      o mesmo, pelo tempo que você quiser, até 240.
+                        Exemplo: limpar 10
+                        Segure o dedo na tela para parar antes. No fim fica um
+                        cinza-escuro; um toque volta ao normal.
+  vidro                 teste rápido (36 s): cinza liso, chiado e cinza de novo
+  fundo                 diz o que o toy mandou para a tela (para o programador)
+
+
+BICHINHOS
+  Atenção: "nascer novo" e "nascer <código>" guardam o bichinho na Constelação.
+
+  nascer                mostra o bichinho da tela
+  nascer novo           nasce um bichinho sorteado
+  nascer padrao         mostra o bichinho padrão (AB-3F9C-21E7-P), sem
+                        pôr na Constelação
+  nascer <código>       nasce o bichinho desse código.
+                        Exemplo: nascer AB-3F9C-21E7-P
+                        Depois do código (ou de "novo") você pode pôr a
+                        personalidade e a edição. Exemplo: nascer novo sonhador resina
+                          personalidades: equilibrado, eletrico, sonhador, curioso,
+                                          carente, ranzinza, dramatico
+                          edições: petg, resina
+  nativo                mostra o código que esta placa vai ter no lançamento
+
+
+COLEÇÃO
+  colecao               resumo: quantos bichinhos estão guardados
+  colecao lista         lista todos, com o número da vaga de cada um
+  colecao guardar       guarda o bichinho que está na tela
+  colecao ativar <vaga> marca qual é o ativo na Constelação. Não troca o rosto
+                        da tela; para trocar, use o botão "usar rosto".
+                        Exemplo: colecao ativar 2
+
+  Só para o programador (usam uma área de teste, não os seus bichinhos):
+  colecao teste, colecao conferir, colecao tortura, colecao limpar
+
+
+PLACA
+  perifericos           mostra se há um shield ligado e quais peças respondem
